@@ -23,9 +23,20 @@
     $('rq-kind').disabled=busy;$('rq-thread').disabled=busy;
   }
   function changed(){dirty=true;controls();message('Есть несохранённые изменения. Предпросмотр обновится после сохранения.');}
+  function sortRewardRows(rows,previousIds){
+    const present=new Set(rows.map(row=>row.id));
+    const previous=new Map(previousIds.filter(id=>present.has(id)).map((id,index)=>[id,index]));
+    const sorted=rows.map((row,index)=>({row:{...row},index})).sort((a,b)=>{
+      const left=Number.isInteger(a.row.score)?a.row.score:-1,right=Number.isInteger(b.row.score)?b.row.score:-1;
+      return right-left||((previous.get(a.row.id)??previous.size+a.index)-(previous.get(b.row.id)??previous.size+b.index));
+    }).map(item=>item.row);
+    let rank=0;
+    for(const row of sorted){row.new=!previous.has(row.id);row.move=row.new?0:previous.get(row.id)-rank++;}
+    return sorted;
+  }
   function renderRow(r,i,editable){
     const disabled=editable?'':'disabled',source=r.score_source==='statistics';
-    return '<div class="rq-row '+r.status+'" data-id="'+escape(r.id)+'"><b>'+(i+1)+'</b>'+
+    return '<div class="rq-row '+r.status+'" data-id="'+escape(r.id)+'"><b>'+(i+1)+'<small class="rq-score-note">'+(r.new?'🆕':r.move?(r.move>0?'⬆️':'⬇️')+Math.abs(r.move):'')+'</small></b>'+
       '<input data-field="name" aria-label="Участник" maxlength="100" value="'+escape(r.name)+'" '+(source?'readonly':disabled)+'>'+
       '<div><input aria-label="Очки из статистики" type="text" readonly value="'+(Number.isInteger(r.score)?r.score:'—')+'"><small class="rq-score-note">'+(source?'Из статистики':'Не сопоставлен')+'</small></div>'+
       '<select class="rq-status" data-field="status" aria-label="Статус" '+disabled+'>'+Object.entries(labels).map(([k,v])=>'<option value="'+k+'" '+(r.status===k?'selected':'')+'>'+v+'</option>').join('')+'</select>'+
@@ -43,7 +54,14 @@
     $('rq-thread').value=data.target.thread_id||'';$('rq-preview').value=data.preview;controls();
   }
   function accept(result){data=result;dirty=!!result.needs_save;let rank=0;baseline=new Map(data.rows.filter(r=>!r.new).map(r=>[r.id,rank+++(r.move||0)]));render();}
-  async function open(){if(data||busy)return;busy=true;controls();message('Загружаю очередь…');try{accept(await request('/rewards'));message(data.needs_save&&data.can_manage?'Очки и состав обновлены из статистики. Сохраните очередь перед публикацией.':'');}catch(e){message('Не удалось загрузить очередь: '+e.message,true);}finally{busy=false;if(data)render();else controls();}}
+  async function open(sortByScore=false){if(data||busy)return;busy=true;controls();message('Загружаю очередь…');try{
+    const result=await request('/rewards');
+    if(sortByScore&&result.can_manage){
+      if(!Array.isArray(result.order_baseline))throw new Error('Для сортировки требуется обновление серверной части. Очередь не изменена.');
+      result.rows=sortRewardRows(result.rows,result.order_baseline);result.needs_save=true;
+    }
+    accept(result);message(sortByScore&&data.can_manage?'Очередь отсортирована по очкам с учётом новичков. Стрелки — относительно сохранённого порядка, без влияния новых игроков. Сохраните изменения.':data.needs_save&&data.can_manage?'Очки и состав обновлены из статистики. Сохраните очередь перед публикацией.':'');
+  }catch(e){message('Не удалось загрузить очередь: '+e.message,true);}finally{busy=false;if(data)render();else controls();}}
   $('rq-filter').onchange=()=>{filter=$('rq-filter').value;if(data)render();};
   $('rq-rows').onchange=event=>{const input=event.target,field=input.dataset.field,row=data?.rows.find(r=>r.id===input.closest('[data-id]')?.dataset.id);if(!row||!data.can_manage||busy)return;row[field]=field==='priority'?input.checked:field==='score'?Number(input.value):input.value;changed();};
   $('rq-rows').onclick=event=>{const button=event.target.closest('[data-move]');if(!button||!data?.can_manage||busy)return;const i=data.rows.findIndex(r=>r.id===button.closest('[data-id]').dataset.id),j=i+Number(button.dataset.move);if(j<0||j>=data.rows.length)return;[data.rows[i],data.rows[j]]=[data.rows[j],data.rows[i]];let rank=0;for(const row of data.rows)if(!row.new){row.move=(baseline.get(row.id)??rank)-rank;rank++;}changed();render();};
@@ -51,7 +69,7 @@
   $('rq-kind').onchange=()=>{if(data){data.target.kind=$('rq-kind').value;data.target.thread_id=null;const target=data.targets.find(t=>t.kind===data.target.kind);if(target?.thread_id)data.target.thread_id=target.thread_id;$('rq-thread').value=data.target.thread_id||'';changed();}};
   $('rq-thread').onchange=()=>{if(data){data.target.thread_id=$('rq-thread').value?Number($('rq-thread').value):null;changed();}};
   $('rq-save').onclick=async()=>{if(!data?.can_manage||busy)return;busy=true;render();try{accept(await request('/rewards/save',{method:'POST',body:JSON.stringify({revision:data.revision,rows:data.rows,target:data.target})}));message('Сохранено. Проверьте текст перед публикацией.');}catch(e){message(e.code==='revision_conflict'?'Другой управляющий уже изменил очередь. Скопируйте правки и обновите список.':'Не сохранено: '+e.message,true);}finally{busy=false;render();}};
-  $('rq-refresh').onclick=()=>{if(dirty&&!confirm('Отменить несохранённые изменения и загрузить очередь с сервера?'))return;data=null;dirty=false;void open();};
+  $('rq-refresh').onclick=()=>{if(dirty&&!confirm('Отменить несохранённые изменения, обновить очки и отсортировать очередь?'))return;data=null;dirty=false;void open(true);};
   $('rq-copy').onclick=async()=>{try{await navigator.clipboard.writeText($('rq-preview').value);message('Текст скопирован.');}catch(_){$('rq-preview').focus();$('rq-preview').select();message('Выделен текст для копирования.');}};
   $('rq-publish').onclick=async()=>{if(!data?.can_manage||busy||dirty||!data.target.thread_id)return;const target=data.targets.find(t=>t.kind===data.target.kind);if(!target||!confirm('Отправить очередь в группу '+target.chat_id+', тему '+data.target.thread_id+'?'))return;busy=true;render();try{await request('/rewards/publish',{method:'POST',body:JSON.stringify({revision:data.revision,expected_text:data.preview})});data.published=true;message('Очередь опубликована.');}catch(e){message('Публикация не подтверждена: '+e.message+'. Проверьте Telegram перед повторной отправкой.',true);}finally{busy=false;render();}};
   document.addEventListener('click',event=>{if(event.target.closest('[data-cab-tab="rewards"]'))void open();});
