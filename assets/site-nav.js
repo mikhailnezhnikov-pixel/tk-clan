@@ -4,13 +4,13 @@
     en:{home:'Home',information:'Game guide',treasure:'Treasure Map',announcements:'Game news',recipes:'Recipes',calculators:'Calculators',maps:'Maps','mini-game':'Mini-game',wars:'Clan wars',ratings:'Rankings',feedback:'Feedback',cabinet:'Member area',game:'Game',clan:'Clan',contact:'Contact'},
     fa:{home:'خانه',information:'راهنمای بازی',treasure:'نقشه گنج',announcements:'اخبار بازی',recipes:'دستورها',calculators:'محاسبه‌گرها',maps:'نقشه‌ها','mini-game':'مینی‌گیم',wars:'جنگ‌های قبیله‌ای',ratings:'رتبه‌بندی',feedback:'بازخورد',cabinet:'پنل اعضا',game:'بازی',clan:'قبیله',contact:'ارتباط'}
   };
-  const items=[['home',''],['information','information/'],['treasure','treasure-map/'],['announcements','news/'],['recipes','recipes/'],['calculators','calculators/'],['maps','maps/'],['mini-game','mini-game/'],['wars','wars/'],['ratings','ratings/'],['feedback','feedback/'],['cabinet','cabinet/']];
+  const items=[['home',''],['information','information/'],['treasure','treasure-map/'],['announcements','news/'],['recipes','recipes/'],['calculators','calculators/'],['maps','maps/'],['wars','wars/'],['ratings','ratings/'],['feedback','feedback/'],['cabinet','cabinet/']];
   // The archived contest is intentionally absent from public navigation.
   function refreshContestNavigation(){
     document.querySelectorAll('[data-site-nav="contest"]').forEach(link=>link.remove());
   }
   const desktopGroups=[
-    {label:'game',items:[['information','information/'],['treasure','treasure-map/'],['announcements','news/'],['recipes','recipes/'],['calculators','calculators/'],['maps','maps/'],['mini-game','mini-game/']]},
+    {label:'game',items:[['information','information/'],['treasure','treasure-map/'],['announcements','news/'],['recipes','recipes/'],['calculators','calculators/'],['maps','maps/']]},
     {label:'clan',items:[['wars','wars/'],['ratings','ratings/']]},
     {label:'contact',items:[['feedback','feedback/']]}
   ];

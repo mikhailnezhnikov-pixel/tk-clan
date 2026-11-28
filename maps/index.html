@@ -47,4 +47,4 @@ document.getElementById('map-sort').addEventListener('change',renderMaps);
   publicMaps=(Array.isArray(data.maps)?data.maps:[]).filter(interactiveMap);
   document.getElementById('map-city').innerHTML='<option value="">Все города</option>'+[...new Set(publicMaps.map(map=>map.city))].sort((a,b)=>a.localeCompare(b,'ru')).map(city=>'<option value="'+esc(city)+'">'+esc(city)+'</option>').join('');renderMaps();
 }catch{document.getElementById('maps-status').textContent='Не удалось загрузить карты. Обновите страницу чуть позже.'}})();
-</script><script src="../assets/site-nav.js?v=20260920-11"></script></body></html>
+</script><script src="../assets/site-nav.js?v=20261128-no-minigame"></script></body></html>
