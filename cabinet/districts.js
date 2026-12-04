@@ -52,7 +52,7 @@
     if(rows.length)el.append(table(rows,true));else el.append(text('div',q?'Клан не найден.':'Полные данные ещё собираются.','dc-empty'));
   }
   function renderClan(){
-    const el=$('dc-tk-list'),stats=$('dc-tk-stats'),note=$('dc-tk-note');el.replaceChildren();stats.replaceChildren();
+    const el=$('dc-tk-list'),stats=$('dc-tk-stats'),note=$('dc-tk-note');if(!el||!stats||!note)return;el.replaceChildren();stats.replaceChildren();
     const tk=data?.top_king;
     if(!tk||!Array.isArray(tk.districts)){stats.textContent='Сводка ещё загружается.';return;}
     for(const [label,value] of [['Захвачено',tk.owned],['В рейтингах',tk.ranked],['Состав получен',score(tk.members_covered)+' / '+score(tk.districts.length)]]){
