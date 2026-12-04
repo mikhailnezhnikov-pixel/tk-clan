@@ -58,6 +58,12 @@ class DistrictTests(unittest.TestCase):
     def test_unknown_extra_field_rejected(self):
         v=fixture();v["unexpected"]="not data"
         with self.assertRaises(m.InvalidObservation):self.insert(v)
+    def test_map_anchor_requires_explicit_coordinate_space(self):
+        v=fixture();v["map_anchor"]={"map_id":"fixture-map","coordinate_space":"fixture-world","x":12.25,"y":0}
+        self.insert(v);self.assertEqual(self.get()["map_anchor"],v["map_anchor"])
+        for anchor in [{"map_id":"x","x":1,"y":2},{"map_id":"x","coordinate_space":"y","x":float("nan"),"y":2},{"map_id":"x","coordinate_space":"y","x":True,"y":2}]:
+            v=fixture(1200);v["map_anchor"]=anchor
+            with self.assertRaises(m.InvalidObservation):self.insert(v)
     def test_multiple_districts(self):
         self.insert(fixture());self.insert(fixture(district="different"))
         self.assertEqual(len(m.snapshot(self.db)["districts"]),2)

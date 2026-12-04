@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import sqlite3
 import time
@@ -54,7 +55,7 @@ def validate(raw: Any, *, now: int | None = None) -> dict:
     v = _object(raw, "observation", {
         "schema_version", "captured_at", "district_id", "city", "name",
         "owner_status", "owner", "difficulty", "stages_total", "stages_completed",
-        "operation_id", "ends_at", "ranking_complete", "ranking",
+        "operation_id", "ends_at", "ranking_complete", "ranking", "map_anchor",
     })
     if type(v.get("schema_version")) is not int or v["schema_version"] != SCHEMA_VERSION:
         raise InvalidObservation("unsupported schema_version")
@@ -71,6 +72,17 @@ def validate(raw: Any, *, now: int | None = None) -> dict:
     completed = _number(v.get("stages_completed"), "stages_completed", optional=True, maximum=10000)
     if total is not None and completed is not None and completed > total:
         raise InvalidObservation("completed stages exceed total")
+    anchor = None
+    if v.get("map_anchor") is not None:
+        a = _object(v["map_anchor"], "map_anchor", {"map_id", "coordinate_space", "x", "y"})
+        def coordinate(key):
+            value = a.get(key)
+            if type(value) not in (int, float) or abs(value) > 10**9 or not math.isfinite(value):
+                raise InvalidObservation("map_anchor: invalid coordinate")
+            return value
+        anchor = {"map_id": _text(a.get("map_id"), "map_anchor.map_id", limit=128),
+                  "coordinate_space": _text(a.get("coordinate_space"), "map_anchor.coordinate_space", limit=128),
+                  "x": coordinate("x"), "y": coordinate("y")}
     complete = v.get("ranking_complete")
     if type(complete) is not bool:
         raise InvalidObservation("ranking_complete must be boolean")
@@ -102,7 +114,7 @@ def validate(raw: Any, *, now: int | None = None) -> dict:
         "stages_total": total, "stages_completed": completed,
         "operation_id": _text(v.get("operation_id"), "operation_id", optional=True, limit=128),
         "ends_at": _number(v.get("ends_at"), "ends_at", optional=True),
-        "ranking_complete": complete, "ranking": result,
+        "ranking_complete": complete, "ranking": result, "map_anchor": anchor,
     }
 
 
