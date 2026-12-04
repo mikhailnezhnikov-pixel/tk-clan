@@ -1,7 +1,7 @@
-import sys,unittest
+import sys,unittest,tempfile,datetime as dt
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"deploy/topking"))
-from district_capture_import import parse_capture,InvalidObservation
+from district_capture_import import parse_capture,store_live_capture,InvalidObservation
 
 def fixture(text):
     return {"schema":"topking-hk-district-capture-v1","exportedAt":"2026-12-04T04:00:00Z","districtCapture":{"panels":[{"text":text}]}}
@@ -39,6 +39,15 @@ class CaptureImportTest(unittest.TestCase):
         self.assertIsNotNone(r["ends_at"])
     def test_incomplete_not_imported(self):
         with self.assertRaises(InvalidObservation):parse_capture(fixture(TEXT.replace("5\nКлан Д\n260 000","")))
+    def test_live_capture_strict_and_deduplicated(self):
+        start=int(dt.datetime.fromisoformat("2026-12-04T04:00:00+00:00").timestamp())
+        with tempfile.TemporaryDirectory() as tmp:
+            db=Path(tmp)/"test.sqlite"
+            self.assertEqual(store_live_capture(db,fixture(TEXT),now=start)["result"],"stored")
+            self.assertEqual(store_live_capture(db,fixture(TEXT),now=start+1)["result"],"deduplicated")
+            with self.assertRaises(InvalidObservation):store_live_capture(db,fixture(TEXT),now=start+121)
+            v=fixture(TEXT);v["unexpected"]="ignored"
+            with self.assertRaises(InvalidObservation):store_live_capture(db,v,now=start)
     def test_multiple_panels_rejected(self):
         d=fixture(TEXT);d["districtCapture"]["panels"].append({"text":TEXT})
         with self.assertRaises(InvalidObservation):parse_capture(d)

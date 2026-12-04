@@ -84,3 +84,17 @@ key derived from exact city/title, not a game identifier. Clan IDs
 remain null, with display_name identity. These records may be displayed
 in the statistics but cannot be placed on the map or used for stable-ID
 rank/points comparisons until a verified mapping is provided.
+
+## Automatic visible collection
+
+HK submits only the recognized visible active TOP-5 panel (not a full
+diagnostic, player identity or game auth). The existing license-authenticated
+POST `/api/v1/district-observation` checks Origin, license, rate limit,
+strict 7 KB body, current capture time and active-period evidence. It
+uses the same parser/store and retains no raw capture. The website refreshes
+its public snapshot once per minute while visible. Game-side collection
+is passive: after a player opens the verified ranking window, it reads
+visible content, deduplicates and stops when the window is closed. It
+does not initiate any game requests, traverse other cities or open
+operations. Coverage increases as players visit rankings; full background
+coverage is not verified.

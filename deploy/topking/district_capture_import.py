@@ -8,8 +8,9 @@ import datetime as dt
 import json
 import re
 import sys
+import time
 from pathlib import Path
-from district_rankings import validate, InvalidObservation
+from district_rankings import validate, ingest, InvalidObservation
 
 _MONTHS = {"января":1,"февраля":2,"марта":3,"апреля":4,"мая":5,"июня":6,
            "июля":7,"августа":8,"сентября":9,"октября":10,"ноября":11,"декабря":12}
@@ -81,6 +82,26 @@ def parse_capture(document):
         results.append(validate(value))
     if len(results)!=1:raise InvalidObservation("one unambiguous complete TOP-5 panel required")
     return results[0]
+
+def store_live_capture(path, document, *, now=None):
+    """Authenticated caller only; store the five normalized public rows, not raw text."""
+    if not isinstance(document, dict) or set(document) != {"schema", "exportedAt", "districtCapture"}:
+        raise InvalidObservation("unexpected capture fields")
+    capture=document.get("districtCapture")
+    if not isinstance(capture,dict) or set(capture)!={"panels"} or not isinstance(capture["panels"],list) or len(capture["panels"])!=1:
+        raise InvalidObservation("one public ranking panel required")
+    panel=capture["panels"][0]
+    if not isinstance(panel,dict) or set(panel)!={"text"} or not isinstance(panel["text"],str) or len(panel["text"])>1800:
+        raise InvalidObservation("invalid ranking panel")
+    current=int(time.time()) if now is None else now
+    v=parse_capture(document)
+    if abs(v["captured_at"]-current)>120:
+        raise InvalidObservation("capture outside live window")
+    if v["ends_at"] is None or v["ends_at"]<=current or "Захват Округов в разгаре" not in panel["text"]:
+        raise InvalidObservation("active period not confirmed")
+    # Server reception time is the authoritative freshness for live collection.
+    v["captured_at"]=current
+    return {"ok":True,"result":ingest(Path(path),v,now=current)}
 
 if __name__=="__main__":
     print(json.dumps(parse_capture(json.loads(Path(sys.argv[1]).read_text())),ensure_ascii=False))

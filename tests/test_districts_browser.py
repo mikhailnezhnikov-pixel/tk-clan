@@ -43,6 +43,7 @@ class DistrictBrowserTest(unittest.TestCase):
             with sync_playwright() as pw:
                 browser=pw.chromium.launch(headless=True,executable_path=shutil.which("chromium") or None,args=["--no-sandbox"])
                 page=browser.new_page(viewport={"width":320,"height":780})
+                page.add_init_script("const si=window.setInterval;window.setInterval=(fn,ms,...a)=>si(fn,ms===60000?300:ms,...a)")
                 errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
                 state={"fail":False,"empty":False}
                 def intercept(route):
@@ -77,7 +78,7 @@ class DistrictBrowserTest(unittest.TestCase):
                 state["fail"]=True;page.locator("#district-refresh").click()
                 page.wait_for_function("document.querySelector('#district-status').dataset.state==='error'")
                 self.assertEqual(page.locator(".district-card").count(),2)
-                state["fail"]=False;state["empty"]=True;page.locator("#district-refresh").click()
+                state["fail"]=False;state["empty"]=True # next automatic refresh, no manual click
                 page.wait_for_function("document.querySelector('#district-total').textContent==='0'")
                 self.assertEqual(page.locator(".district-card").count(),0)
                 self.assertFalse(errors,errors)
