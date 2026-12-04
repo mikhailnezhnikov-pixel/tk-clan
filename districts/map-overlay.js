@@ -66,7 +66,7 @@
       for(const row of snapshot.districts){
         const a=row?.map_anchor;
         // An unknown/incomplete ranking is not a verified label. Never infer anchors.
-        if(!row||typeof row.district_id!=='string'||typeof row.name!=='string'||row.ranking_complete!==true||
+        if(!row||typeof row.district_id!=='string'||typeof row.name!=='string'||row.identity_kind==='display_name'||row.ranking_complete!==true||
           !Array.isArray(row.ranking)||!row.ranking.length||row.ranking.length>5||!a||
           typeof a.map_id!=='string'||typeof a.coordinate_space!=='string'||!valid(a.x)||!valid(a.y)||
           !row.ranking.every((r,i)=>r&&r.rank===i+1&&typeof r.name==='string'))continue;

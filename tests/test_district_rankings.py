@@ -64,6 +64,16 @@ class DistrictTests(unittest.TestCase):
         for anchor in [{"map_id":"x","x":1,"y":2},{"map_id":"x","coordinate_space":"y","x":float("nan"),"y":2},{"map_id":"x","coordinate_space":"y","x":True,"y":2}]:
             v=fixture(1200);v["map_anchor"]=anchor
             with self.assertRaises(m.InvalidObservation):self.insert(v)
+    def test_provisional_observation_does_not_invent_identity_or_map(self):
+        v=fixture();v.pop("district_id");v["identity_kind"]="display_name"
+        for r in v["ranking"]:r["clan_id"]=None;r["identity_kind"]="display_name"
+        self.insert(v);x=self.get()
+        self.assertTrue(x["district_id"].startswith("observed-name:"));self.assertIsNone(x["map_anchor"])
+        self.assertTrue(all(r["clan_id"] is None for r in x["ranking"]))
+        v["captured_at"]=1200;v["ranking"][0]["points"]=123;self.insert(v)
+        self.assertIsNone(self.get()["ranking"][0]["points_change"])
+        v["captured_at"]=1300;v["map_anchor"]={"map_id":"m","coordinate_space":"x","x":1,"y":2}
+        with self.assertRaises(m.InvalidObservation):self.insert(v)
     def test_multiple_districts(self):
         self.insert(fixture());self.insert(fixture(district="different"))
         self.assertEqual(len(m.snapshot(self.db)["districts"]),2)

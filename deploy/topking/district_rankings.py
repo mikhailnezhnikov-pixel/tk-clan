@@ -46,14 +46,23 @@ def _number(value: Any, name: str, *, optional: bool = False, maximum: int = 2**
 
 
 def _clan(value: Any, name: str) -> dict:
-    v = _object(value, name, {"clan_id", "name"})
-    return {"clan_id": _text(v.get("clan_id"), name + ".clan_id", limit=128),
+    v = _object(value, name, {"clan_id", "name", "identity_kind"})
+    kind = v.get("identity_kind", "canonical")
+    if kind not in ("canonical", "display_name"):
+        raise InvalidObservation("unknown clan identity kind")
+    clan_id = v.get("clan_id")
+    if kind == "display_name":
+        if clan_id is not None:
+            raise InvalidObservation("display-name identity must not claim a game ID")
+    else:
+        clan_id = _text(clan_id, name + ".clan_id", limit=128)
+    return {"clan_id": clan_id, "identity_kind": kind,
             "name": _text(v.get("name"), name + ".name")}
 
 
 def validate(raw: Any, *, now: int | None = None) -> dict:
     v = _object(raw, "observation", {
-        "schema_version", "captured_at", "district_id", "city", "name",
+        "schema_version", "captured_at", "district_id", "identity_kind", "city", "name",
         "owner_status", "owner", "difficulty", "stages_total", "stages_completed",
         "operation_id", "ends_at", "ranking_complete", "ranking", "map_anchor",
     })
@@ -62,6 +71,23 @@ def validate(raw: Any, *, now: int | None = None) -> dict:
     captured = _number(v.get("captured_at"), "captured_at")
     if captured < 1 or captured > (int(time.time()) if now is None else now) + 300:
         raise InvalidObservation("invalid observation time")
+    city = _text(v.get("city"), "city")
+    district_name = _text(v.get("name"), "district name")
+    identity_kind = v.get("identity_kind", "canonical")
+    if identity_kind == "display_name":
+        # Internal observation key, explicitly NOT a game district ID.
+        name_key = hashlib.sha256(json.dumps([city, district_name], ensure_ascii=False).encode()).hexdigest()
+        district_id = "observed-name:" + name_key
+        if v.get("district_id") not in (None, district_id):
+            raise InvalidObservation("display-name district must not claim a game ID")
+        if v.get("map_anchor") is not None:
+            raise InvalidObservation("unverified district cannot be placed on map")
+    elif identity_kind == "canonical":
+        district_id = _text(v.get("district_id"), "district_id", limit=128)
+        if district_id.startswith("observed-name:"):
+            raise InvalidObservation("reserved provisional key")
+    else:
+        raise InvalidObservation("unknown district identity kind")
     owner_status = v.get("owner_status")
     if owner_status not in ("owned", "unowned", "unknown"):
         raise InvalidObservation("invalid owner status")
@@ -92,13 +118,14 @@ def validate(raw: Any, *, now: int | None = None) -> dict:
     result = []
     ranks, ids = set(), set()
     for row in rows:
-        r = _object(row, "rank", {"rank", "clan_id", "name", "points", "progress"})
+        r = _object(row, "rank", {"rank", "clan_id", "name", "points", "progress", "identity_kind"})
         rank = _number(r.get("rank"), "rank", maximum=5)
-        clan = _clan({"clan_id": r.get("clan_id"), "name": r.get("name")}, "clan")
-        if rank == 0 or rank in ranks or clan["clan_id"] in ids:
+        clan = _clan({"clan_id": r.get("clan_id"), "name": r.get("name"), "identity_kind": r.get("identity_kind", "canonical")}, "clan")
+        identity = (clan["identity_kind"], clan["clan_id"] if clan["clan_id"] is not None else clan["name"])
+        if rank == 0 or rank in ranks or identity in ids:
             raise InvalidObservation("duplicate/invalid rank or clan")
         ranks.add(rank)
-        ids.add(clan["clan_id"])
+        ids.add(identity)
         result.append({"rank": rank, **clan,
                        "points": _number(r.get("points"), "points", optional=True),
                        "progress": _text(r.get("progress"), "progress", optional=True)})
@@ -107,8 +134,8 @@ def validate(raw: Any, *, now: int | None = None) -> dict:
         raise InvalidObservation("complete TOP-5 must start at rank 1 without gaps")
     return {
         "schema_version": SCHEMA_VERSION, "captured_at": captured,
-        "district_id": _text(v.get("district_id"), "district_id", limit=128),
-        "city": _text(v.get("city"), "city"), "name": _text(v.get("name"), "district name"),
+        "district_id": district_id, "identity_kind": identity_kind,
+        "city": city, "name": district_name,
         "owner_status": owner_status, "owner": owner,
         "difficulty": _text(v.get("difficulty"), "difficulty", optional=True),
         "stages_total": total, "stages_completed": completed,
@@ -187,9 +214,9 @@ def snapshot(path: Path, *, now: int | None = None) -> dict:
                 (district_id, chosen["first_seen"])).fetchone() if full else None
             old = _materialize(previous) if previous else None
             comparable = bool(old and value["operation_id"] and value["operation_id"] == old["operation_id"])
-            previous_rows = {r["clan_id"]: r for r in old["ranking"]} if comparable else {}
+            previous_rows = {r["clan_id"]: r for r in old["ranking"] if r.get("clan_id") is not None and r.get("identity_kind", "canonical")=="canonical"} if comparable else {}
             for row in value["ranking"]:
-                prev = previous_rows.get(row["clan_id"])
+                prev = previous_rows.get(row["clan_id"]) if row.get("identity_kind", "canonical")=="canonical" else None
                 row["rank_change"] = prev["rank"] - row["rank"] if prev else None
                 row["points_change"] = row["points"] - prev["points"] if prev and row["points"] is not None and prev["points"] is not None else None
             value["comparison_at"] = old["captured_at"] if comparable else None

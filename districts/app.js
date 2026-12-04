@@ -43,6 +43,7 @@
     meta.append(text('span','Сложность: '+(row.difficulty??'—')),text('span','Этапы: '+number(row.stages_completed)+' / '+number(row.stages_total)));
     meta.append(text('span','До: '+time(row.ends_at)));
     head.append(meta);el.append(head);
+    if(row.identity_kind==='display_name')el.append(text('div','Название и рейтинг подтверждены; привязка к ID карты ожидается.','district-stale'));
     const rank=Array.isArray(row.ranking)?row.ranking:[];
     if(!row.ranking_complete||row.newer_partial)el.append(text('div',row.newer_partial?'Есть более свежий неполный снимок; показан последний полный рейтинг.':'Рейтинг ещё не подтверждён полностью.','district-stale'));
     if(rank.length===0)el.append(text('div',row.ranking_complete?'Подтверждённый рейтинг пуст.':'Данные ТОП-5 ещё не получены.','district-empty'));

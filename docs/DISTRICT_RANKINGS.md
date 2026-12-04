@@ -68,3 +68,19 @@ for low zoom, never intercepts map pointer input, coalesces map moves
 with requestAnimationFrame, and does not request game data. Native map
 adapter and actual district ranking/anchor capture are still blocked
 on a verified game observation.
+
+## Confirmed visible ranking input without game IDs
+
+The dedicated capture for a Russian ranking panel has a visible title
+(city — district), Participants/Info, the first three medal rows and
+explicit ranks 4 and 5. The strict `district_capture_import.py` accepts
+one complete, unambiguous panel and emits only the normalized five public
+rows, capture time and displayed end time. It does not copy the raw
+diagnostic to the server.
+
+If the game ID is absent, `identity_kind: display_name` is explicit.
+The stored district key begins with `observed-name:` and is an internal
+key derived from exact city/title, not a game identifier. Clan IDs
+remain null, with display_name identity. These records may be displayed
+in the statistics but cannot be placed on the map or used for stable-ID
+rank/points comparisons until a verified mapping is provided.
