@@ -1,0 +1,41 @@
+import shutil,unittest,re
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+ROOT=Path(__file__).resolve().parents[1]
+class CabinetDistrictBrowserTest(unittest.TestCase):
+    def test_expand_income_and_aggregate(self):
+        with sync_playwright() as pw:
+            b=pw.chromium.launch(headless=True,executable_path=shutil.which("chromium") or None,args=["--no-sandbox"])
+            p=b.new_page(viewport={"width":320,"height":760})
+            html=(ROOT/"cabinet/index.html").read_text()
+            start=html.index('<section class="cab-panel" data-cab-panel="districts"')
+            end=html.index('<section class="cab-panel" data-cab-panel="site-stats"',start)
+            markup=html[start:end].replace('data-cab-panel="districts" hidden','data-cab-panel="districts"')
+            p.set_content('<meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}*{box-sizing:border-box}</style>'+markup)
+            p.add_style_tag(path=str(ROOT/"cabinet/districts.css"))
+            p.add_script_tag(path=str(ROOT/"cabinet/districts.js"))
+            p.evaluate("""() => {
+              window.calls=0;
+              const rows=Array.from({length:5},(_,i)=>({rank:i+1,name:'Клан '+(i+1),points:4057075-i}));
+              window.fixture={schema_version:1,districts:[
+                {district_id:'a',city:'Берлин',name:'Улицы без вывесок',income:[{currency_id:'cur_alliance',quantity:625}],owner_status:'unowned',ranking:rows},
+                {district_id:'b',city:'Москва',name:'Тихие дворы',income:null,owner_status:'unknown',ranking:rows}],
+                aggregate:{covered_districts:1,total_districts:2,returned_rows:8,complete:false,ranking:[{rank:1,name:'Клан A',points:10000000,regions:2}]}};
+              window.hkDistrictCabinet.open(async path=>{calls++;if(path!=='/district-rankings')throw Error();return fixture});
+            }""")
+            p.wait_for_function("document.querySelectorAll('.dc-region').length===2")
+            self.assertIn("625/час",p.locator(".dc-region").first.inner_text())
+            self.assertIn("Доход —",p.locator(".dc-region").nth(1).inner_text())
+            p.locator(".dc-region summary").first.click()
+            self.assertEqual(p.locator(".dc-region").first.locator("tbody tr").count(),5)
+            self.assertIn("4\u00a0057\u00a0075",p.locator(".dc-region").first.inner_text())
+            self.assertIn("1 из 2",p.locator("#dc-coverage").inner_text())
+            self.assertIn("10\u00a0000\u00a0000",p.locator("#dc-aggregate-list").inner_text())
+            p.locator("#dc-city").select_option("Москва")
+            self.assertEqual(p.locator(".dc-region").count(),1)
+            p.locator("#dc-city").select_option("")
+            self.assertTrue(p.locator(".dc-region").first.evaluate("e=>e.open"))
+            self.assertLessEqual(p.evaluate("document.documentElement.scrollWidth"),320)
+            p.evaluate("hkDistrictCabinet.close()")
+            b.close()
+if __name__=="__main__":unittest.main()
