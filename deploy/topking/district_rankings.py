@@ -1,0 +1,207 @@
+"""Validated district TOP-5 observations. No game requests or credentials.
+
+Server-side TRUSTED importer only; the public endpoint should call snapshot().
+Store separately from the HK license database.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import sqlite3
+import time
+from contextlib import closing
+from pathlib import Path
+from typing import Any
+
+SCHEMA_VERSION = 1
+
+
+class InvalidObservation(ValueError):
+    pass
+
+
+def _object(value: Any, name: str, allowed: set[str]) -> dict:
+    if not isinstance(value, dict) or set(value) - allowed:
+        raise InvalidObservation(f"{name}: invalid object or unexpected field")
+    return value
+
+
+def _text(value: Any, name: str, *, optional: bool = False, limit: int = 180) -> str | None:
+    if value is None and optional:
+        return None
+    if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+        raise InvalidObservation(f"{name}: invalid text")
+    return value.strip()
+
+
+def _number(value: Any, name: str, *, optional: bool = False, maximum: int = 2**53-1) -> int | None:
+    if value is None and optional:
+        return None
+    if type(value) is not int or not 0 <= value <= maximum:
+        raise InvalidObservation(f"{name}: invalid integer")
+    return value
+
+
+def _clan(value: Any, name: str) -> dict:
+    v = _object(value, name, {"clan_id", "name"})
+    return {"clan_id": _text(v.get("clan_id"), name + ".clan_id", limit=128),
+            "name": _text(v.get("name"), name + ".name")}
+
+
+def validate(raw: Any, *, now: int | None = None) -> dict:
+    v = _object(raw, "observation", {
+        "schema_version", "captured_at", "district_id", "city", "name",
+        "owner_status", "owner", "difficulty", "stages_total", "stages_completed",
+        "operation_id", "ends_at", "ranking_complete", "ranking",
+    })
+    if type(v.get("schema_version")) is not int or v["schema_version"] != SCHEMA_VERSION:
+        raise InvalidObservation("unsupported schema_version")
+    captured = _number(v.get("captured_at"), "captured_at")
+    if captured < 1 or captured > (int(time.time()) if now is None else now) + 300:
+        raise InvalidObservation("invalid observation time")
+    owner_status = v.get("owner_status")
+    if owner_status not in ("owned", "unowned", "unknown"):
+        raise InvalidObservation("invalid owner status")
+    owner = _clan(v.get("owner"), "owner") if owner_status == "owned" else None
+    if owner_status != "owned" and v.get("owner") is not None:
+        raise InvalidObservation("owner contradicts owner status")
+    total = _number(v.get("stages_total"), "stages_total", optional=True, maximum=10000)
+    completed = _number(v.get("stages_completed"), "stages_completed", optional=True, maximum=10000)
+    if total is not None and completed is not None and completed > total:
+        raise InvalidObservation("completed stages exceed total")
+    complete = v.get("ranking_complete")
+    if type(complete) is not bool:
+        raise InvalidObservation("ranking_complete must be boolean")
+    rows = v.get("ranking")
+    if not isinstance(rows, list) or len(rows) > 5:
+        raise InvalidObservation("ranking must contain at most 5 rows")
+    result = []
+    ranks, ids = set(), set()
+    for row in rows:
+        r = _object(row, "rank", {"rank", "clan_id", "name", "points", "progress"})
+        rank = _number(r.get("rank"), "rank", maximum=5)
+        clan = _clan({"clan_id": r.get("clan_id"), "name": r.get("name")}, "clan")
+        if rank == 0 or rank in ranks or clan["clan_id"] in ids:
+            raise InvalidObservation("duplicate/invalid rank or clan")
+        ranks.add(rank)
+        ids.add(clan["clan_id"])
+        result.append({"rank": rank, **clan,
+                       "points": _number(r.get("points"), "points", optional=True),
+                       "progress": _text(r.get("progress"), "progress", optional=True)})
+    result.sort(key=lambda x: x["rank"])
+    if complete and [r["rank"] for r in result] != list(range(1, len(result) + 1)):
+        raise InvalidObservation("complete TOP-5 must start at rank 1 without gaps")
+    return {
+        "schema_version": SCHEMA_VERSION, "captured_at": captured,
+        "district_id": _text(v.get("district_id"), "district_id", limit=128),
+        "city": _text(v.get("city"), "city"), "name": _text(v.get("name"), "district name"),
+        "owner_status": owner_status, "owner": owner,
+        "difficulty": _text(v.get("difficulty"), "difficulty", optional=True),
+        "stages_total": total, "stages_completed": completed,
+        "operation_id": _text(v.get("operation_id"), "operation_id", optional=True, limit=128),
+        "ends_at": _number(v.get("ends_at"), "ends_at", optional=True),
+        "ranking_complete": complete, "ranking": result,
+    }
+
+
+def _encoded(v: dict) -> str:
+    return json.dumps(v, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+
+
+def _digest(v: dict) -> str:
+    return hashlib.sha256(_encoded({k: x for k, x in v.items() if k != "captured_at"}).encode()).hexdigest()
+
+
+def _connect(path: Path) -> sqlite3.Connection:
+    conn = sqlite3.connect(path, timeout=5)
+    conn.row_factory = sqlite3.Row
+    conn.execute("""CREATE TABLE IF NOT EXISTS district_observations (
+        district_id TEXT NOT NULL, first_seen INTEGER NOT NULL,
+        last_seen INTEGER NOT NULL, digest TEXT NOT NULL, complete INTEGER NOT NULL,
+        payload TEXT NOT NULL, PRIMARY KEY(district_id, first_seen)
+    )""")
+    conn.execute("CREATE INDEX IF NOT EXISTS district_observations_latest ON district_observations(district_id, complete, first_seen DESC)")
+    return conn
+
+
+def ingest(path: Path, raw: Any, *, now: int | None = None) -> str:
+    v = validate(raw, now=now)
+    digest = _digest(v)
+    with closing(_connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        latest = db.execute("SELECT * FROM district_observations WHERE district_id=? ORDER BY first_seen DESC LIMIT 1",
+                            (v["district_id"],)).fetchone()
+        if latest:
+            if v["captured_at"] < latest["last_seen"]:
+                return "stale"
+            if v["captured_at"] == latest["last_seen"] and digest != latest["digest"]:
+                raise InvalidObservation("conflicting observations at the same timestamp")
+            if digest == latest["digest"]:
+                db.execute("UPDATE district_observations SET last_seen=? WHERE district_id=? AND first_seen=?",
+                           (v["captured_at"], v["district_id"], latest["first_seen"]))
+                return "deduplicated"
+        db.execute("INSERT INTO district_observations VALUES(?,?,?,?,?,?)",
+                   (v["district_id"], v["captured_at"], v["captured_at"], digest, int(v["ranking_complete"]), _encoded(v)))
+    return "stored"
+
+
+def _materialize(row: sqlite3.Row) -> dict:
+    value = json.loads(row["payload"])
+    value["first_seen"] = row["first_seen"]
+    value["captured_at"] = row["last_seen"]
+    return value
+
+
+def snapshot(path: Path, *, now: int | None = None) -> dict:
+    """Public read snapshot. Return no private IDs beyond canonical district/clan IDs."""
+    result = {"schema_version": SCHEMA_VERSION, "generated_at": int(time.time()) if now is None else now, "districts": []}
+    if not path.is_file():
+        return result
+    # Read-only: do not create/modify a missing or existing database on public GET.
+    with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro", uri=True, timeout=5)) as db:
+        db.row_factory = sqlite3.Row
+        for ident in db.execute("SELECT DISTINCT district_id FROM district_observations ORDER BY district_id"):
+            district_id = ident[0]
+            latest = db.execute("SELECT * FROM district_observations WHERE district_id=? ORDER BY first_seen DESC LIMIT 1", (district_id,)).fetchone()
+            full = db.execute("SELECT * FROM district_observations WHERE district_id=? AND complete=1 ORDER BY first_seen DESC LIMIT 1", (district_id,)).fetchone()
+            chosen = full or latest
+            value = _materialize(chosen)
+            value["latest_observation_at"] = latest["last_seen"]
+            value["newer_partial"] = bool(full and latest["first_seen"] > full["first_seen"])
+            previous = db.execute(
+                "SELECT * FROM district_observations WHERE district_id=? AND complete=1 AND first_seen<? ORDER BY first_seen DESC LIMIT 1",
+                (district_id, chosen["first_seen"])).fetchone() if full else None
+            old = _materialize(previous) if previous else None
+            comparable = bool(old and value["operation_id"] and value["operation_id"] == old["operation_id"])
+            previous_rows = {r["clan_id"]: r for r in old["ranking"]} if comparable else {}
+            for row in value["ranking"]:
+                prev = previous_rows.get(row["clan_id"])
+                row["rank_change"] = prev["rank"] - row["rank"] if prev else None
+                row["points_change"] = row["points"] - prev["points"] if prev and row["points"] is not None and prev["points"] is not None else None
+            value["comparison_at"] = old["captured_at"] if comparable else None
+            result["districts"].append(value)
+    result["districts"].sort(key=lambda d: (d["city"].casefold(), d["name"].casefold(), d["district_id"]))
+    return result
+
+
+def main() -> None:
+    os.umask(0o077)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--db", required=True, type=Path)
+    command = parser.add_subparsers(dest="command", required=True)
+    import_cmd = command.add_parser("ingest")
+    import_cmd.add_argument("json_file", type=Path)
+    command.add_parser("snapshot")
+    args = parser.parse_args()
+    if args.command == "ingest":
+        raw = json.loads(args.json_file.read_text())
+        args.db.parent.mkdir(parents=True, exist_ok=True)
+        print(ingest(args.db, raw))
+    else:
+        print(json.dumps(snapshot(args.db), ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
