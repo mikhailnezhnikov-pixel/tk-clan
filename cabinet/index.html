@@ -592,7 +592,7 @@
   </style>
   <link rel="icon" type="image/png" href="../assets/brand/topking-clan-crest.png">
   <link rel="apple-touch-icon" href="../assets/brand/topking-clan-crest.png">
-<link rel="stylesheet" href="districts.css?v=20261204-1">
+<link rel="stylesheet" href="districts.css?v=20261204-2">
 </head>
 <body class="tk-main-theme">
 <header class="topbar">
@@ -982,6 +982,12 @@
         <article class="card cab-card wide dc-cabinet">
           <div class="dc-head"><div><h2>Округа</h2><p>Доход в час, лидеры каждого округа и общая сумма очков кланов.</p></div><button type="button" id="dc-refresh" class="secondary">Обновить</button></div>
           <div class="dc-message" id="dc-message" role="status" aria-live="polite">Загрузка…</div>
+          <section class="dc-clan" aria-label="Сводка Top King">
+            <h3>🏆 Top King — наши округа</h3>
+            <div class="dc-clan-stats" id="dc-tk-stats">Сводка загружается…</div>
+            <p class="dc-note" id="dc-tk-note">Захваченные округа и текущие места в турнирах. Нажмите строку, чтобы увидеть вклад игроков.</p>
+            <div class="dc-list" id="dc-tk-list"></div>
+          </section>
           <div class="dc-grid">
             <section aria-label="Список округов"><h3>Все доступные округа</h3>
               <div class="dc-controls"><select id="dc-city" aria-label="Город"><option value="">Все города</option></select><input id="dc-search" type="search" aria-label="Поиск округа или клана" placeholder="Округ или клан"></div>
@@ -1087,7 +1093,7 @@
   </div>
 </footer>
 
-<script src="districts.js?v=20261204-1"></script>
+<script src="districts.js?v=20261204-2"></script>
 <script>
   const TK_CABINET_REV='cabinet-20261201-r10-hk-install';
   if(!new URLSearchParams(location.search).has('v')){

@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  let request=null, active=false, timer=0, busy=false, data=null, openIds=new Set();
+  let request=null, active=false, timer=0, busy=false, data=null, openIds=new Set(), openClanIds=new Set();
   const format=new Intl.NumberFormat('ru-RU');
   const score=v=>{try{return typeof v==='string'&&/^\d+$/.test(v)?format.format(BigInt(v)):Number.isSafeInteger(v)?format.format(v):'—';}catch(_){return '—';}};
   const text=(tag,value,cls)=>{const n=document.createElement(tag);n.textContent=value??'—';if(cls)n.className=cls;return n;};
@@ -51,6 +51,31 @@
     const rows=a.ranking.filter(r=>!q||lower(r.name).includes(q));
     if(rows.length)el.append(table(rows,true));else el.append(text('div',q?'Клан не найден.':'Полные данные ещё собираются.','dc-empty'));
   }
+  function renderClan(){
+    const el=$('dc-tk-list'),stats=$('dc-tk-stats'),note=$('dc-tk-note');el.replaceChildren();stats.replaceChildren();
+    const tk=data?.top_king;
+    if(!tk||!Array.isArray(tk.districts)){stats.textContent='Сводка ещё загружается.';return;}
+    for(const [label,value] of [['Захвачено',tk.owned],['В рейтингах',tk.ranked],['Состав получен',score(tk.members_covered)+' / '+score(tk.districts.length)]]){
+      const card=text('div','','dc-tk-metric');card.append(text('span',label),text('strong',typeof value==='number'?score(value):value));stats.append(card);
+    }
+    note.textContent=(tk.owned===0?'По текущим данным захваченных округов пока нет. ':'')+'Место в турнире не означает владение. Нажмите округ, чтобы увидеть очки участников.';
+    if(!tk.districts.length){el.append(text('div','Пока нет подтверждённых округов Top King.','dc-empty'));return;}
+    for(const r of tk.districts){
+      const d=document.createElement('details');d.className='dc-region dc-tk-region';d.open=openClanIds.has(r.district_id);
+      d.addEventListener('toggle',()=>{if(d.open)openClanIds.add(r.district_id);else openClanIds.delete(r.district_id);});
+      const summary=document.createElement('summary'),title=text('span','','dc-tk-title');title.append(text('span',r.city+' — '+r.name,'dc-title'),text('span',r.owned?'Захвачен Top King':r.owner_status==='unowned'?'Без владельца':r.owner_status==='owned'?'Другой владелец':'Владелец неизвестен','dc-tk-owner'+(r.owned?' owned':'')));
+      const rank=text('span','','dc-tk-rank');rank.append(text('b',r.rank==null?'Место —':score(r.rank)+' место'),text('span',r.points==null?'Очки —':score(r.points)+' очков'));
+      summary.append(title,rank);d.append(summary);
+      const body=text('div','','dc-body');body.append(text('div','Доход: '+income(r)[0],'dc-owner'));
+      if(Array.isArray(r.players)){
+        body.append(text('div','Игроков с результатом: '+score(r.players.length),'dc-owner'));
+        if(r.players.length){
+          const t=table(r.players);t.querySelector('th:nth-child(2)').textContent='Игрок';body.append(t);
+        }else body.append(text('div','В текущем турнире нет игроков с результатом.','dc-empty'));
+      }else body.append(text('div','Состав ещё не обновлён; ожидаем данные игры.','dc-empty'));
+      d.append(body);el.append(d);
+    }
+  }
   function validate(d){
     if(!d||d.schema_version!==1||!Array.isArray(d.districts)||!d.aggregate||!Array.isArray(d.aggregate.ranking))throw Error('invalid data');
     for(const r of d.districts)if(!r||typeof r.district_id!=='string'||typeof r.city!=='string'||typeof r.name!=='string'||!Array.isArray(r.ranking))throw Error('invalid district');
@@ -62,8 +87,8 @@
     try{
       const next=validate(await request('/district-rankings'));
       if(!active)return;
-      const changed=!data||JSON.stringify([data.districts,data.aggregate])!==JSON.stringify([next.districts,next.aggregate]);
-      data=next;if(changed){fillCities();renderRegions();renderAggregate();}
+      const changed=!data||JSON.stringify([data.districts,data.aggregate,data.top_king])!==JSON.stringify([next.districts,next.aggregate,next.top_king]);
+      data=next;if(changed){fillCities();renderRegions();renderAggregate();renderClan();}
       status('Округов: '+score(data.districts.length)+' · обновляется автоматически');
     }catch(_){if(active)status(data?'Не удалось обновить; показаны предыдущие данные.':'Не удалось загрузить статистику округов.',true);}
     finally{busy=false;$('dc-refresh').disabled=false;}

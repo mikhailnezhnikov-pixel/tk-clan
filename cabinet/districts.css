@@ -35,5 +35,14 @@
 .dc-aggregate input{width:100%;margin-bottom:8px}
 .dc-scroll{max-height:670px;overflow:auto;min-width:0}
 .dc-empty{padding:12px 6px;color:#a4b1c0;font-size:13px}
+.dc-clan{border:1px solid #705c35;border-radius:12px;padding:12px;margin-bottom:17px;background:#141b24;min-width:0}
+.dc-clan h3{margin:0 0 10px;color:#efce8b;font-size:16px}
+.dc-clan-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.dc-tk-metric{padding:8px;background:#101722;border:1px solid #34404e;border-radius:7px;display:grid;gap:4px;min-width:0}
+.dc-tk-metric span{font-size:11px;color:#aebbc9;overflow-wrap:anywhere}.dc-tk-metric strong{color:#e9c675;font-size:18px;white-space:nowrap}
+.dc-clan .dc-note{font-size:12px;color:#aebbc9;margin:9px 0}
+.dc-tk-title{display:grid;gap:4px;flex:1;min-width:0}.dc-tk-owner{font-size:11px;color:#aebbc9}.dc-tk-owner.owned{color:#83dfac}
+.dc-tk-rank{display:grid;gap:3px;text-align:right;flex:none;font-variant-numeric:tabular-nums;font-size:12px;white-space:nowrap}.dc-tk-rank b{color:#efce8b}.dc-tk-rank span{color:#aebbc9}
 @media(max-width:850px){.dc-grid{grid-template-columns:1fr}.dc-scroll{max-height:480px}}
 @media(max-width:420px){.dc-head{flex-wrap:wrap}.dc-title{font-size:12px}.dc-income{font-size:12px}.dc-region summary{padding:8px}.dc-table{font-size:12px}.dc-table .score{width:91px}.dc-table .count{width:47px}.dc-table .rank{width:30px}.dc-aggregate{padding:8px}}
+@media(max-width:420px){.dc-clan{padding:8px}.dc-tk-rank{font-size:11px}.dc-tk-metric strong{font-size:16px}.dc-tk-metric{padding:6px}}

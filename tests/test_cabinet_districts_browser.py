@@ -20,21 +20,26 @@ class CabinetDistrictBrowserTest(unittest.TestCase):
               window.fixture={schema_version:1,districts:[
                 {district_id:'a',city:'Берлин',name:'Улицы без вывесок',income:[{currency_id:'cur_alliance',quantity:625}],owner_status:'unowned',ranking:rows},
                 {district_id:'b',city:'Москва',name:'Тихие дворы',income:null,owner_status:'unknown',ranking:rows}],
-                aggregate:{covered_districts:1,total_districts:2,returned_rows:8,complete:false,ranking:[{rank:1,name:'Клан A',points:10000000,regions:2}]}};
+                aggregate:{covered_districts:1,total_districts:2,returned_rows:8,complete:false,ranking:[{rank:1,name:'Клан A',points:10000000,regions:2}]},
+                top_king:{owned:0,ranked:1,members_covered:1,districts:[{district_id:'a',city:'Берлин',name:'Улицы без вывесок',owner_status:'unowned',owned:false,rank:6,points:500,players:[{rank:1,name:'Игрок A',points:500}]}]}};
               window.hkDistrictCabinet.open(async path=>{calls++;if(path!=='/district-rankings')throw Error();return fixture});
             }""")
-            p.wait_for_function("document.querySelectorAll('.dc-region').length===2")
-            self.assertIn("625/час",p.locator(".dc-region").first.inner_text())
-            self.assertIn("Доход —",p.locator(".dc-region").nth(1).inner_text())
-            p.locator(".dc-region summary").first.click()
-            self.assertEqual(p.locator(".dc-region").first.locator("tbody tr").count(),5)
-            self.assertIn("4\u00a0057\u00a0075",p.locator(".dc-region").first.inner_text())
+            p.wait_for_function("document.querySelectorAll('#dc-list .dc-region').length===2")
+            self.assertIn("625/час",p.locator("#dc-list .dc-region").first.inner_text())
+            self.assertIn("Доход —",p.locator("#dc-list .dc-region").nth(1).inner_text())
+            p.locator("#dc-list .dc-region summary").first.click()
+            self.assertEqual(p.locator("#dc-list .dc-region").first.locator("tbody tr").count(),5)
+            self.assertIn("4\u00a0057\u00a0075",p.locator("#dc-list .dc-region").first.inner_text())
+            self.assertIn('6 место',p.locator('#dc-tk-list').inner_text())
+            p.locator('#dc-tk-list summary').click()
+            self.assertIn('Игрок A',p.locator('#dc-tk-list').inner_text())
+            self.assertIn('захваченных округов пока нет',p.locator('#dc-tk-note').inner_text())
             self.assertIn("1 из 2",p.locator("#dc-coverage").inner_text())
             self.assertIn("10\u00a0000\u00a0000",p.locator("#dc-aggregate-list").inner_text())
             p.locator("#dc-city").select_option("Москва")
-            self.assertEqual(p.locator(".dc-region").count(),1)
+            self.assertEqual(p.locator("#dc-list .dc-region").count(),1)
             p.locator("#dc-city").select_option("")
-            self.assertTrue(p.locator(".dc-region").first.evaluate("e=>e.open"))
+            self.assertTrue(p.locator("#dc-list .dc-region").first.evaluate("e=>e.open"))
             self.assertLessEqual(p.evaluate("document.documentElement.scrollWidth"),320)
             p.evaluate("hkDistrictCabinet.close()")
             b.close()
