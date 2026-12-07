@@ -46,3 +46,5 @@
 @media(max-width:850px){.dc-grid{grid-template-columns:1fr}.dc-scroll{max-height:480px}}
 @media(max-width:420px){.dc-head{flex-wrap:wrap}.dc-title{font-size:12px}.dc-income{font-size:12px}.dc-region summary{padding:8px}.dc-table{font-size:12px}.dc-table .score{width:91px}.dc-table .count{width:47px}.dc-table .rank{width:30px}.dc-aggregate{padding:8px}}
 @media(max-width:420px){.dc-clan{padding:8px}.dc-tk-rank{font-size:11px}.dc-tk-metric strong{font-size:16px}.dc-tk-metric{padding:6px}}
+
+.dc-capacity-table{min-width:520px}.dc-capacity-cell{font-variant-numeric:tabular-nums}.dc-capacity-cell b,.dc-capacity-cell small{display:block}.dc-capacity-cell small{color:#aebbc9;font-size:11px}#dc-capacity[hidden]{display:none}

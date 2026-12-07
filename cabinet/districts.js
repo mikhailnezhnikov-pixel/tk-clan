@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  let request=null, active=false, timer=0, busy=false, data=null, openIds=new Set(), openClanIds=new Set();
+  let request=null, active=false, timer=0, busy=false, data=null, openIds=new Set(), openClanIds=new Set(), canCapacity=false;
   const format=new Intl.NumberFormat('ru-RU');
   const score=v=>{try{return typeof v==='string'&&/^\d+$/.test(v)?format.format(BigInt(v)):Number.isSafeInteger(v)?format.format(v):'—';}catch(_){return '—';}};
   const text=(tag,value,cls)=>{const n=document.createElement(tag);n.textContent=value??'—';if(cls)n.className=cls;return n;};
@@ -81,6 +81,22 @@
     for(const r of d.districts)if(!r||typeof r.district_id!=='string'||typeof r.city!=='string'||typeof r.name!=='string'||!Array.isArray(r.ranking))throw Error('invalid district');
     return d;
   }
+  async function renderCapacity(){
+    if(!canCapacity||!$('dc-capacity'))return;
+    try{
+      const d=await request('/pit-capacity');if(!active||!canCapacity)return;
+      if(!Array.isArray(d.rows))throw Error('invalid capacity');
+      const list=$('dc-capacity-list');list.replaceChildren();
+      $('dc-capacity-status').textContent='Получено '+score(d.received)+' / '+score(d.eligible)+' связанных лицензий · свежие '+score(d.fresh)+' · участников '+score(d.members_total);
+      const t=text('table','','dc-table dc-capacity-table'),h=document.createElement('thead'),hr=document.createElement('tr');
+      for(const v of ['Игрок','Обычная','Боссов','Банд','Обновление'])hr.append(text('th',v));h.append(hr);t.append(h);
+      const body=document.createElement('tbody');
+      for(const r of d.rows){const tr=document.createElement('tr');tr.append(text('td',r.nickname||'Имя неизвестно'));
+        for(let i=0;i<3;i++){const row=r.rows?.[i],cell=text('td','','dc-capacity-cell');cell.append(text('b',Array.isArray(row)?score(row[0])+' / '+score(row[1]):'—'),text('small',Array.isArray(row)&&row[2]!=null?'MAX '+score(row[2]):'MAX —'));tr.append(cell);}
+        const stamp=r.observed_at?new Date(r.observed_at*1000).toLocaleString('ru-RU',{timeZone:'Asia/Yakutsk',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'Нет данных';tr.append(text('td',stamp+(r.observed_at&&!r.fresh?' · устарело':'')));body.append(tr);}
+      t.append(body);list.append(t);
+    }catch(_){if(active&&canCapacity)$('dc-capacity-status').textContent='Не удалось обновить данные заходов.';}
+  }
   async function refresh(){
     if(!active||busy||document.hidden||!request)return;busy=true;$('dc-refresh').disabled=true;
     if(!data)status('Загружаю округа…');
@@ -89,12 +105,12 @@
       if(!active)return;
       const changed=!data||JSON.stringify([data.districts,data.aggregate,data.top_king])!==JSON.stringify([next.districts,next.aggregate,next.top_king]);
       data=next;if(changed){fillCities();renderRegions();renderAggregate();renderClan();}
-      status('Округов: '+score(data.districts.length)+' · обновляется автоматически');
+      status('Округов: '+score(data.districts.length)+' · обновляется автоматически');await renderCapacity();
     }catch(_){if(active)status(data?'Не удалось обновить; показаны предыдущие данные.':'Не удалось загрузить статистику округов.',true);}
     finally{busy=false;$('dc-refresh').disabled=false;}
   }
-  function open(fn){
-    request=fn;active=true;clearInterval(timer);void refresh();
+  function open(fn,manage=false){
+    request=fn;canCapacity=!!manage;if($('dc-capacity'))$('dc-capacity').hidden=!canCapacity;active=true;clearInterval(timer);void refresh();
     timer=setInterval(()=>void refresh(),60000);
   }
   function close(){active=false;clearInterval(timer);}
