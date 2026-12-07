@@ -593,6 +593,7 @@
   <link rel="icon" type="image/png" href="../assets/brand/topking-clan-crest.png">
   <link rel="apple-touch-icon" href="../assets/brand/topking-clan-crest.png">
 <link rel="stylesheet" href="districts.css?v=20261207-2">
+<link rel="stylesheet" href="miniapp.css?v=20261207-1">
 </head>
 <body class="tk-main-theme">
 <header class="topbar">
@@ -1098,9 +1099,11 @@
 </footer>
 
 <script src="districts.js?v=20261207-2"></script>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="miniapp.js?v=20261207-1"></script>
 <script>
   const TK_CABINET_REV='cabinet-20261201-r10-hk-install';
-  if(!new URLSearchParams(location.search).has('v')){
+  if(!window.TKClanMiniApp?.active&&!new URLSearchParams(location.search).has('v')){
     const url=new URL(location.href);url.searchParams.set('v','20260922-r9');location.replace(url.toString());
   }
 
@@ -1144,7 +1147,14 @@
     });
     return keys.size;
   };
-  let session=localStorage.getItem(TOKEN_KEY)||'';
+  let session='';
+  if(!window.TKClanMiniApp?.active){try{session=localStorage.getItem(TOKEN_KEY)||''}catch{}}
+  function setSession(value){
+    session=value||'';
+    // Mini App tokens stay in memory and cannot leak across Telegram accounts.
+    if(window.TKClanMiniApp?.active)return;
+    try{if(session)localStorage.setItem(TOKEN_KEY,session);else localStorage.removeItem(TOKEN_KEY)}catch{}
+  }
   let clanPlayers=[];
   let clanInfo={};
   let currentLinkedPlayerId='';
@@ -2517,6 +2527,7 @@
     catch(e){$('activity-message').textContent='Не сохранено: '+e.message;}finally{button.disabled=false;}
   };
   function setCabTab(name,syncUrl=true){
+    window.TKClanMiniApp?.onTab(name);
     document.querySelectorAll('[data-cab-tab]').forEach(btn=>btn.classList.toggle('active',btn.dataset.cabTab===name));
     document.querySelectorAll('[data-cab-panel]').forEach(panel=>panel.hidden=panel.dataset.cabPanel!==name);
     if(syncUrl){
@@ -3024,8 +3035,7 @@
       setMessage('profile-message');
     }catch(error){
       if(error.status===401||error.status===403){
-        session='';
-        localStorage.removeItem(TOKEN_KEY);
+        setSession('');
         showLogin('Сессия закончилась. Войдите снова.',true);
       }else{
         showLogin('Не удалось загрузить кабинет. Попробуйте позже.',true);
@@ -3037,8 +3047,7 @@
     try{
       setMessage('login-message','Проверяю доступ…');
       const data=await request('/login',{method:'POST',body:JSON.stringify({telegram:user})});
-      session=data.token;
-      localStorage.setItem(TOKEN_KEY,session);
+      setSession(data.token);
       await loadDashboard();
     }catch(error){
       showLogin(error.code==='telegram_id_not_allowed'
@@ -3048,6 +3057,7 @@
   };
 
   async function init(){
+    if(await window.TKClanMiniApp?.start({request,setSession,loadDashboard,showLogin}))return;
     if(session){await loadDashboard();return}
     try{
       const config=await request('/config');
@@ -3134,8 +3144,8 @@
   };
 
   $('logout').onclick=()=>{
-    session='';
-    localStorage.removeItem(TOKEN_KEY);
+    setSession('');
+    if(window.TKClanMiniApp?.active){window.TKClanMiniApp.close(showLogin);return}
     location.reload();
   };
 
