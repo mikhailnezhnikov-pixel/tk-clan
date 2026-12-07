@@ -1540,7 +1540,7 @@
         '<td data-label="Здания с ◆">'+formatNumber(map.eventBuildings)+'</td>'+
         '<td data-label="Всего комнат ◆">'+formatNumber(map.totalEvents)+'</td>'+
         '<td data-label="Исследовано"><span class="hkmap-progress'+progressClass+'">'+Number(map.progress).toLocaleString('ru-RU',{maximumFractionDigits:1})+'%</span></td>'+
-        '<td data-label="Рейтинг"><strong>'+formatNumber(map.score)+'</strong></td>'+
+        '<td data-label="Рейтинг"><strong>'+(Number(map.score)===0&&Number(map.eventBuildings)>0?'—':formatNumber(map.score))+'</strong></td>'+
         '<td data-label="Карта">'+openControl+'</td>'+
         '<td data-label="Публикация">'+publishControl+'</td>'+
       '</tr>'+
