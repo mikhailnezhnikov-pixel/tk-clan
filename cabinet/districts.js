@@ -83,9 +83,24 @@
   }
   const planDate=t=>new Date(t*1000).toLocaleString('ru-RU',{timeZone:'Asia/Yakutsk',day:'2-digit',month:'2-digit'});
   const sumPlan=(days,k)=>days.reduce((s,d)=>s.map((v,i)=>v+(d[k]?.[i]||0)),[0,0,0]);
+  function weekPlanStatus(p,region,day){
+    const q=p.progress||{},nodes=p.days.slice(0,day===0?7:day).flatMap(d=>d.nodes),done=Array.isArray(q.finished)?q.finished:null;
+    if(!nodes.length)return ['Плановых узлов нет','muted'];
+    if(!q.fresh||!done)return [q.observed_at?'Отчёт устарел':'Нет свежего отчёта','muted'];
+    if(q.region!==region)return [q.region?'Другой округ':'Операция не открыта','warn'];
+    if(nodes.every(n=>done.includes(n)))return ['✓ План выполнен','ok'];
+    if(done.length>=new Set(nodes).size)return ['Другая ветка · '+done.length+' узл.','muted'];
+    return ['Прогресс '+done.length+'/'+new Set(nodes).size+' узл.','warn'];
+  }
+  function renderRatStatus(query){
+    const box=$('dc-rat-list');if(!box)return;box.replaceChildren();const rows=(weekPlan?.rats||[]).filter(r=>!query||lower(r.name).includes(query));
+    if(!rows.length){box.append(text('p','Нет данных об охоте.','dc-empty'));return;}
+    const t=text('table','','dc-table dc-rat-table'),h=document.createElement('thead'),hr=document.createElement('tr');for(const v of ['Игрок','Остаток / лимит','Статус'])hr.append(text('th',v));h.append(hr);t.append(h);const body=document.createElement('tbody');
+    for(const r of rows){const tr=document.createElement('tr'),remaining=r.fresh?r.remaining:null;tr.append(text('td',r.name),text('td',score(remaining)+' / '+score(r.fresh?r.maximum:null),r.fresh&&remaining>0?'dc-plan-state warn':''),text('td',!r.fresh?(r.observed_at?'Отчёт устарел':'Нет данных'):r.active===true?'Активная охота':remaining===0?'Бесплатных нет':remaining>0?'Есть заходы':'Остаток неизвестен'));body.append(tr)}t.append(body);box.append(t);
+  }
   function renderWeekPlan(){
     if(!weekPlan)return;
-    const list=$('dc-plan-rows'),query=lower($('dc-plan-search').value).trim(),day=Number($('dc-plan-day').value);list.replaceChildren();
+    const list=$('dc-plan-rows'),query=lower($('dc-plan-search').value).trim(),day=Number($('dc-plan-day').value);list.replaceChildren();renderRatStatus(query);
     for(const g of weekPlan.groups){
       const section=text('section','','dc-plan-group');section.append(text('h4',g.title+' · '+g.players.length+' игроков'));
       const t=text('table','','dc-table dc-plan-table'),h=document.createElement('thead'),hr=document.createElement('tr');
@@ -93,7 +108,7 @@
       const body=document.createElement('tbody');let count=0;
       for(const p of g.players){if(query&&!lower(p.name+' '+p.nickname).includes(query))continue;count++;
         const days=day===0?p.days:[p.days[day-1]],passes=sumPlan(days,'passes'),extra=sumPlan(days,'extra'),nodes=days.flatMap(d=>d.nodes),r=document.createElement('tr');
-        r.append(text('td',p.name));for(const n of passes)r.append(text('td',score(n),'dc-plan-num'));r.append(text('td',nodes.length?nodes.join(' → '):'—','dc-plan-nodes'));
+        const who=text('td','','dc-plan-person'),[state,kind]=weekPlanStatus(p,g.id,day);who.append(text('b',p.name),text('small','Факт: '+score(p.progress?.points),'dc-plan-actual'),text('small',state,'dc-plan-state '+kind));r.append(who);for(const n of passes)r.append(text('td',score(n),'dc-plan-num'));const nc=text('td','','dc-plan-nodes');if(!nodes.length)nc.textContent='—';else nodes.forEach((n,i)=>{if(i)nc.append(document.createTextNode(' → '));const done=p.progress?.fresh&&p.progress.region===g.id&&p.progress.finished?.includes(n);nc.append(text('span',(done?'✓':'')+n,done?'dc-plan-done':''))});r.append(nc);
         const deficit=extra.some(v=>v>0);r.append(text('td',deficit?extra.map(score).join(' / '):'—',deficit?'dc-plan-deficit':'dc-plan-num'));body.append(r);
       }
       t.append(body);const scroll=text('div','','dc-scroll');scroll.append(t);section.append(count?scroll:text('p','Игрок не найден.','dc-empty'));list.append(section);
@@ -113,12 +128,12 @@
       select.value=previous&&previous.starts_at===p.starts_at&&selected!==''?selected:String(dayNow);
       const assigned=p.groups.reduce((s,g)=>s+g.players.length,0),ended=Date.now()/1000>=p.ends_at;
       $('dc-plan-status').textContent=(ended?'Архив · ':p.provisional?'Предварительный · ':'Готовый · ')+planDate(p.starts_at)+'–'+planDate(p.ends_at)+' · '+assigned+'/'+p.total_members+' игроков · игровой день с 21:00 (Якутск)';
-      const summary=$('dc-plan-summary');summary.replaceChildren();for(const g of p.groups){const box=text('div','','dc-plan-card');box.append(text('strong',g.title),text('span','Без накопления: '+score(g.players.reduce((s,r)=>s+r.score,0))),text('span','При накоплении: '+score(g.players.reduce((s,r)=>s+r.pool_score,0))+' (оценка)'));summary.append(box)}
+      const summary=$('dc-plan-summary');summary.replaceChildren();for(const g of p.groups){const box=text('div','','dc-plan-card');box.append(text('strong',g.title),text('span','Без накопления: '+score(g.players.reduce((s,r)=>s+r.score,0))),text('span','При накоплении: '+score(g.players.reduce((s,r)=>s+r.pool_score,0))+' (оценка)'),text('span','Факт в игре: '+score(g.actual_points),'dc-plan-live'));summary.append(box)}
       $('dc-plan-pending').textContent=p.pending.length?'Ожидаем данные: '+p.pending.join(', '):'Все игроки распределены.';
       renderWeekPlan();
     }catch(error){if(active&&epoch===generation){if(error?.status===401||error?.status===403)clearWeekPlan();$('dc-plan').hidden=false;$('dc-plan-status').textContent=weekPlan?'Обновить план не удалось; показана предыдущая версия.':'План пока недоступен.';}}
   }
-  function clearWeekPlan(){weekPlan=null;$('dc-plan-rows')?.replaceChildren();$('dc-plan-summary')?.replaceChildren();if($('dc-plan-pending'))$('dc-plan-pending').textContent='';if($('dc-plan'))$('dc-plan').hidden=true;if($('dc-plan-status'))$('dc-plan-status').textContent='Загрузка…';}
+  function clearWeekPlan(){weekPlan=null;$('dc-plan-rows')?.replaceChildren();$('dc-plan-summary')?.replaceChildren();$('dc-rat-list')?.replaceChildren();if($('dc-plan-pending'))$('dc-plan-pending').textContent='';if($('dc-plan'))$('dc-plan').hidden=true;if($('dc-plan-status'))$('dc-plan-status').textContent='Загрузка…';}
   async function renderCapacity(epoch){
     if(!canCapacity||!$('dc-capacity'))return;
     try{
