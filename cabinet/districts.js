@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  let request=null, active=false, timer=0, busy=false, data=null, openIds=new Set(), openClanIds=new Set(), canCapacity=false, generation=0;
+  let request=null, active=false, timer=0, busy=false, data=null, openIds=new Set(), openClanIds=new Set(), canCapacity=false, generation=0, weekPlan=null;
   const format=new Intl.NumberFormat('ru-RU');
   const score=v=>{try{return typeof v==='string'&&/^\d+$/.test(v)?format.format(BigInt(v)):Number.isSafeInteger(v)?format.format(v):'—';}catch(_){return '—';}};
   const text=(tag,value,cls)=>{const n=document.createElement(tag);n.textContent=value??'—';if(cls)n.className=cls;return n;};
@@ -81,6 +81,44 @@
     for(const r of d.districts)if(!r||typeof r.district_id!=='string'||typeof r.city!=='string'||typeof r.name!=='string'||!Array.isArray(r.ranking))throw Error('invalid district');
     return d;
   }
+  const planDate=t=>new Date(t*1000).toLocaleString('ru-RU',{timeZone:'Asia/Yakutsk',day:'2-digit',month:'2-digit'});
+  const sumPlan=(days,k)=>days.reduce((s,d)=>s.map((v,i)=>v+(d[k]?.[i]||0)),[0,0,0]);
+  function renderWeekPlan(){
+    if(!weekPlan)return;
+    const list=$('dc-plan-rows'),query=lower($('dc-plan-search').value).trim(),day=Number($('dc-plan-day').value);list.replaceChildren();
+    for(const g of weekPlan.groups){
+      const section=text('section','','dc-plan-group');section.append(text('h4',g.title+' · '+g.players.length+' игроков'));
+      const t=text('table','','dc-table dc-plan-table'),h=document.createElement('thead'),hr=document.createElement('tr');
+      for(const label of ['Игрок','Обычн.','Боссов','Банд','Узлы','Доп. заходы']){const th=text('th',label);th.scope='col';hr.append(th)}h.append(hr);t.append(h);
+      const body=document.createElement('tbody');let count=0;
+      for(const p of g.players){if(query&&!lower(p.name+' '+p.nickname).includes(query))continue;count++;
+        const days=day===0?p.days:[p.days[day-1]],passes=sumPlan(days,'passes'),extra=sumPlan(days,'extra'),nodes=days.flatMap(d=>d.nodes),r=document.createElement('tr');
+        r.append(text('td',p.name));for(const n of passes)r.append(text('td',score(n),'dc-plan-num'));r.append(text('td',nodes.length?nodes.join(' → '):'—','dc-plan-nodes'));
+        const deficit=extra.some(v=>v>0);r.append(text('td',deficit?extra.map(score).join(' / '):'—',deficit?'dc-plan-deficit':'dc-plan-num'));body.append(r);
+      }
+      t.append(body);const scroll=text('div','','dc-scroll');scroll.append(t);section.append(count?scroll:text('p','Игрок не найден.','dc-empty'));list.append(section);
+    }
+  }
+  async function loadWeekPlan(epoch){
+    if(!$('dc-plan'))return;
+    try{
+      const d=await request('/district-plan');if(!active||epoch!==generation)return;
+      const p=d?.plan;const section=$('dc-plan');section.hidden=false;
+      if(!p){clearWeekPlan();section.hidden=false;$('dc-plan-status').textContent='План ещё не опубликован.';return;}
+      if(p.schema_version!==1||!Array.isArray(p.groups)||!Array.isArray(p.pending))throw Error('invalid plan');
+      if(weekPlan&&JSON.stringify(weekPlan)===JSON.stringify(p))return;
+      const previous=weekPlan,select=$('dc-plan-day'),selected=select.value;weekPlan=p;
+      const dayNow=Math.max(1,Math.min(7,Math.floor((Date.now()/1000-p.starts_at)/86400)+1));
+      select.replaceChildren(new Option('Вся неделя','0'),...Array.from({length:7},(_,i)=>new Option('День '+(i+1)+' · '+planDate(p.starts_at+i*86400)+'–'+planDate(p.starts_at+(i+1)*86400),String(i+1))));
+      select.value=previous&&previous.starts_at===p.starts_at&&selected!==''?selected:String(dayNow);
+      const assigned=p.groups.reduce((s,g)=>s+g.players.length,0),ended=Date.now()/1000>=p.ends_at;
+      $('dc-plan-status').textContent=(ended?'Архив · ':p.provisional?'Предварительный · ':'Готовый · ')+planDate(p.starts_at)+'–'+planDate(p.ends_at)+' · '+assigned+'/'+p.total_members+' игроков · игровой день с 21:00 (Якутск)';
+      const summary=$('dc-plan-summary');summary.replaceChildren();for(const g of p.groups){const box=text('div','','dc-plan-card');box.append(text('strong',g.title),text('span','Без накопления: '+score(g.players.reduce((s,r)=>s+r.score,0))),text('span','При накоплении: '+score(g.players.reduce((s,r)=>s+r.pool_score,0))+' (оценка)'));summary.append(box)}
+      $('dc-plan-pending').textContent=p.pending.length?'Ожидаем данные: '+p.pending.join(', '):'Все игроки распределены.';
+      renderWeekPlan();
+    }catch(error){if(active&&epoch===generation){if(error?.status===401||error?.status===403)clearWeekPlan();$('dc-plan').hidden=false;$('dc-plan-status').textContent=weekPlan?'Обновить план не удалось; показана предыдущая версия.':'План пока недоступен.';}}
+  }
+  function clearWeekPlan(){weekPlan=null;$('dc-plan-rows')?.replaceChildren();$('dc-plan-summary')?.replaceChildren();if($('dc-plan-pending'))$('dc-plan-pending').textContent='';if($('dc-plan'))$('dc-plan').hidden=true;if($('dc-plan-status'))$('dc-plan-status').textContent='Загрузка…';}
   async function renderCapacity(epoch){
     if(!canCapacity||!$('dc-capacity'))return;
     try{
@@ -101,7 +139,7 @@
     }catch(_){if(active&&canCapacity&&epoch===generation)$('dc-capacity-status').textContent='Не удалось обновить данные заходов.';}
   }
   async function refresh(){
-    if(!active||busy||document.hidden||!request)return;busy=true;const epoch=generation;const capacityTask=renderCapacity(epoch);$('dc-refresh').disabled=true;
+    if(!active||busy||document.hidden||!request)return;busy=true;const epoch=generation;const capacityTask=renderCapacity(epoch),planTask=loadWeekPlan(epoch);$('dc-refresh').disabled=true;
     if(!data)status('Загружаю округа…');
     try{
       const next=validate(await request('/district-rankings'));
@@ -110,14 +148,16 @@
       data=next;if(changed){fillCities();renderRegions();renderAggregate();renderClan();}
       status('Округов: '+score(data.districts.length)+' · обновляется автоматически');
     }catch(_){if(active&&epoch===generation)status(data?'Не удалось обновить; показаны предыдущие данные.':'Не удалось загрузить статистику округов.',true);}
-    finally{await capacityTask;busy=false;$('dc-refresh').disabled=false;if(active&&epoch!==generation)void refresh();}
+    finally{await Promise.all([capacityTask,planTask]);busy=false;$('dc-refresh').disabled=false;if(active&&epoch!==generation)void refresh();}
   }
   function open(fn,manage=false){
-    generation++;request=fn;canCapacity=!!manage;clearCapacity();if($('dc-capacity'))$('dc-capacity').hidden=!canCapacity;active=true;clearInterval(timer);void refresh();
+    generation++;request=fn;canCapacity=!!manage;clearCapacity();clearWeekPlan();if($('dc-capacity'))$('dc-capacity').hidden=!canCapacity;active=true;clearInterval(timer);void refresh();
     timer=setInterval(()=>void refresh(),60000);
   }
   function clearCapacity(){ $('dc-capacity-list')?.replaceChildren();if($('dc-capacity-status'))$('dc-capacity-status').textContent='Загрузка…'; }
-  function close(){generation++;active=false;canCapacity=false;clearCapacity();if($('dc-capacity'))$('dc-capacity').hidden=true;clearInterval(timer);}
+  function close(){generation++;active=false;canCapacity=false;clearCapacity();clearWeekPlan();if($('dc-capacity'))$('dc-capacity').hidden=true;clearInterval(timer);}
+  if($('dc-plan-day'))$('dc-plan-day').onchange=renderWeekPlan;
+  if($('dc-plan-search'))$('dc-plan-search').oninput=renderWeekPlan;
   $('dc-refresh').onclick=()=>void refresh();
   $('dc-city').onchange=renderRegions;
   $('dc-search').oninput=renderRegions;
