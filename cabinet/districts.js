@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  let request=null, active=false, timer=0, busy=false, data=null, openIds=new Set(), openClanIds=new Set(), canCapacity=false, generation=0, weekPlan=null, selectedTab='plan';
+  let request=null, active=false, timer=0, busy=false, data=null, openClanIds=new Set(), canCapacity=false, generation=0, weekPlan=null, selectedTab='plan';
   const format=new Intl.NumberFormat('ru-RU');
   const score=v=>{try{return typeof v==='string'&&/^\d+$/.test(v)?format.format(BigInt(v)):Number.isSafeInteger(v)?format.format(v):'—';}catch(_){return '—';}};
   const text=(tag,value,cls)=>{const n=document.createElement(tag);n.textContent=value??'—';if(cls)n.className=cls;return n;};
@@ -12,44 +12,14 @@
     if(!row.income.length)return ['Нет дохода',true];
     return [row.income.map(r=>score(r.quantity)+'/час'+(r.currency_id==='cur_alliance'?'':' · '+r.currency_id)).join(' · '),false];
   }
-  function table(rows,aggregate=false){
+  function playerTable(rows){
     const t=document.createElement('table');t.className='dc-table';
     const h=document.createElement('thead'),hr=document.createElement('tr');
-    for(const [v,c] of [['#','rank'],['Клан',''],['Очки','score'],...(aggregate?[['Округов','count']]:[])]){const th=text('th',v,c);th.scope='col';hr.append(th);}h.append(hr);t.append(h);
+    for(const [v,c] of [['#','rank'],['Игрок',''],['Очки','score']]){const th=text('th',v,c);th.scope='col';hr.append(th);}
+    h.append(hr);t.append(h);
     const body=document.createElement('tbody');
-    for(const r of rows){const tr=document.createElement('tr');tr.append(text('td',r.rank,'rank'),text('td',r.name),text('td',score(r.points),'score'));if(aggregate)tr.append(text('td',score(r.regions),'count'));body.append(tr);}
+    for(const r of rows){const tr=document.createElement('tr');tr.append(text('td',r.rank,'rank'),text('td',r.name),text('td',score(r.points),'score'));body.append(tr);}
     t.append(body);return t;
-  }
-  function fillCities(){
-    const el=$('dc-city'),selected=el.value;el.replaceChildren(new Option('Все города',''));
-    for(const c of [...new Set(data.districts.map(r=>r.city))].sort((a,b)=>a.localeCompare(b,'ru')))el.add(new Option(c,c));
-    el.value=[...el.options].some(o=>o.value===selected)?selected:'';
-  }
-  function renderRegions(){
-    const el=$('dc-list');el.replaceChildren();
-    if(!data)return;
-    const city=$('dc-city').value,q=lower($('dc-search').value).trim();
-    const rows=data.districts.filter(r=>(!city||r.city===city)&&(!q||lower(r.city+' '+r.name).includes(q)||r.ranking.some(x=>lower(x.name).includes(q))));
-    if(!rows.length){el.append(text('div','Нет округов по выбранному фильтру.','dc-empty'));return;}
-    for(const r of rows){
-      const d=document.createElement('details');d.className='dc-region';d.dataset.key=r.district_id;d.open=openIds.has(r.district_id);
-      d.addEventListener('toggle',()=>{if(d.open)openIds.add(r.district_id);else openIds.delete(r.district_id);});
-      const summary=document.createElement('summary');const [amount,unknown]=income(r);
-      summary.append(text('span',r.city+' — '+r.name,'dc-title'),text('span',amount,'dc-income'+(unknown?' unknown':'')));d.append(summary);
-      const body=document.createElement('div');body.className='dc-body';
-      const owner=r.owner_status==='owned'?(r.owner?.name??'—'):r.owner_status==='unowned'?'Без владельца':'Неизвестно';
-      body.append(text('div','Владелец: '+owner,'dc-owner'));
-      if(r.ranking.length)body.append(table(r.ranking.slice(0,5)));
-      else body.append(text('div','Рейтинг пока не получен.','dc-empty'));
-      d.append(body);el.append(d);
-    }
-  }
-  function renderAggregate(){
-    const el=$('dc-aggregate-list');el.replaceChildren();if(!data)return;
-    const a=data.aggregate,q=lower($('dc-clan-search').value).trim();
-    $('dc-coverage').textContent='Полные рейтинги: '+score(a.covered_districts)+' из '+score(a.total_districts)+' · строк: '+score(a.returned_rows)+(a.complete?'':' · сбор ещё продолжается');
-    const rows=a.ranking.filter(r=>!q||lower(r.name).includes(q));
-    if(rows.length)el.append(table(rows,true));else el.append(text('div',q?'Клан не найден.':'Полные данные ещё собираются.','dc-empty'));
   }
   function renderClan(){
     const el=$('dc-tk-list'),stats=$('dc-tk-stats'),note=$('dc-tk-note');if(!el||!stats||!note)return;el.replaceChildren();stats.replaceChildren();
@@ -70,15 +40,14 @@
       if(Array.isArray(r.players)){
         body.append(text('div','Игроков с результатом: '+score(r.players.length),'dc-owner'));
         if(r.players.length){
-          const t=table(r.players);t.querySelector('th:nth-child(2)').textContent='Игрок';body.append(t);
+          body.append(playerTable(r.players));
         }else body.append(text('div','В текущем турнире нет игроков с результатом.','dc-empty'));
       }else body.append(text('div','Состав ещё не обновлён; ожидаем данные игры.','dc-empty'));
       d.append(body);el.append(d);
     }
   }
   function validate(d){
-    if(!d||d.schema_version!==1||!Array.isArray(d.districts)||!d.aggregate||!Array.isArray(d.aggregate.ranking))throw Error('invalid data');
-    for(const r of d.districts)if(!r||typeof r.district_id!=='string'||typeof r.city!=='string'||typeof r.name!=='string'||!Array.isArray(r.ranking))throw Error('invalid district');
+    if(!d||d.schema_version!==1||!Array.isArray(d.districts)||!Array.isArray(d.top_king?.districts))throw Error('invalid data');
     return d;
   }
   const planDate=t=>new Date(t*1000).toLocaleString('ru-RU',{timeZone:'Asia/Yakutsk',day:'2-digit',month:'2-digit'});
@@ -101,11 +70,14 @@
   const pitNames=['Обычная Яма','Яма боссов','Яма банд'];
   const planHour=t=>new Date(t*1000).toLocaleString('ru-RU',{timeZone:'Asia/Yakutsk',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
   function selectDistrictTab(name){
+    if(name==='regions'||name==='ranking')name='strategy';
     const buttons=[...document.querySelectorAll('[data-dc-tab]')];
     selectedTab=buttons.some(button=>button.dataset.dcTab===name&&!button.hidden)?name:'plan';
     buttons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.dcTab===selectedTab)));
     document.querySelectorAll('[data-dc-panel]').forEach(panel=>{panel.hidden=panel.dataset.dcPanel!==selectedTab;});
-    window.hkDistrictStrategy?.select(active&&selectedTab==='strategy',request);
+    const strategySelected=selectedTab==='strategy';
+    $('dc-message').hidden=strategySelected;
+    window.hkDistrictStrategy?.select(active&&strategySelected,request);
   }
   function renderPlanSummary(){
     const box=$('dc-plan-summary');box.replaceChildren();if(!weekPlan)return;
@@ -126,8 +98,7 @@
       for(const group of weekPlan.groups){
         const region=text('section','','dc-plan-group');region.append(text('h4',group.title));
         const rows=group.players.map((player,index)=>({rank:index+1,name:player.name,points:player.progress?.points}));
-        const standings=table(rows);standings.querySelector('th:nth-child(2)').textContent='Игрок';
-        region.append(standings);list.append(region);
+        region.append(playerTable(rows));list.append(region);
       }
       return;
     }
@@ -228,8 +199,8 @@
     try{
       const next=validate(await request('/district-rankings'));
       if(!active||epoch!==generation)return;
-      const changed=!data||JSON.stringify([data.districts,data.aggregate,data.top_king])!==JSON.stringify([next.districts,next.aggregate,next.top_king]);
-      data=next;if(changed){fillCities();renderRegions();renderAggregate();renderClan();}
+      const changed=!data||JSON.stringify(data.top_king)!==JSON.stringify(next.top_king);
+      data=next;if(changed)renderClan();
       status('Округов: '+score(data.districts.length)+' · обновляется автоматически');
     }catch(_){if(active&&epoch===generation)status(data?'Не удалось обновить; показаны предыдущие данные.':'Не удалось загрузить статистику округов.',true);}
     finally{await Promise.all([capacityTask,planTask,strategyTask]);busy=false;$('dc-refresh').disabled=false;if(active&&epoch!==generation)void refresh();}
@@ -245,9 +216,6 @@
   $('dc-rat-search').oninput=()=>renderRatStatus(lower($('dc-rat-search').value).trim());
   document.querySelectorAll('[data-dc-tab]').forEach(button=>{button.onclick=()=>selectDistrictTab(button.dataset.dcTab);});
   $('dc-refresh').onclick=()=>void refresh();
-  $('dc-city').onchange=renderRegions;
-  $('dc-search').oninput=renderRegions;
-  $('dc-clan-search').oninput=renderAggregate;
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active)void refresh();});
   window.hkDistrictCabinet={open,close};
 })();

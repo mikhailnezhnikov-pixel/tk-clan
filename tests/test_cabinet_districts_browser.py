@@ -1,9 +1,9 @@
-import shutil,unittest,re
+import shutil,unittest
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 class CabinetDistrictBrowserTest(unittest.TestCase):
-    def test_expand_income_and_aggregate(self):
+    def test_team_results_and_private_capacity(self):
         with sync_playwright() as pw:
             b=pw.chromium.launch(headless=True,executable_path=shutil.which("chromium") or None,args=["--no-sandbox"])
             p=b.new_page(viewport={"width":320,"height":760})
@@ -15,35 +15,18 @@ class CabinetDistrictBrowserTest(unittest.TestCase):
             p.add_style_tag(path=str(ROOT/"cabinet/districts.css"))
             p.add_script_tag(path=str(ROOT/"cabinet/districts.js"))
             p.evaluate("""() => {
-              window.calls=0;
-              const rows=Array.from({length:5},(_,i)=>({rank:i+1,name:'Клан '+(i+1),points:4057075-i}));
-              window.fixture={schema_version:1,districts:[
-                {district_id:'a',city:'Берлин',name:'Улицы без вывесок',income:[{currency_id:'cur_alliance',quantity:625}],owner_status:'unowned',ranking:rows},
-                {district_id:'b',city:'Москва',name:'Тихие дворы',income:null,owner_status:'unknown',ranking:rows}],
-                aggregate:{covered_districts:1,total_districts:2,returned_rows:8,complete:false,ranking:[{rank:1,name:'Клан A',points:10000000,regions:2}]},
-                top_king:{owned:0,ranked:1,members_covered:1,districts:[{district_id:'a',city:'Берлин',name:'Улицы без вывесок',owner_status:'unowned',owned:false,rank:6,points:500,players:[{rank:1,name:'Игрок A',points:500}]}]}};
-              window.hkDistrictCabinet.open(async path=>{calls++;if(path!=='/district-rankings')throw Error();return fixture});
+              const berlin={district_id:'a',city:'Берлин',name:'Улицы без вывесок',income:[{currency_id:'cur_alliance',quantity:625}],
+                owner_status:'unowned',owned:false,rank:6,points:500,players:[{rank:1,name:'Игрок A',points:500}]};
+              const fixture={schema_version:1,districts:[berlin],top_king:{owned:0,ranked:1,members_covered:1,districts:[berlin]}};
+              hkDistrictCabinet.open(async path=>{if(path!=='/district-rankings')throw Error();return fixture});
             }""")
-            p.wait_for_function("document.querySelectorAll('#dc-list .dc-region').length===2")
-            p.locator("[data-dc-tab=regions]").click()
-            self.assertIn("625/час",p.locator("#dc-list .dc-region").first.inner_text())
-            self.assertIn("Доход —",p.locator("#dc-list .dc-region").nth(1).inner_text())
-            p.locator("#dc-list .dc-region summary").first.click()
-            self.assertEqual(p.locator("#dc-list .dc-region").first.locator("tbody tr").count(),5)
-            self.assertIn("4\u00a0057\u00a0075",p.locator("#dc-list .dc-region").first.inner_text())
+            p.wait_for_function("document.querySelectorAll('#dc-tk-list details').length===1")
             p.locator('[data-dc-tab=team]').click()
             self.assertIn('6 место',p.locator('#dc-tk-list').inner_text())
             p.locator('#dc-tk-list summary').click()
             self.assertIn('Игрок A',p.locator('#dc-tk-list').inner_text())
             self.assertIn('захваченных округов пока нет',p.locator('#dc-tk-note').inner_text())
-            p.locator("[data-dc-tab=ranking]").click()
-            self.assertIn("1 из 2",p.locator("#dc-coverage").inner_text())
-            self.assertIn("10\u00a0000\u00a0000",p.locator("#dc-aggregate-list").inner_text())
-            p.locator("[data-dc-tab=regions]").click()
-            p.locator("#dc-city").select_option("Москва")
-            self.assertEqual(p.locator("#dc-list .dc-region").count(),1)
-            p.locator("#dc-city").select_option("")
-            self.assertTrue(p.locator("#dc-list .dc-region").first.evaluate("e=>e.open"))
+            self.assertIn('625/час',p.locator('#dc-tk-list').inner_text())
             self.assertLessEqual(p.evaluate("document.documentElement.scrollWidth"),320)
             self.assertTrue(p.locator('#dc-capacity').is_hidden())
             p.evaluate("""() => hkDistrictCabinet.open(async route => {

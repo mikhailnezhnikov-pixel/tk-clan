@@ -592,7 +592,7 @@
   </style>
   <link rel="icon" type="image/png" href="../assets/brand/topking-clan-crest.png">
   <link rel="apple-touch-icon" href="../assets/brand/topking-clan-crest.png">
-<link rel="stylesheet" href="districts.css?v=20261212-4">
+<link rel="stylesheet" href="districts.css?v=20261212-5">
 <link rel="stylesheet" href="miniapp.css?v=20261207-1">
 </head>
 <body class="tk-main-theme">
@@ -986,9 +986,7 @@
           <nav class="dc-tabs" aria-label="Подразделы округов">
             <button type="button" data-dc-tab="plan" aria-pressed="true">План по дням</button>
             <button type="button" data-dc-tab="team" aria-pressed="false">Результаты ТК</button>
-            <button type="button" data-dc-tab="regions" aria-pressed="false">Все округа</button>
             <button type="button" data-dc-tab="strategy" aria-pressed="false">Топ-3 и цели</button>
-            <button type="button" data-dc-tab="ranking" aria-pressed="false">Рейтинг кланов</button>
             <button type="button" data-dc-tab="rats" aria-pressed="false">Крысы</button>
             <button type="button" data-dc-tab="limits" aria-pressed="false" hidden>Лимиты Ям</button>
           </nav>
@@ -1016,10 +1014,6 @@
             <p class="dc-note" id="dc-tk-note">Захваченные округа и текущие места в турнирах. Нажмите строку, чтобы увидеть вклад игроков.</p>
             <div class="dc-list" id="dc-tk-list"></div>
           </section>
-          <section data-dc-panel="regions" aria-label="Список округов" hidden><h3>Все доступные округа</h3>
-              <div class="dc-controls"><select id="dc-city" aria-label="Город"><option value="">Все города</option></select><input id="dc-search" type="search" aria-label="Поиск округа или клана" placeholder="Округ или клан"></div>
-              <div id="dc-list" class="dc-list"></div>
-            </section>
           <section data-dc-panel="strategy" aria-labelledby="dc-strategy-title" hidden>
             <h3 id="dc-strategy-title">Топ-3 кланов по округам</h3>
             <div class="dc-controls dc-strategy-filters">
@@ -1027,33 +1021,23 @@
               <select id="dc-strategy-sort" aria-label="Сортировка округов">
                 <option value="city">По городу</option>
                 <option value="gap">По очкам до первого</option>
-                <option value="people">По числу игроков</option>
+                <option value="result">По результату состава</option>
                 <option value="income">По доходу</option>
               </select>
             </div>
             <details id="dc-strategy-settings" class="dc-strategy-settings" hidden>
-              <summary>Параметры расчёта состава</summary>
-              <p class="dc-note" id="dc-strategy-benchmark"></p>
-              <p class="dc-note">Можно задать свои очки за успешный заход. Расчёт применяет их к доступным узлам. Соперники могут набрать ещё очки.</p>
-              <div class="dc-controls dc-strategy-rates">
-                <label>Обычная Яма<input type="number" min="0" max="1000000" step="1" inputmode="numeric" id="dc-strategy-rate-0" placeholder="Очков за заход"></label>
-                <label>Яма боссов<input type="number" min="0" max="1000000" step="1" inputmode="numeric" id="dc-strategy-rate-1" placeholder="Очков за заход"></label>
-                <label>Яма банд<input type="number" min="0" max="1000000" step="1" inputmode="numeric" id="dc-strategy-rate-2" placeholder="Очков за заход"></label>
+              <summary id="dc-strategy-team-summary">Состав для перехода</summary>
+              <p class="dc-note">Расчёт переносит фактические очки игроков пропорционально доступной длине новой ветки. Учитываются проходы каждого типа Ямы.</p>
+              <div class="dc-controls dc-strategy-players">
+                <select id="dc-strategy-player" aria-label="Добавить игрока в состав"></select>
+                <button type="button" id="dc-strategy-add" class="dc-strategy-button">Добавить</button>
+                <button type="button" id="dc-strategy-restore" class="dc-strategy-button">Вернуть исходный состав</button>
               </div>
-              <div class="dc-strategy-options">
-                <label><input id="dc-strategy-reset" type="checkbox" checked> Учитывать полное пополнение бесплатных входов в 21:00 (Якутск)</label>
-                <label><input id="dc-strategy-transfer" type="checkbox" checked> Рассчитать переход из других округов</label>
-              </div>
-              <p class="dc-note">Жетоны из инвентаря в этом сценарии не расходуются.</p>
+              <div id="dc-strategy-team" class="dc-strategy-members"></div>
+              <p id="dc-strategy-missing" class="dc-note"></p>
             </details>
             <p class="dc-note" id="dc-strategy-status" aria-live="polite">Загрузка…</p>
             <div id="dc-strategy-list" class="dc-strategy-list"></div>
-          </section>
-          <section class="dc-aggregate" data-dc-panel="ranking" aria-label="Общий рейтинг кланов" hidden><h3>Общий рейтинг кланов</h3>
-              <div class="dc-note" id="dc-coverage">Полные рейтинги ещё загружаются.</div>
-              <p class="dc-note">Сумма очков по всем полученным строкам активных рейтингов, не только по ТОП-5.</p>
-              <input id="dc-clan-search" type="search" aria-label="Поиск клана в общем рейтинге" placeholder="Найти клан">
-              <div id="dc-aggregate-list" class="dc-scroll"></div>
           </section>
         </article>
       </section>
@@ -1148,8 +1132,8 @@
   </div>
 </footer>
 
-<script src="district-strategy.js?v=20261212-4"></script>
-<script src="districts.js?v=20261212-4"></script>
+<script src="district-strategy.js?v=20261212-5"></script>
+<script src="districts.js?v=20261212-5"></script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="miniapp.js?v=20261207-1"></script>
 <script>
