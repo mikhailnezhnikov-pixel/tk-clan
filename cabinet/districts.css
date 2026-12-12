@@ -73,3 +73,32 @@
 .dc-plan-card h3{margin:0;font-size:14px}
 .dc-plan-card .dc-plan-live{font-size:21px}
 .dc-plan-card details{color:#aebbc9;font-size:12px}
+
+.dc-strategy-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px}
+.dc-strategy-card,.dc-strategy-settings{border:1px solid #34404e;border-radius:10px;background:#121923;padding:10px;min-width:0}
+.dc-strategy-card{display:grid;gap:8px;align-content:start}
+.dc-strategy-expanded{grid-column:1/-1}
+.dc-strategy-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.dc-strategy-heading h4{margin:0;font-size:14px;min-width:0;overflow-wrap:anywhere}
+.dc-strategy-podium{margin:0;padding:0;list-style:none;font-size:13px;font-variant-numeric:tabular-nums}
+.dc-strategy-podium li{display:grid;grid-template-columns:20px minmax(0,1fr) max-content;gap:6px;align-items:baseline;padding:5px 0;border-bottom:1px solid #26313d}
+.dc-strategy-rank,.dc-strategy-estimate{color:#efce8b}
+.dc-strategy-ours{color:#83dfac}
+.dc-strategy-clanname{overflow-wrap:anywhere}
+.dc-strategy-info{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px;font-size:12px;color:#b9c6d4}
+.dc-strategy-button{justify-self:start;max-width:100%;border:1px solid #53627a;border-radius:7px;background:#1a2535;color:#e4edf7;font:inherit;font-size:12px;padding:6px 9px;cursor:pointer}
+.dc-strategy-button:hover,.dc-strategy-button:focus-visible{border-color:#d6ae5e}
+.dc-strategy-settings{margin:8px 0}
+.dc-strategy-settings summary,.dc-strategy-steps summary{cursor:pointer;color:#efce8b;font-size:13px}
+.dc-strategy-rates label{flex:1 1 144px;display:grid;gap:4px;min-width:0;font-size:12px;color:#b9c6d4}
+.dc-strategy-rates input{width:100%;box-sizing:border-box}
+.dc-strategy-options{display:grid;gap:6px;color:#d4deea;font-size:13px}
+.dc-strategy-options label{display:flex;align-items:flex-start;gap:5px}
+.dc-strategy-options input{flex:none}
+.dc-strategy-branch{min-width:0;border-top:1px solid #34404e;padding-top:8px}
+.dc-strategy-branch-control select{flex:1 1 auto;width:100%;max-width:100%}
+.dc-strategy-steps ol,.dc-strategy-team{padding-left:22px;font-size:13px}
+.dc-strategy-branch h5{margin:10px 0 0;color:#83dfac}
+.dc-strategy-team li{margin:6px 0;overflow-wrap:anywhere}
+.dc-strategy-team span{display:block;color:#aebbc9}
+.dc-strategy-team span.warn{color:#ffce83}

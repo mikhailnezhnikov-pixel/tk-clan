@@ -105,6 +105,7 @@
     selectedTab=buttons.some(button=>button.dataset.dcTab===name&&!button.hidden)?name:'plan';
     buttons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.dcTab===selectedTab)));
     document.querySelectorAll('[data-dc-panel]').forEach(panel=>{panel.hidden=panel.dataset.dcPanel!==selectedTab;});
+    window.hkDistrictStrategy?.select(active&&selectedTab==='strategy',request);
   }
   function renderPlanSummary(){
     const box=$('dc-plan-summary');box.replaceChildren();if(!weekPlan)return;
@@ -222,7 +223,7 @@
     }catch(_){if(active&&canCapacity&&epoch===generation)$('dc-capacity-status').textContent='Не удалось обновить данные заходов.';}
   }
   async function refresh(){
-    if(!active||busy||document.hidden||!request)return;busy=true;const epoch=generation;const capacityTask=renderCapacity(epoch),planTask=loadWeekPlan(epoch);$('dc-refresh').disabled=true;
+    if(!active||busy||document.hidden||!request)return;busy=true;const epoch=generation;const capacityTask=renderCapacity(epoch),planTask=loadWeekPlan(epoch),strategyTask=window.hkDistrictStrategy?.refresh();$('dc-refresh').disabled=true;
     if(!data)status('Загружаю округа…');
     try{
       const next=validate(await request('/district-rankings'));
@@ -231,14 +232,14 @@
       data=next;if(changed){fillCities();renderRegions();renderAggregate();renderClan();}
       status('Округов: '+score(data.districts.length)+' · обновляется автоматически');
     }catch(_){if(active&&epoch===generation)status(data?'Не удалось обновить; показаны предыдущие данные.':'Не удалось загрузить статистику округов.',true);}
-    finally{await Promise.all([capacityTask,planTask]);busy=false;$('dc-refresh').disabled=false;if(active&&epoch!==generation)void refresh();}
+    finally{await Promise.all([capacityTask,planTask,strategyTask]);busy=false;$('dc-refresh').disabled=false;if(active&&epoch!==generation)void refresh();}
   }
   function open(fn,manage=false){
-    generation++;request=fn;canCapacity=!!manage;clearCapacity();clearWeekPlan();document.querySelector('[data-dc-tab=limits]').hidden=!canCapacity;selectDistrictTab(new URLSearchParams(location.search).get('section')||'plan');active=true;clearInterval(timer);void refresh();
+    generation++;window.hkDistrictStrategy?.select(false,null);window.hkDistrictStrategy?.clear();request=fn;canCapacity=!!manage;clearCapacity();clearWeekPlan();document.querySelector('[data-dc-tab=limits]').hidden=!canCapacity;active=true;selectDistrictTab(new URLSearchParams(location.search).get('section')||'plan');clearInterval(timer);void refresh();
     timer=setInterval(()=>void refresh(),60000);
   }
   function clearCapacity(){ $('dc-capacity-list')?.replaceChildren();if($('dc-capacity-status'))$('dc-capacity-status').textContent='Загрузка…'; }
-  function close(){generation++;active=false;canCapacity=false;clearCapacity();clearWeekPlan();document.querySelector('[data-dc-tab=limits]').hidden=true;selectDistrictTab('plan');clearInterval(timer);}
+  function close(){generation++;active=false;canCapacity=false;clearCapacity();clearWeekPlan();document.querySelector('[data-dc-tab=limits]').hidden=true;selectDistrictTab('plan');window.hkDistrictStrategy?.clear();clearInterval(timer);}
   $('dc-plan-day').onchange=renderWeekPlan;
   $('dc-plan-player').onchange=renderWeekPlan;
   $('dc-rat-search').oninput=()=>renderRatStatus(lower($('dc-rat-search').value).trim());
