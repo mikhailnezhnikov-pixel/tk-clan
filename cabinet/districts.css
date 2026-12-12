@@ -56,3 +56,20 @@
 .dc-plan-person b,.dc-plan-person small{display:block}.dc-plan-person small{font-size:11px;line-height:1.35}.dc-plan-actual,.dc-plan-state.muted{color:#aebbc9}.dc-plan-state.ok,.dc-plan-done,.dc-plan-card .dc-plan-live{color:#83dfac}.dc-plan-state.warn{color:#ffce83}.dc-plan-person b{font-size:12px}.dc-plan-done{font-weight:bold}
 
 .dc-rat-status{margin-top:12px}.dc-rat-status summary{color:#efce8b;font-size:13px}.dc-rat-table{min-width:290px}.dc-rat-table td{overflow-wrap:anywhere}
+
+.dc-cabinet [hidden]{display:none!important}
+.dc-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.dc-tabs button{border:1px solid #3b4859;border-radius:8px;padding:8px 11px;background:#151c25;color:#d4deea;cursor:pointer;font:inherit;font-size:13px}
+.dc-tabs button[aria-pressed=true]{color:#ffdc91;border-color:#967643;background:#2c251a}
+.dc-plan-controls select{flex:1 1 155px}
+#dc-plan-personal h4,.dc-plan-day-card h5{margin:8px 0;color:#efce8b;overflow-wrap:anywhere}
+.dc-plan-day-card{border:1px solid #34404e;border-radius:8px;margin:10px 0;padding:8px 10px;background:#121923}
+.dc-plan-steps{margin:0;padding-left:22px}
+.dc-plan-step{padding:7px 0;border-bottom:1px solid #26313d;font-size:13px}
+.dc-plan-step:last-child{border-bottom:0}
+.dc-plan-step span{display:block;color:#aebbc9;font-size:12px}
+.dc-plan-step span.warn{color:#ffce83}
+.dc-plan-step-done strong{color:#83dfac}
+.dc-plan-card h3{margin:0;font-size:14px}
+.dc-plan-card .dc-plan-live{font-size:21px}
+.dc-plan-card details{color:#aebbc9;font-size:12px}

@@ -592,7 +592,7 @@
   </style>
   <link rel="icon" type="image/png" href="../assets/brand/topking-clan-crest.png">
   <link rel="apple-touch-icon" href="../assets/brand/topking-clan-crest.png">
-<link rel="stylesheet" href="districts.css?v=20261208-2">
+<link rel="stylesheet" href="districts.css?v=20261212-1">
 <link rel="stylesheet" href="miniapp.css?v=20261207-1">
 </head>
 <body class="tk-main-theme">
@@ -981,40 +981,50 @@
 
       <section class="cab-panel" data-cab-panel="districts" hidden>
         <article class="card cab-card wide dc-cabinet">
-          <div class="dc-head"><div><h2>Округа</h2><p>Доход в час, лидеры каждого округа и общая сумма очков кланов.</p></div><button type="button" id="dc-refresh" class="secondary">Обновить</button></div>
+          <div class="dc-head"><div><h2>Округа</h2></div><button type="button" id="dc-refresh" class="secondary">Обновить</button></div>
           <div class="dc-message" id="dc-message" role="status" aria-live="polite">Загрузка…</div>
-          <section class="dc-clan" id="dc-plan" aria-label="План проходов по дням" hidden>
+          <nav class="dc-tabs" aria-label="Подразделы округов">
+            <button type="button" data-dc-tab="plan" aria-pressed="true">План по дням</button>
+            <button type="button" data-dc-tab="team" aria-pressed="false">Результаты ТК</button>
+            <button type="button" data-dc-tab="regions" aria-pressed="false">Все округа</button>
+            <button type="button" data-dc-tab="ranking" aria-pressed="false">Рейтинг кланов</button>
+            <button type="button" data-dc-tab="rats" aria-pressed="false">Крысы</button>
+            <button type="button" data-dc-tab="limits" aria-pressed="false" hidden>Лимиты Ям</button>
+          </nav>
+          <section class="dc-clan" id="dc-plan" data-dc-panel="plan" aria-label="План проходов по дням">
             <h3>План округов · по дням</h3>
             <p class="dc-note" id="dc-plan-status" role="status">Загрузка…</p>
-            <div id="dc-plan-summary" class="dc-plan-summary"></div>
-            <div class="dc-controls dc-plan-controls"><select id="dc-plan-day" aria-label="Игровой день"></select><input id="dc-plan-search" type="search" placeholder="Найти игрока" aria-label="Поиск игрока"></div>
+            <div class="dc-controls dc-plan-controls"><select id="dc-plan-day" aria-label="Игровой день"></select><select id="dc-plan-player" aria-label="Игрок"><option value="">Выберите игрока</option></select></div>
+            <div id="dc-plan-personal"></div>
             <div id="dc-plan-rows"></div>
             <p class="dc-note" id="dc-plan-pending"></p>
-            <details class="dc-region dc-rat-status"><summary>🐀 Охота на крыс — бесплатные заходы</summary><div id="dc-rat-list" class="dc-scroll"></div></details>
-            <p class="dc-note">Обычная / Боссов / Банд — бесплатные проходы по ветке. Красным: недостающие заходы для продолжения, не включённые в план и очки. Прогноз накопления условный; уже пройденные узлы не повторять.</p>
           </section>
-          <section class="dc-clan" id="dc-capacity" aria-label="Бесплатные входы игроков" hidden>
+          <section class="dc-clan" id="dc-capacity" data-dc-panel="limits" aria-label="Бесплатные входы игроков" hidden>
             <h3>Бесплатные заходы и уровни Ям — Top King</h3><p class="dc-note" id="dc-capacity-status">Загрузка…</p>
             <div class="dc-scroll" id="dc-capacity-list"></div><p class="dc-note">Остаток / максимальный бесплатный запас; MAX — открытый уровень по данным игры, не гарантированный результат. Отдельная колонка «С перестановкой» — старые плановые заходы из таблицы ТК, не текущие бесплатные лимиты. Несопоставленные имена показаны отдельно.</p>
           </section>
-          <section class="dc-clan" aria-label="Сводка Top King">
+          <section class="dc-clan" data-dc-panel="rats" hidden>
+            <h3>Охота на крыс</h3>
+            <div class="dc-controls"><input id="dc-rat-search" type="search" placeholder="Найти игрока" aria-label="Поиск в отчётах по крысам"></div>
+            <div id="dc-rat-list" class="dc-scroll"></div>
+          </section>
+          <section class="dc-clan" data-dc-panel="team" aria-label="Сводка Top King" hidden>
+            <div id="dc-plan-summary" class="dc-plan-summary"></div>
             <h3>🏆 Top King — наши округа</h3>
             <div class="dc-clan-stats" id="dc-tk-stats">Сводка загружается…</div>
             <p class="dc-note" id="dc-tk-note">Захваченные округа и текущие места в турнирах. Нажмите строку, чтобы увидеть вклад игроков.</p>
             <div class="dc-list" id="dc-tk-list"></div>
           </section>
-          <div class="dc-grid">
-            <section aria-label="Список округов"><h3>Все доступные округа</h3>
+          <section data-dc-panel="regions" aria-label="Список округов" hidden><h3>Все доступные округа</h3>
               <div class="dc-controls"><select id="dc-city" aria-label="Город"><option value="">Все города</option></select><input id="dc-search" type="search" aria-label="Поиск округа или клана" placeholder="Округ или клан"></div>
               <div id="dc-list" class="dc-list"></div>
             </section>
-            <section class="dc-aggregate" aria-label="Общий рейтинг кланов"><h3>Общий рейтинг кланов</h3>
+          <section class="dc-aggregate" data-dc-panel="ranking" aria-label="Общий рейтинг кланов" hidden><h3>Общий рейтинг кланов</h3>
               <div class="dc-note" id="dc-coverage">Полные рейтинги ещё загружаются.</div>
               <p class="dc-note">Сумма очков по всем полученным строкам активных рейтингов, не только по ТОП-5.</p>
               <input id="dc-clan-search" type="search" aria-label="Поиск клана в общем рейтинге" placeholder="Найти клан">
               <div id="dc-aggregate-list" class="dc-scroll"></div>
-            </section>
-          </div>
+          </section>
         </article>
       </section>
 
@@ -1108,7 +1118,7 @@
   </div>
 </footer>
 
-<script src="districts.js?v=20261208-2"></script>
+<script src="districts.js?v=20261212-1"></script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="miniapp.js?v=20261207-1"></script>
 <script>

@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  let request=null, active=false, timer=0, busy=false, data=null, openIds=new Set(), openClanIds=new Set(), canCapacity=false, generation=0, weekPlan=null;
+  let request=null, active=false, timer=0, busy=false, data=null, openIds=new Set(), openClanIds=new Set(), canCapacity=false, generation=0, weekPlan=null, selectedTab='plan';
   const format=new Intl.NumberFormat('ru-RU');
   const score=v=>{try{return typeof v==='string'&&/^\d+$/.test(v)?format.format(BigInt(v)):Number.isSafeInteger(v)?format.format(v):'—';}catch(_){return '—';}};
   const text=(tag,value,cls)=>{const n=document.createElement(tag);n.textContent=value??'—';if(cls)n.className=cls;return n;};
@@ -98,42 +98,108 @@
     const t=text('table','','dc-table dc-rat-table'),h=document.createElement('thead'),hr=document.createElement('tr');for(const v of ['Игрок','Остаток / лимит','Статус'])hr.append(text('th',v));h.append(hr);t.append(h);const body=document.createElement('tbody');
     for(const r of rows){const tr=document.createElement('tr'),remaining=r.fresh?r.remaining:null;tr.append(text('td',r.name),text('td',score(remaining)+' / '+score(r.fresh?r.maximum:null),r.fresh&&remaining>0?'dc-plan-state warn':''),text('td',!r.fresh?(r.observed_at?'Отчёт устарел':'Нет данных'):r.active===true?'Активная охота':remaining===0?'Бесплатных нет':remaining>0?'Есть заходы':'Остаток неизвестен'));body.append(tr)}t.append(body);box.append(t);
   }
-  function renderWeekPlan(){
-    if(!weekPlan)return;
-    const list=$('dc-plan-rows'),query=lower($('dc-plan-search').value).trim(),day=Number($('dc-plan-day').value);list.replaceChildren();renderRatStatus(query);
-    for(const g of weekPlan.groups){
-      const section=text('section','','dc-plan-group');section.append(text('h4',g.title+' · '+g.players.length+' игроков'));
-      const t=text('table','','dc-table dc-plan-table'),h=document.createElement('thead'),hr=document.createElement('tr');
-      for(const label of ['Игрок','Обычн.','Боссов','Банд','Узлы','Доп. заходы']){const th=text('th',label);th.scope='col';hr.append(th)}h.append(hr);t.append(h);
-      const body=document.createElement('tbody');let count=0;
-      for(const p of g.players){if(query&&!lower(p.name+' '+p.nickname).includes(query))continue;count++;
-        const days=day===0?p.days:[p.days[day-1]],passes=sumPlan(days,'passes'),extra=sumPlan(days,'extra'),nodes=days.flatMap(d=>d.nodes),r=document.createElement('tr');
-        const who=text('td','','dc-plan-person'),[state,kind]=weekPlanStatus(p,g.id,day);who.append(text('b',p.name),text('small','Факт: '+score(p.progress?.points),'dc-plan-actual'),text('small',state,'dc-plan-state '+kind));r.append(who);for(const n of passes)r.append(text('td',score(n),'dc-plan-num'));const nc=text('td','','dc-plan-nodes');if(!nodes.length)nc.textContent='—';else nodes.forEach((n,i)=>{if(i)nc.append(document.createTextNode(' → '));const done=p.progress?.fresh&&p.progress.region===g.id&&p.progress.finished?.includes(n);nc.append(text('span',(done?'✓':'')+n,done?'dc-plan-done':''))});r.append(nc);
-        const deficit=extra.some(v=>v>0);r.append(text('td',deficit?extra.map(score).join(' / '):'—',deficit?'dc-plan-deficit':'dc-plan-num'));body.append(r);
+  const pitNames=['Обычная Яма','Яма боссов','Яма банд'];
+  const planHour=t=>new Date(t*1000).toLocaleString('ru-RU',{timeZone:'Asia/Yakutsk',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  function selectDistrictTab(name){
+    const buttons=[...document.querySelectorAll('[data-dc-tab]')];
+    selectedTab=buttons.some(button=>button.dataset.dcTab===name&&!button.hidden)?name:'plan';
+    buttons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.dcTab===selectedTab)));
+    document.querySelectorAll('[data-dc-panel]').forEach(panel=>{panel.hidden=panel.dataset.dcPanel!==selectedTab;});
+  }
+  function renderPlanSummary(){
+    const box=$('dc-plan-summary');box.replaceChildren();if(!weekPlan)return;
+    for(const group of weekPlan.groups){
+      const card=text('section','','dc-plan-card');
+      card.append(text('h3',group.title),text('strong',score(group.actual_points)+' очков','dc-plan-live'));
+      if(group.score_at)card.append(text('span','Снимок '+planHour(group.score_at)+' (Якутск)'));
+      if(Number.isSafeInteger(group.day_points))card.append(text('span','Снимок перед сбросом '+planHour(group.day_baseline_at)+' → сейчас · +'+score(group.day_points)));
+      if(group.tempo){
+        card.append(text('span','Ориентир к концу недели: ≈ '+score(group.tempo.finish)),text('small','Если сохранится темп с '+planHour(group.tempo.from)+' по '+planHour(group.tempo.to)+'.','dc-note'));
       }
-      t.append(body);const scroll=text('div','','dc-scroll');scroll.append(t);section.append(count?scroll:text('p','Игрок не найден.','dc-empty'));list.append(section);
+      const archive=document.createElement('details');archive.append(text('summary','Исходная оценка недели'));
+      const old=group.players.reduce((sum,row)=>sum+row.pool_score,0);
+      archive.append(text('p',score(old)+' очков при накоплении заходов. '+(group.actual_points>old?'Факт уже выше этой оценки.':'Расчёт сделан до начала недели.'),'dc-note'));card.append(archive);box.append(card);
+    }
+  }
+  function renderWeekPlan(){
+    const box=$('dc-plan-personal'),list=$('dc-plan-rows');box.replaceChildren();list.replaceChildren();if(!weekPlan)return;
+    const selected=$('dc-plan-player').value,day=Number($('dc-plan-day').value);
+    if(selected==='all'){
+      for(const group of weekPlan.groups){
+        const region=text('section','','dc-plan-group');region.append(text('h4',group.title));
+        const rows=group.players.map((player,index)=>({rank:index+1,name:player.name,points:player.progress?.points}));
+        const standings=table(rows);standings.querySelector('th:nth-child(2)').textContent='Игрок';
+        region.append(standings);list.append(region);
+      }
+      return;
+    }
+    const group=weekPlan.groups.find(g=>g.players.some(p=>p.nickname===selected));
+    const player=group?.players.find(p=>p.nickname===selected);
+    if(!player){box.append(text('p','Выберите игрока, чтобы открыть его действия по дням.','dc-empty'));return;}
+    const progress=player.progress||{},confirmed=progress.fresh&&progress.region===group.id&&Array.isArray(progress.finished),finished=new Set(confirmed?progress.finished:[]);
+    const route=player.days.flatMap(d=>d.steps||[]);
+    const completedPrefix=new Set(route.slice(0,finished.size).map(step=>step.node));
+    const divergent=confirmed&&route.length>0&&progress.finished.some(node=>!completedPrefix.has(node));
+    const [state,kind]=weekPlanStatus(player,group.id,day);
+    box.append(text('h4',player.name+' · '+group.title),text('div','Очки в игре: '+score(progress.points),'dc-plan-actual'),text('p',progress.day_activity==='active'&&!confirmed?'Есть прирост очков за игровой день.':state,'dc-plan-state '+kind));
+    if(divergent)box.append(text('p','В игре выбрана другая ветка. Плановые шаги ниже требуют сверки с открытыми узлами в игре.','dc-plan-state warn'));
+    if(progress.fresh&&progress.region&&progress.region!==group.id)box.append(text('p','В игре открыт другой округ. Сверьте своё назначение.','dc-plan-state warn'));
+    if(confirmed&&!divergent){
+      const next=route.find(step=>!finished.has(step.node));
+      if(next&&!next.conditional)box.append(text('p','Следующий узел по плану: '+next.node+' · '+pitNames[next.kind]+' ×'+score(next.entries),'dc-note'));
+    }
+    const indexes=day===0?[0,1,2,3,4,5,6]:[day-1];
+    for(const index of indexes){
+      const planned=player.days[index];if(!planned)continue;
+      const card=text('section','','dc-plan-day-card');card.append(text('h5','День '+(index+1)+' · '+planDate(weekPlan.starts_at+index*86400)+'–'+planDate(weekPlan.starts_at+(index+1)*86400)));
+      if(!planned.steps){
+        card.append(text('p',planned.nodes.length?'Узлы: '+planned.nodes.join(' → '):'Проходы на этот день не запланированы.','dc-note'));box.append(card);continue;
+      }
+      if(!planned.steps.length){card.append(text('p','Проходы на этот день не запланированы.','dc-note'));box.append(card);continue;}
+      const actions=document.createElement('ol');actions.className='dc-plan-steps';
+      const passes=planned.passes.flatMap((count,i)=>count?[pitNames[i]+' ×'+score(count)]:[]);
+      if(passes.length)card.append(text('p','Бесплатные по плану · '+passes.join(' · '),'dc-note'));
+      for(const step of planned.steps){
+        const done=finished.has(step.node),item=text('li','','dc-plan-step'+(done?' dc-plan-step-done':''));
+        item.append(text('strong',(done?'✓ ':'')+'Узел '+step.node+' · '+pitNames[step.kind]+' ×'+score(step.entries)),text('span','Старт с раунда '+step.start_round+' · минимум +'+step.min_levels+' ур.'));
+        if(step.conditional&&!done)item.append(text('span',step.shortage?'Для продолжения не хватает '+score(step.shortage)+' заходов':'После предыдущего условного узла','dc-plan-state warn'));
+        actions.append(item);
+      }
+      card.append(actions);box.append(card);
     }
   }
   async function loadWeekPlan(epoch){
     if(!$('dc-plan'))return;
     try{
       const d=await request('/district-plan');if(!active||epoch!==generation)return;
-      const p=d?.plan;const section=$('dc-plan');section.hidden=false;
-      if(!p){clearWeekPlan();section.hidden=false;$('dc-plan-status').textContent='План ещё не опубликован.';return;}
+      const p=d?.plan;
+      if(!p){clearWeekPlan();$('dc-plan-status').textContent='План ещё не опубликован.';return;}
       if(p.schema_version!==1||!Array.isArray(p.groups)||!Array.isArray(p.pending))throw Error('invalid plan');
       if(weekPlan&&JSON.stringify(weekPlan)===JSON.stringify(p))return;
-      const previous=weekPlan,select=$('dc-plan-day'),selected=select.value;weekPlan=p;
+      const previous=weekPlan,select=$('dc-plan-day'),selected=select.value;
+      const playerSelect=$('dc-plan-player'),chosen=playerSelect.value;
+      weekPlan=p;
       const dayNow=Math.max(1,Math.min(7,Math.floor((Date.now()/1000-p.starts_at)/86400)+1));
       select.replaceChildren(new Option('Вся неделя','0'),...Array.from({length:7},(_,i)=>new Option('День '+(i+1)+' · '+planDate(p.starts_at+i*86400)+'–'+planDate(p.starts_at+(i+1)*86400),String(i+1))));
       select.value=previous&&previous.starts_at===p.starts_at&&selected!==''?selected:String(dayNow);
-      const assigned=p.groups.reduce((s,g)=>s+g.players.length,0),ended=Date.now()/1000>=p.ends_at;
-      $('dc-plan-status').textContent=(ended?'Архив · ':p.provisional?'Предварительный · ':'Готовый · ')+planDate(p.starts_at)+'–'+planDate(p.ends_at)+' · '+assigned+'/'+p.total_members+' игроков · игровой день с 21:00 (Якутск)';
-      const summary=$('dc-plan-summary');summary.replaceChildren();for(const g of p.groups){const box=text('div','','dc-plan-card');box.append(text('strong',g.title),text('span','Без накопления: '+score(g.players.reduce((s,r)=>s+r.score,0))),text('span','При накоплении: '+score(g.players.reduce((s,r)=>s+r.pool_score,0))+' (оценка)'),text('span','Факт в игре: '+score(g.actual_points),'dc-plan-live'));summary.append(box)}
+      playerSelect.replaceChildren(new Option('Выберите игрока',''),new Option('Весь состав','all'));
+      for(const g of p.groups){
+        const group=document.createElement('optgroup');group.label=g.title;
+        for(const player of [...g.players].sort((a,b)=>a.name.localeCompare(b.name,'ru'))){
+          group.append(new Option(player.name+(player.nickname===d.viewer_nickname?' · мой план':''),player.nickname));
+        }
+        playerSelect.append(group);
+      }
+      const wanted=previous?chosen:d.viewer_nickname;
+      if(wanted&&[...playerSelect.options].some(option=>option.value===wanted))playerSelect.value=wanted;
+      const assigned=p.groups.reduce((sum,g)=>sum+g.players.length,0),ended=Date.now()/1000>=p.ends_at;
+      $('dc-plan-status').textContent=(ended?'Архив · ':'')+planDate(p.starts_at)+'–'+planDate(p.ends_at)+' · '+assigned+'/'+p.total_members+' игроков · игровой день с 21:00 (Якутск)';
+      renderPlanSummary();renderRatStatus(lower($('dc-rat-search').value).trim());
       $('dc-plan-pending').textContent=p.pending.length?'Ожидаем данные: '+p.pending.join(', '):'Все игроки распределены.';
       renderWeekPlan();
-    }catch(error){if(active&&epoch===generation){if(error?.status===401||error?.status===403)clearWeekPlan();$('dc-plan').hidden=false;$('dc-plan-status').textContent=weekPlan?'Обновить план не удалось; показана предыдущая версия.':'План пока недоступен.';}}
+    }catch(error){if(active&&epoch===generation){if(error?.status===401||error?.status===403)clearWeekPlan();$('dc-plan-status').textContent=weekPlan?'Обновить план не удалось; показана предыдущая версия.':'План пока недоступен.';}}
   }
-  function clearWeekPlan(){weekPlan=null;$('dc-plan-rows')?.replaceChildren();$('dc-plan-summary')?.replaceChildren();$('dc-rat-list')?.replaceChildren();if($('dc-plan-pending'))$('dc-plan-pending').textContent='';if($('dc-plan'))$('dc-plan').hidden=true;if($('dc-plan-status'))$('dc-plan-status').textContent='Загрузка…';}
+  function clearWeekPlan(){weekPlan=null;$('dc-plan-rows')?.replaceChildren();$('dc-plan-summary')?.replaceChildren();$('dc-rat-list')?.replaceChildren();if($('dc-plan-pending'))$('dc-plan-pending').textContent='';$('dc-plan-personal')?.replaceChildren();$('dc-plan-player')?.replaceChildren();if($('dc-plan-status'))$('dc-plan-status').textContent='Загрузка…';}
   async function renderCapacity(epoch){
     if(!canCapacity||!$('dc-capacity'))return;
     try{
@@ -166,13 +232,15 @@
     finally{await Promise.all([capacityTask,planTask]);busy=false;$('dc-refresh').disabled=false;if(active&&epoch!==generation)void refresh();}
   }
   function open(fn,manage=false){
-    generation++;request=fn;canCapacity=!!manage;clearCapacity();clearWeekPlan();if($('dc-capacity'))$('dc-capacity').hidden=!canCapacity;active=true;clearInterval(timer);void refresh();
+    generation++;request=fn;canCapacity=!!manage;clearCapacity();clearWeekPlan();document.querySelector('[data-dc-tab=limits]').hidden=!canCapacity;selectDistrictTab(new URLSearchParams(location.search).get('section')||'plan');active=true;clearInterval(timer);void refresh();
     timer=setInterval(()=>void refresh(),60000);
   }
   function clearCapacity(){ $('dc-capacity-list')?.replaceChildren();if($('dc-capacity-status'))$('dc-capacity-status').textContent='Загрузка…'; }
-  function close(){generation++;active=false;canCapacity=false;clearCapacity();clearWeekPlan();if($('dc-capacity'))$('dc-capacity').hidden=true;clearInterval(timer);}
-  if($('dc-plan-day'))$('dc-plan-day').onchange=renderWeekPlan;
-  if($('dc-plan-search'))$('dc-plan-search').oninput=renderWeekPlan;
+  function close(){generation++;active=false;canCapacity=false;clearCapacity();clearWeekPlan();document.querySelector('[data-dc-tab=limits]').hidden=true;selectDistrictTab('plan');clearInterval(timer);}
+  $('dc-plan-day').onchange=renderWeekPlan;
+  $('dc-plan-player').onchange=renderWeekPlan;
+  $('dc-rat-search').oninput=()=>renderRatStatus(lower($('dc-rat-search').value).trim());
+  document.querySelectorAll('[data-dc-tab]').forEach(button=>{button.onclick=()=>selectDistrictTab(button.dataset.dcTab);});
   $('dc-refresh').onclick=()=>void refresh();
   $('dc-city').onchange=renderRegions;
   $('dc-search').oninput=renderRegions;
