@@ -203,13 +203,18 @@
       const d=await request('/pit-capacity');if(!active||!canCapacity||epoch!==generation)return;
       if(!Array.isArray(d.rows))throw Error('invalid capacity');
       const list=$('dc-capacity-list');list.replaceChildren();
-      $('dc-capacity-status').textContent='Получено '+score(d.received)+' / '+score(d.eligible)+' связанных лицензий · свежие '+score(d.fresh)+' · участников '+score(d.members_total)+(d.baseline_count!=null?' · старая таблица: '+score(d.baseline_count)+' (сопоставлено '+score(d.baseline_matched)+')':'');
+      const stocks=Number.isSafeInteger(d.entry_tokens_fresh)?' · свежие запасы жетонов '+score(d.entry_tokens_fresh)+' / '+score(d.eligible):'';
+      $('dc-capacity-status').textContent='Проходки '+score(d.received)+' / '+score(d.eligible)+' связанных лицензий · свежие '+score(d.fresh)+stocks+' · участников '+score(d.members_total)+(d.baseline_count!=null?' · старая таблица: '+score(d.baseline_count)+' (сопоставлено '+score(d.baseline_matched)+')':'');
       const t=text('table','','dc-table dc-capacity-table'),h=document.createElement('thead'),hr=document.createElement('tr');
-      for(const v of ['Игрок','Обычная','Боссов','Банд','С перестановкой (О / Б / Банд)','Обновление'])hr.append(text('th',v));h.append(hr);t.append(h);
+      for(const v of ['Игрок','Жетоны входа','Обычная','Боссов','Банд','С перестановкой (О / Б / Банд)','Обновление проходок'])hr.append(text('th',v));h.append(hr);t.append(h);
       const body=document.createElement('tbody');
       const rows=[...d.rows,...(d.baseline_unmatched||[]).map(b=>({nickname:b.name,baseline:b,unmatched:true}))];
-      rows.sort((a,b)=>Number(!!b.observed_at)-Number(!!a.observed_at)||Number(!!b.baseline)-Number(!!a.baseline));
+      rows.sort((a,b)=>Number(!!(b.observed_at||b.entry_tokens_at))-Number(!!(a.observed_at||a.entry_tokens_at))||Number(!!b.baseline)-Number(!!a.baseline));
       for(const r of rows){const tr=document.createElement('tr');tr.append(text('td',r.nickname||'Имя неизвестно'));
+        const stock=text('td','','dc-capacity-cell dc-entry-stock');
+        stock.append(text('b',score(r.entry_tokens)));
+        if(r.entry_tokens_at)stock.append(text('small',planHour(r.entry_tokens_at)+(r.entry_tokens_fresh?'':' · устарело')));
+        tr.append(stock);
         for(let i=0;i<3;i++){const row=r.rows?.[i],cell=text('td','','dc-capacity-cell');cell.append(text('b',Array.isArray(row)?score(row[0])+' / '+score(row[1]):'—'),text('small',Array.isArray(row)&&row[2]!=null?'MAX '+score(row[2]):'MAX —'));tr.append(cell);}
         const old=r.baseline;const historical=text('td','','dc-capacity-history');historical.append(text('b',Array.isArray(old?.values)?old.values.map(score).join(' / '):'—'));if(old)historical.append(text('small','Старая таблица'+(r.unmatched?' · не сопоставлен':'')));tr.append(historical);
         const stamp=r.observed_at?new Date(r.observed_at*1000).toLocaleString('ru-RU',{timeZone:'Asia/Yakutsk',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'Нет свежего отчёта';tr.append(text('td',stamp+(r.observed_at&&!r.fresh?' · устарело':'')));body.append(tr);}

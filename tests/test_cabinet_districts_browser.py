@@ -46,9 +46,28 @@ class CabinetDistrictBrowserTest(unittest.TestCase):
             self.assertTrue(p.locator("#dc-list .dc-region").first.evaluate("e=>e.open"))
             self.assertLessEqual(p.evaluate("document.documentElement.scrollWidth"),320)
             self.assertTrue(p.locator('#dc-capacity').is_hidden())
-            p.evaluate("""() => hkDistrictCabinet.open(async route => route==='/pit-capacity' ? {rows:[{nickname:'Игрок A',rows:[[0,48,150],[null,44,140],[3,36,138]],observed_at:1796650000,fresh:true,baseline:{name:'Игрок A',values:[60,50,110]}},{nickname:'Нет отчёта',rows:null,observed_at:null}],received:1,eligible:2,fresh:1,members_total:3,baseline_count:2,baseline_matched:1,baseline_unmatched:[{name:'Старый игрок',values:[20,30,40]}]}:Promise.reject(Error('district request failed')),true)""")
+            p.evaluate("""() => hkDistrictCabinet.open(async route => {
+              if(route!=='/pit-capacity')throw Error('district request failed');
+              return {
+                rows:[
+                  {nickname:'Игрок A',rows:[[0,48,150],[null,44,140],[3,36,138]],observed_at:1796650000,fresh:true,
+                   entry_tokens:0,entry_tokens_at:1796650000,entry_tokens_fresh:true,baseline:{name:'Игрок A',values:[60,50,110]}},
+                  {nickname:'Нет отчёта',rows:null,observed_at:null},
+                  {nickname:'Есть запас',rows:null,observed_at:null,entry_tokens:1200,entry_tokens_at:1796550000,entry_tokens_fresh:false}
+                ],
+                received:1,eligible:3,fresh:1,members_total:4,baseline_count:2,baseline_matched:1,
+                entry_tokens_fresh:1,baseline_unmatched:[{name:'Старый игрок',values:[20,30,40]}]
+              };
+            },true)""")
             p.wait_for_function("document.querySelector('#dc-capacity-list table')!==null")
             p.locator("[data-dc-tab=limits]").click()
+            self.assertIn('Жетоны входа',p.locator('#dc-capacity-list thead').inner_text())
+            stocks=p.locator('#dc-capacity-list .dc-entry-stock')
+            self.assertEqual(stocks.nth(0).locator('b').inner_text(),'0')
+            self.assertEqual(stocks.nth(1).locator('b').inner_text(),'1\u00a0200')
+            self.assertIn('устарело',stocks.nth(1).inner_text())
+            self.assertEqual(stocks.nth(2).locator('b').inner_text(),'—')
+            self.assertIn('свежие запасы жетонов 1 / 3',p.locator('#dc-capacity-status').inner_text())
             self.assertIn('0 / 48',p.locator('#dc-capacity-list').inner_text())
             self.assertIn('— / 44',p.locator('#dc-capacity-list').inner_text())
             self.assertIn('MAX 150',p.locator('#dc-capacity-list').inner_text())
