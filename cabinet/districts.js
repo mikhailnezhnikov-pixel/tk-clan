@@ -113,9 +113,6 @@
       card.append(text('h3',group.title),text('strong',score(group.actual_points)+' очков','dc-plan-live'));
       if(group.score_at)card.append(text('span','Снимок '+planHour(group.score_at)+' (Якутск)'));
       if(Number.isSafeInteger(group.day_points))card.append(text('span','Снимок перед сбросом '+planHour(group.day_baseline_at)+' → сейчас · +'+score(group.day_points)));
-      if(group.tempo){
-        card.append(text('span','Ориентир к концу недели: ≈ '+score(group.tempo.finish)),text('small','Если сохранится темп с '+planHour(group.tempo.from)+' по '+planHour(group.tempo.to)+'.','dc-note'));
-      }
       const archive=document.createElement('details');archive.append(text('summary','Исходная оценка недели'));
       const old=group.players.reduce((sum,row)=>sum+row.pool_score,0);
       archive.append(text('p',score(old)+' очков при накоплении заходов. '+(group.actual_points>old?'Факт уже выше этой оценки.':'Расчёт сделан до начала недели.'),'dc-note'));card.append(archive);box.append(card);

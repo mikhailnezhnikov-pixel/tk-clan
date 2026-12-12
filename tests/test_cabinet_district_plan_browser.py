@@ -62,7 +62,7 @@ class WeekPlanBrowserTest(unittest.TestCase):
                     self.assertIn('Гаражный кооператив', page.locator('#dc-plan-personal').inner_text())
                     page.locator('[data-dc-tab=team]').click()
                     self.assertIn('321 очков', page.locator('#dc-plan-summary').inner_text())
-                    self.assertIn('≈ 700', page.locator('#dc-plan-summary').inner_text())
+                    self.assertNotIn('≈ 700', page.locator('#dc-plan-summary').inner_text())
                     self.assertTrue(page.locator('#dc-plan-summary details').first.locator('p').is_hidden())
                     page.locator('[data-dc-tab=rats]').click()
                     self.assertIn('2 / 5', page.locator('#dc-rat-list').inner_text())
