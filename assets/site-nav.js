@@ -406,7 +406,7 @@
       language:(document.documentElement.lang||navigator.language||'').slice(0,16),
       device
     };
-    fetch('https://hk-license.89.125.1.71.sslip.io/api/v1/site-analytics/view',{
+    fetch('https://hk-api.tk-clan.ru/api/v1/site-analytics/view',{
       method:'POST',
       mode:'cors',
       cache:'no-store',

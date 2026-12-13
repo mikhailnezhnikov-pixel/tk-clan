@@ -39,7 +39,7 @@ body{font-family:Inter,Arial,sans-serif;color:#eef2f7;overflow:hidden}
 <section id="error" class="error hidden"><div class="error-card"><h1 id="error-title">Карта недоступна</h1><p id="error-text"></p><a href="../../cabinet/?tab=maps">← Вернуться к картам</a></div></section>
 <script src="../moscow-20-19/vendor/maplibre-gl.js?v=4.7.1"></script>
 <script>
-const API='https://hk-license.89.125.1.71.sslip.io/api/v1',TOKEN_KEY='tk_clan_cabinet_session',key=new URLSearchParams(location.search).get('key')||'';
+const API='https://hk-api.tk-clan.ru/api/v1',TOKEN_KEY='tk_clan_cabinet_session',key=new URLSearchParams(location.search).get('key')||'';
 const CRYSTALS=['NULL','0','1','2','3','4','5','6','7'];
 const LABELS={'NULL':'Не исслед.','0':'0 💎','1':'1 💎','2':'2 💎','3':'3 💎','4':'4 💎','5':'5 💎','6':'6 💎','7':'7 💎'};
 const DOTS={'NULL':'#8b8b80','0':'#ff5c5c','1':'#ffd84a','2':'#ff9a3d','3':'#c238ff','4':'#35e875','5':'#55d7ff','6':'#5ad6c7','7':'#f0f0f0'};

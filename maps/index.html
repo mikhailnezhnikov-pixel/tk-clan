@@ -20,7 +20,7 @@
 </div><p id="maps-status" class="maps-status" role="status">Загружаю карты…</p><div id="published-maps" class="maps-grid"></div></section></main>
 <footer class="footer"><div class="shell footer-row"><span>Top King · Hamster King</span><a href="../feedback/">Обратная связь</a></div></footer>
 <script>
-const MAPS_API='https://hk-license.89.125.1.71.sslip.io/api/v1/public/maps';
+const MAPS_API='https://hk-api.tk-clan.ru/api/v1/public/maps';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=value=>Number(value||0).toLocaleString('ru-RU');
 let publicMaps=[];

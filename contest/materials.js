@@ -1,5 +1,5 @@
 (()=>{'use strict';
-const API='https://hk-license.89.125.1.71.sslip.io/api/v1/cabinet/contest/';
+const API='https://hk-api.tk-clan.ru/api/v1/cabinet/contest/';
 const token=localStorage.getItem('tk_clan_contest_session')||localStorage.getItem('tk_clan_cabinet_session')||'';
 const content=document.getElementById('content'),notice=document.getElementById('notice');
 const escape=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

@@ -1,5 +1,5 @@
 (()=>{'use strict';
-const API='https://hk-license.89.125.1.71.sslip.io/api/v1/cabinet/contest/';
+const API='https://hk-api.tk-clan.ru/api/v1/cabinet/contest/';
 const KEY='tk_clan_contest_session';
 const $=id=>document.getElementById(id);
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

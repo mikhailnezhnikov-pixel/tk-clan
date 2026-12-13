@@ -2,7 +2,7 @@
   'use strict';
   const HOST='app.hamsterking.games';
   const CORE_SOURCES=[
-    {name:'primary',url:'https://hk-license.89.125.1.71.sslip.io/panel.js'},
+    {name:'primary',url:'https://hk-api.tk-clan.ru/panel.js'},
     {name:'pages',url:'https://tk-clan.ru/baseline/topking/HamsterKingMobile.current.user.js'}
   ];
   const LOCK_KEY='__HK_BOOKMARKLET_RUNTIME__';
@@ -30,7 +30,7 @@
   function coreIsCurrent(){const core=window.__HK_MOBILE_RUNTIME__;return !!(core?.active&&core.revision===EXPECTED_CORE_REV&&versionAtLeast(core.version,expectedVersion))}
   async function checkLatestVersion(){
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);
-    try{const response=await fetch('https://hk-license.89.125.1.71.sslip.io/health?t='+Date.now(),{cache:'no-store',credentials:'omit',signal:controller.signal});if(!response.ok)throw new Error('HTTP '+response.status);const data=await response.json();if(!data.ok||!versionAtLeast(data.latest_version,MIN_CORE_VERSION))throw new Error('invalid-latest-version');expectedVersion=data.latest_version;updateVerified=true;record('update-checked',{expectedVersion});}
+    try{const response=await fetch('https://hk-api.tk-clan.ru/health?t='+Date.now(),{cache:'no-store',credentials:'omit',signal:controller.signal});if(!response.ok)throw new Error('HTTP '+response.status);const data=await response.json();if(!data.ok||!versionAtLeast(data.latest_version,MIN_CORE_VERSION))throw new Error('invalid-latest-version');expectedVersion=data.latest_version;updateVerified=true;record('update-checked',{expectedVersion});}
     catch(error){record('update-check-unavailable',{error:error?.message||error});}
     finally{clearTimeout(timer);}
   }

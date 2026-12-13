@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const API = 'https://hk-license.89.125.1.71.sslip.io/api/v1/public/district-rankings';
+  const API = 'https://hk-api.tk-clan.ru/api/v1/public/district-rankings';
   const byId = id => document.getElementById(id);
   const ui = {
     total:byId('district-total'), complete:byId('district-complete'), unowned:byId('district-unowned'),
