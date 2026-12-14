@@ -8,7 +8,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 ROOT=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location("district_fixture",ROOT/"tests/test_district_rankings.py")
@@ -56,7 +56,7 @@ class DistrictBrowserTest(unittest.TestCase):
                 page.route("**/*",intercept)
                 page.goto(self.url,wait_until="domcontentloaded")
                 page.wait_for_function("document.querySelector('#district-total').textContent==='2'")
-                self.assertIn("Снимков старше 2 ч — 1",page.locator("#district-status").inner_text())
+                expect(page.locator("#district-status")).to_contain_text("Снимков старше 2 ч — 1")
                 self.assertEqual(page.locator(".district-card").count(),2)
                 self.assertEqual(page.locator(".district-card tbody tr").count(),10)
                 self.assertEqual(page.locator(".district-card .clan").filter(has_text="<img src=x onerror=alert(1)>").count(),1)

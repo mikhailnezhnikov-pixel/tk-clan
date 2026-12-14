@@ -95,3 +95,10 @@
 .dc-strategy-team li{margin:6px 0;overflow-wrap:anywhere}
 .dc-strategy-team span{display:block;color:#aebbc9}
 .dc-strategy-team span.warn{color:#ffce83}
+
+.dc-tk-owner,.dc-roster-names,.dc-roster-report b{overflow-wrap:anywhere}
+.dc-roster-warning{font-size:12px;color:#edc882;margin:5px 0}
+.dc-roster-title{font-size:13px;font-weight:700;color:#eceff3;margin:12px 0 6px}
+.dc-roster-names{font-size:13px;line-height:1.55;color:#d9e1eb}
+.dc-roster-report{display:flex;align-items:baseline;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;font-size:12px;border-bottom:1px solid #293443;padding:6px 0}
+.dc-roster-report span{color:#acbacd;font-variant-numeric:tabular-nums}
