@@ -36,7 +36,13 @@
     .cab-tabs{position:sticky;top:calc(var(--header) + 10px);z-index:20;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:8px;margin:0 0 18px;padding:7px;border:1px solid rgba(255,255,255,.09);border-radius:17px;background:rgba(8,11,16,.82);backdrop-filter:blur(18px) saturate(130%);-webkit-backdrop-filter:blur(18px) saturate(130%);box-shadow:0 16px 44px rgba(0,0,0,.18)}
     .cab-tab-group{min-width:0;display:flex;align-items:center;gap:5px;padding:3px;border:1px solid rgba(255,255,255,.055);border-radius:13px;background:rgba(255,255,255,.018)}
     .cab-tab-group-label{flex:0 0 auto;padding:0 7px;color:#727c89;font-size:10px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
-    .cab-tab{flex:1;min-width:0;min-height:44px;padding:10px 10px;border:1px solid transparent;border-radius:10px;background:transparent;color:#cbd1da;font-weight:850;cursor:pointer;white-space:nowrap}
+    .cab-tab{flex:1 0 auto;min-width:max-content;min-height:44px;padding:10px 7px;font-size:14px;border:1px solid transparent;border-radius:10px;background:transparent;color:#cbd1da;font-weight:850;cursor:pointer;white-space:nowrap}
+    @media(min-width:681px) and (max-width:1199px){
+      .cab-tabs{grid-template-columns:1fr}
+    }
+    @media(min-width:681px){
+      .cab-tab-group{flex-wrap:wrap}
+    }
     .cab-tab:hover{background:rgba(255,255,255,.045);color:#fff}
     .cab-tab.active{border-color:rgba(232,182,84,.38);color:#1b1205;background:linear-gradient(135deg,#ffe3a0,#d79b36);box-shadow:0 8px 24px rgba(196,128,32,.18)}
     .cab-panel[hidden]{display:none!important}
@@ -573,7 +579,7 @@
       .cab-tabs{position:static;display:flex;flex-direction:column;gap:4px;padding:5px;margin-bottom:12px}
       .cab-tab-group{display:flex;gap:3px;padding:3px;overflow-x:auto}
       .cab-tab-group-label{display:none}
-      .cab-tab{flex:1;min-width:60px;min-height:36px;padding:7px 4px;font-size:11px;white-space:nowrap}
+      .cab-tab{flex:1 0 auto;min-width:max-content;min-height:36px;padding:7px 4px;font-size:11px;white-space:nowrap}
       .hkmap-table,.hkmap-table tbody{display:block;width:100%}
       .hkmap-table thead{display:none}
       .hkmap-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px;border-bottom:1px solid #ffffff20}
@@ -1137,9 +1143,9 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="miniapp.js?v=20261207-1"></script>
 <script>
-  const TK_CABINET_REV='cabinet-20261201-r10-hk-install';
+  const TK_CABINET_REV='20261214-rewards';
   if(!window.TKClanMiniApp?.active&&!new URLSearchParams(location.search).has('v')){
-    const url=new URL(location.href);url.searchParams.set('v','20260922-r9');location.replace(url.toString());
+    const url=new URL(location.href);url.searchParams.set('v',TK_CABINET_REV);history.replaceState(null,'',url);
   }
 
   const API='https://hk-api.tk-clan.ru/api/v1/cabinet';
@@ -3193,7 +3199,7 @@
     try{showDashboard(await request('/dashboard'))}catch{}
   },60000);
 </script>
-<script src="rewards.js?v=20261115-score-sort"></script>
+<script src="rewards.js?v=20261214-rewards"></script>
 <script src="../assets/cabinet-i18n.js?v=20261201-1"></script>
 <script src="../assets/site-nav.js?v=20260920-11"></script>
 </body>

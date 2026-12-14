@@ -3,7 +3,7 @@
   'use strict';
   const $=id=>document.getElementById(id), labels={waiting:'В очереди',received:'Получено',refused:'Отказ'};
   const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  let data=null,dirty=false,busy=false,baseline=new Map(),filter='all';
+  let data=null,dirty=false,busy=false,loadFailed=false,baseline=new Map(),filter='all';
   const nav=document.querySelector('[data-cab-group="main"]');if(!nav)return;
   const tab=document.createElement('button');tab.type='button';tab.className='cab-tab';tab.dataset.cabTab='rewards';tab.textContent='Награды КЛ';nav.append(tab);
   const panel=document.createElement('section');panel.className='cab-panel';panel.dataset.cabPanel='rewards';panel.hidden=true;
@@ -18,7 +18,8 @@
     $('rq-save').disabled=busy||!dirty;
     $('rq-add').disabled=busy;
     $('rq-refresh').disabled=busy;
-    $('rq-publish').disabled=busy||dirty||!data?.can_manage||!data?.target.kind||!data?.target.thread_id||!!data?.published;
+    $('rq-refresh').textContent=loadFailed?'Повторить загрузку':'Обновить';
+    $('rq-publish').disabled=busy||loadFailed||dirty||!data?.can_manage||!data?.target.kind||!data?.target.thread_id||!!data?.published;
     $('rq-publish').textContent=data?.published?'Эта версия уже опубликована':'Опубликовать в Telegram';
     $('rq-kind').disabled=busy;$('rq-thread').disabled=busy;
   }
@@ -53,15 +54,57 @@
     $('rq-kind').innerHTML='<option value="">Выберите группу</option>'+data.targets.map(t=>'<option value="'+escape(t.kind)+'" '+(data.target.kind===t.kind?'selected':'')+'>'+escape(({clan_shop:'Группа клана',clan_activity:'Группа активности',application:'Группа заявок',feedback:'Группа обратной связи'})[t.kind]||t.kind)+' ('+escape(t.chat_id)+')</option>').join('');
     $('rq-thread').value=data.target.thread_id||'';$('rq-preview').value=data.preview;controls();
   }
-  function accept(result){data=result;dirty=!!result.needs_save;let rank=0;baseline=new Map(data.rows.filter(r=>!r.new).map(r=>[r.id,rank+++(r.move||0)]));render();}
-  async function open(sortByScore=false){if(data||busy)return;busy=true;controls();message('Загружаю очередь…');try{
-    const result=await request('/rewards');
-    if(sortByScore&&result.can_manage){
-      if(!Array.isArray(result.order_baseline))throw new Error('Для сортировки требуется обновление серверной части. Очередь не изменена.');
-      result.rows=sortRewardRows(result.rows,result.order_baseline);result.needs_save=true;
+  function accept(result){loadFailed=false;data=result;dirty=!!result.needs_save;let rank=0;baseline=new Map(data.rows.filter(r=>!r.new).map(r=>[r.id,rank+++(r.move||0)]));render();}
+  // Only retry a read. A failed response to a publication can still mean it was sent.
+  async function loadQueue(){
+    for(let attempt=0;attempt<2;attempt++){
+      const controller=new AbortController();
+      const timer=setTimeout(()=>controller.abort(),12000);
+      try{
+        const result=await request('/rewards',{signal:controller.signal});
+        if(!Array.isArray(result?.rows)||!result.target||!Array.isArray(result.targets)){
+          throw new Error('Сервер вернул неполные данные очереди.');
+        }
+        return result;
+      }catch(error){
+        const temporary=error instanceof TypeError||error.name==='AbortError'||[502,503,504].includes(error.status);
+        if(attempt||!temporary||navigator.onLine===false)throw error;
+      }finally{clearTimeout(timer);}
+      message('Сервер не ответил. Повторяю загрузку…');
+      await new Promise(resolve=>setTimeout(resolve,1000));
     }
-    accept(result);message(sortByScore&&data.can_manage?'Очередь отсортирована по очкам с учётом новичков. Стрелки — относительно сохранённого порядка, без влияния новых игроков. Сохраните изменения.':data.needs_save&&data.can_manage?'Очки и состав обновлены из статистики. Сохраните очередь перед публикацией.':'');
-  }catch(e){message('Не удалось загрузить очередь: '+e.message,true);}finally{busy=false;if(data)render();else controls();}}
+  }
+  function loadError(error){
+    if(error.status===401)return 'Сессия истекла. Войдите в кабинет заново.';
+    if(error.status===403)return 'Нет доступа к очереди наград.';
+    if(error.status===429)return 'Слишком много запросов. Повторите загрузку через минуту.';
+    if(error.status)return 'Ошибка сервера HTTP '+error.status+'.';
+    if(navigator.onLine===false)return 'Нет подключения к интернету.';
+    if(error.name==='AbortError')return 'Сервер не ответил вовремя.';
+    if(error instanceof TypeError)return 'Не удалось получить ответ от сервера наград.';
+    return error.message;
+  }
+  async function open(refresh=false){
+    if(busy||(data&&!refresh))return;
+    const sortByScore=refresh&&!!data&&!loadFailed;
+    busy=true;
+    if(data)render();else controls();
+    message('Загружаю очередь…');
+    try{
+      const result=await loadQueue();
+      if(sortByScore&&result.can_manage){
+        if(!Array.isArray(result.order_baseline))throw new Error('Для сортировки требуется обновление серверной части. Очередь не изменена.');
+        result.rows=sortRewardRows(result.rows,result.order_baseline);result.needs_save=true;
+      }
+      accept(result);message(sortByScore&&data.can_manage?'Очередь отсортирована по очкам с учётом новичков. Стрелки — относительно сохранённого порядка, без влияния новых игроков. Сохраните изменения.':data.needs_save&&data.can_manage?'Очки и состав обновлены из статистики. Сохраните очередь перед публикацией.':'');
+    }catch(error){
+      loadFailed=true;
+      message(loadError(error)+(data?' На экране осталась предыдущая версия очереди.':''),true);
+    }finally{
+      busy=false;
+      if(data)render();else controls();
+    }
+  }
   $('rq-filter').onchange=()=>{filter=$('rq-filter').value;if(data)render();};
   $('rq-rows').onchange=event=>{const input=event.target,field=input.dataset.field,row=data?.rows.find(r=>r.id===input.closest('[data-id]')?.dataset.id);if(!row||!data.can_manage||busy)return;row[field]=field==='priority'?input.checked:field==='score'?Number(input.value):input.value;changed();};
   $('rq-rows').onclick=event=>{const button=event.target.closest('[data-move]');if(!button||!data?.can_manage||busy)return;const i=data.rows.findIndex(r=>r.id===button.closest('[data-id]').dataset.id),j=i+Number(button.dataset.move);if(j<0||j>=data.rows.length)return;[data.rows[i],data.rows[j]]=[data.rows[j],data.rows[i]];let rank=0;for(const row of data.rows)if(!row.new){row.move=(baseline.get(row.id)??rank)-rank;rank++;}changed();render();};
@@ -69,9 +112,9 @@
   $('rq-kind').onchange=()=>{if(data){data.target.kind=$('rq-kind').value;data.target.thread_id=null;const target=data.targets.find(t=>t.kind===data.target.kind);if(target?.thread_id)data.target.thread_id=target.thread_id;$('rq-thread').value=data.target.thread_id||'';changed();}};
   $('rq-thread').onchange=()=>{if(data){data.target.thread_id=$('rq-thread').value?Number($('rq-thread').value):null;changed();}};
   $('rq-save').onclick=async()=>{if(!data?.can_manage||busy)return;busy=true;render();try{accept(await request('/rewards/save',{method:'POST',body:JSON.stringify({revision:data.revision,rows:data.rows,target:data.target})}));message('Сохранено. Проверьте текст перед публикацией.');}catch(e){message(e.code==='revision_conflict'?'Другой управляющий уже изменил очередь. Скопируйте правки и обновите список.':'Не сохранено: '+e.message,true);}finally{busy=false;render();}};
-  $('rq-refresh').onclick=()=>{if(dirty&&!confirm('Отменить несохранённые изменения, обновить очки и отсортировать очередь?'))return;data=null;dirty=false;void open(true);};
+  $('rq-refresh').onclick=()=>{if(dirty&&!confirm(loadFailed?'Загрузить очередь заново и отменить правки?':'Отменить несохранённые изменения, обновить очки и отсортировать очередь?'))return;void open(true);};
   $('rq-copy').onclick=async()=>{try{await navigator.clipboard.writeText($('rq-preview').value);message('Текст скопирован.');}catch(_){$('rq-preview').focus();$('rq-preview').select();message('Выделен текст для копирования.');}};
-  $('rq-publish').onclick=async()=>{if(!data?.can_manage||busy||dirty||!data.target.thread_id)return;const target=data.targets.find(t=>t.kind===data.target.kind);if(!target||!confirm('Отправить очередь в группу '+target.chat_id+', тему '+data.target.thread_id+'?'))return;busy=true;render();try{await request('/rewards/publish',{method:'POST',body:JSON.stringify({revision:data.revision,expected_text:data.preview})});data.published=true;message('Очередь опубликована.');}catch(e){message('Публикация не подтверждена: '+e.message+'. Проверьте Telegram перед повторной отправкой.',true);}finally{busy=false;render();}};
+  $('rq-publish').onclick=async()=>{if(!data?.can_manage||busy||loadFailed||dirty||!data.target.thread_id)return;const target=data.targets.find(t=>t.kind===data.target.kind);if(!target||!confirm('Отправить очередь в группу '+target.chat_id+', тему '+data.target.thread_id+'?'))return;busy=true;render();try{await request('/rewards/publish',{method:'POST',body:JSON.stringify({revision:data.revision,expected_text:data.preview})});data.published=true;message('Очередь опубликована.');}catch(e){message('Публикация не подтверждена: '+e.message+'. Проверьте Telegram перед повторной отправкой.',true);}finally{busy=false;render();}};
   document.addEventListener('click',event=>{if(event.target.closest('[data-cab-tab="rewards"]'))void open();});
   window.hkRewardQueue={open};
   if(new URL(location.href).searchParams.get('tab')==='rewards'){
