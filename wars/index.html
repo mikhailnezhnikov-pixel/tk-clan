@@ -537,6 +537,7 @@
   </header>
 
   <section class="shell">
+    <div id="war-freshness" class="war-message hidden" role="status"></div>
     <div id="war-arena" class="war-arena theme-raiders">
       <article class="war-panel">
         <div class="war-panel-top">
@@ -615,6 +616,7 @@ window.TK_PAGE_TRANSLATIONS={
     battleTagline:'Сражения делают легенды',
     opponent:'Противник',
     health:'Здоровье',
+    staleLabel:'Данные о бое устарели. Последнее обновление',
     waiting:'Активного боя сейчас нет.',
     error:'Не удалось загрузить текущий бой.',
     slogan_raiders:'Шумные. Наглые. Опасные.',
@@ -632,6 +634,7 @@ window.TK_PAGE_TRANSLATIONS={
     battleTagline:'Battles create legends',
     opponent:'Opponent',
     health:'Health',
+    staleLabel:'Battle data is stale. Last update',
     waiting:'There is no active battle now.',
     error:'Could not load the current battle.',
     slogan_raiders:'Loud. Bold. Dangerous.',
@@ -649,6 +652,7 @@ window.TK_PAGE_TRANSLATIONS={
     battleTagline:'نبردها افسانه می‌سازند',
     opponent:'حریف',
     health:'سلامتی',
+    staleLabel:'اطلاعات نبرد قدیمی است. آخرین به‌روزرسانی',
     waiting:'در حال حاضر نبرد فعالی وجود ندارد.',
     error:'بارگذاری نبرد فعلی ممکن نشد.',
     slogan_raiders:'پر سر و صدا. جسور. خطرناک.',
@@ -672,7 +676,7 @@ window.TK_PAGE_TRANSLATIONS={
 <script src="../assets/war/battle/battle-runtime-v4.js?v=20260923-7"></script>
 <script>
 const API='https://hk-api.tk-clan.ru/api/v1/public/clan-war';
-let currentWar=null;
+let currentWar=null, warSnapshot=null;
 let currentTheme='raiders';
 
 const WAR_THEME_OVERRIDES={
@@ -779,6 +783,10 @@ function render(){
   const s=TopKingI18n.strings();
   const message=document.getElementById('war-message');
 
+  const notice=document.getElementById('war-freshness');
+  notice.classList.toggle('hidden',!warSnapshot?.stale);
+  notice.textContent=warSnapshot?.stale?s.staleLabel+' · '+(warSnapshot.updated_at?
+    new Date(warSnapshot.updated_at*1000).toLocaleString(TopKingI18n.language):'—'):'';
   if(!currentWar){
     setTheme({theme:'iron',emblem:'⚔'});
     document.getElementById('war-name').textContent=s.waiting;
@@ -827,6 +835,7 @@ async function load(){
     const r=await fetch(API,{cache:'no-store'});
     if(!r.ok)throw new Error('HTTP '+r.status);
     const d=await r.json();
+    warSnapshot=d;
     currentWar=d&&d.active&&d.war?d.war:null;
     render();
   }catch(_){
