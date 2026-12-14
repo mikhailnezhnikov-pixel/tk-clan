@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#07080b">
   <meta name="color-scheme" content="dark">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://telegram.org; connect-src https://hk-api.tk-clan.ru; frame-src https://oauth.telegram.org https://telegram.org https://t.me; object-src 'none'; base-uri 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://telegram.org; connect-src https://hk-api.tk-clan.ru https://tk-clan.ru/baseline/topking/HamsterKingMobile.current.user.js; frame-src https://oauth.telegram.org https://telegram.org https://t.me; object-src 'none'; base-uri 'self'">
   <title>Личный кабинет клана — Top King</title>
   <meta name="description" content="Закрытый личный кабинет участников клана Top King.">
   <link rel="stylesheet" href="../assets/public.css?v=20260924-backdrop4">
@@ -2596,6 +2596,13 @@
     if(event.target.closest('[data-open-player-stats]'))setCabTab('players');
   });
 
+  const siteScriptVersion='1.18.324';
+  function siteScriptNewer(version){
+    if(!/^\d+\.\d+\.\d+$/.test(version||''))return false;
+    const remote=version.split('.').map(Number),local=siteScriptVersion.split('.').map(Number);
+    const index=local.findIndex((part,i)=>part!==remote[i]);
+    return index>=0&&local[index]>remote[index];
+  }
   const BOOKMARKLET="javascript:(()=>{const s=document.createElement('script');s.src='https://tk-clan.ru/hk/loader.js?v='+Date.now();document.documentElement.appendChild(s)})()";
 
   function isIOSChromeBrowser(){
@@ -3047,7 +3054,7 @@
     $('linked-box').classList.toggle('hidden',!linked);
     $('copy-player').classList.toggle('hidden',!linked);
     $('linked-player').textContent=linked;
-    $('script-version').textContent=data.script?.version||'—';
+    $('script-version').textContent=siteScriptNewer(data.script?.version)?siteScriptVersion:(data.script?.version||'—');
 
     clanInfo=data.clan||{};
     clanPlayers=Array.isArray(clanInfo.players)?clanInfo.players:[];
@@ -3153,7 +3160,15 @@
     try{
       const response=await fetch(API+'/script',{headers:{Authorization:'Bearer '+session},cache:'no-store'});
       if(!response.ok)throw new Error();
-      const blob=await response.blob();
+      let blob=await response.blob();
+      const readVersion=async file=>(await file.slice(0,2048).text()).match(/^\/\/\s*@version\s+(\d+\.\d+\.\d+)\s*$/m)?.[1];
+      const version=await readVersion(blob);
+      if(siteScriptNewer(version)){
+        const site=await fetch('../baseline/topking/HamsterKingMobile.current.user.js?v='+siteScriptVersion,{cache:'no-store'});
+        if(!site.ok)throw new Error();
+        blob=await site.blob();
+        if(await readVersion(blob)!==siteScriptVersion)throw new Error();
+      }
       const url=URL.createObjectURL(blob);
       const link=document.createElement('a');
       link.href=url;

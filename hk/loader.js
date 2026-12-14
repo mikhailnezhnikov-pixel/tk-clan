@@ -6,7 +6,8 @@
     {name:'pages',url:'https://tk-clan.ru/baseline/topking/HamsterKingMobile.current.user.js'}
   ];
   const LOCK_KEY='__HK_BOOKMARKLET_RUNTIME__';
-  const LOADER_REV='loader-20261025-r26-version-check';
+  const LOADER_REV='loader-20261214-r27-map-motion';
+  const PAGES_VERSION='1.18.324';
   const MIN_CORE_VERSION='1.18.242';
   let expectedVersion=MIN_CORE_VERSION,updateVerified=false;
   const EXPECTED_CORE_REV='core-20260921-r27-businesses-runner-canon';
@@ -83,7 +84,10 @@
 
     setBadge('HK · проверяю версию…');
     await checkLatestVersion();
-    if(coreIsCurrent()){
+    // Prefer the site build only while it is ahead of the API. Retain the API fallback.
+    const siteFirst=!versionAtLeast(expectedVersion,PAGES_VERSION);
+    const attempts=siteFirst?[ATTEMPTS[1],ATTEMPTS[0],ATTEMPTS[3],ATTEMPTS[2]]:ATTEMPTS;
+    if(coreIsCurrent()&&versionAtLeast(window.__HK_MOBILE_RUNTIME__.version,PAGES_VERSION)){
       record('core-current',{version:window.__HK_MOBILE_RUNTIME__.version||'',revision:window.__HK_MOBILE_RUNTIME__.revision||''});
       try{window.__HK_MOBILE_RUNTIME__.open?.()}catch{}
       setBadge(updateVerified?'HK · актуальная версия '+window.__HK_MOBILE_RUNTIME__.version+' уже запущена':'HK · '+window.__HK_MOBILE_RUNTIME__.version+' · проверка обновления недоступна','ok');
@@ -99,8 +103,8 @@
 
     setBadge('HK · загружаю актуальную версию…');
     let lastError=null;
-    for(let i=0;i<ATTEMPTS.length;i++){
-      const plan=ATTEMPTS[i];
+    for(let i=0;i<attempts.length;i++){
+      const plan=attempts[i];
       const source=CORE_SOURCES[plan.source];
       const timeoutMs=plan.timeoutMs;
       const started=performance.now();
@@ -111,21 +115,22 @@
         const core=window.__HK_MOBILE_RUNTIME__;
         if(!core?.active)throw new Error('core-loaded-without-active-runtime');
         if(core.revision!==EXPECTED_CORE_REV)throw new Error(`core-revision-mismatch:${core.revision||'missing'}`);
+        if(source.name==='pages'&&!versionAtLeast(core.version,PAGES_VERSION))throw new Error('site-core-outdated');
         if(!versionAtLeast(core.version,expectedVersion))throw new Error('core-version-outdated:'+String(core.version||'missing'));
         window.__HK_LOADER_CORE_REVISION__=EXPECTED_CORE_REV;
         window.__HK_LOADER_CORE_SOURCE__=source.name;
         record('load-success',{attempt:i+1,source:source.name,durationMs:Math.round(performance.now()-started),version:core.version||'',revision:core.revision||''});
         try{core.ensure?.()}catch{}
-        setBadge(`HK · запущен · ${core.version||''}${source.name==='pages'?' · резерв':''}`,'ok');
+        setBadge(`HK · запущен · ${core.version||''}${i?' · резерв':''}`,'ok');
         setTimeout(()=>badge().remove(),2200);
         return;
       }catch(error){
         lastError=error;
         record('load-error',{attempt:i+1,source:source.name,timeoutMs,durationMs:Math.round(performance.now()-started),error:error?.message||error,version:window.__HK_MOBILE_RUNTIME__?.version||'',revision:window.__HK_MOBILE_RUNTIME__?.revision||'',online:navigator.onLine});
         if(!coreIsCurrent())resetStaleCore('load-retry');
-        if(i<ATTEMPTS.length-1){
-          const next=CORE_SOURCES[ATTEMPTS[i+1].source];
-          setBadge(`HK · пробую ${next.name==='pages'?'резерв':'основной сервер'}…`);
+        if(i<attempts.length-1){
+          const next=CORE_SOURCES[attempts[i+1].source];
+          setBadge(`HK · пробую ${next.name==='pages'?'загрузку с сайта':'сервер HK'}…`);
           await sleep(RETRY_DELAYS[Math.min(i,RETRY_DELAYS.length-1)]);
         }
       }

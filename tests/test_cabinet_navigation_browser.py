@@ -13,7 +13,7 @@ SITE = "https://tk-clan.ru"
 class NavigationTest(unittest.TestCase):
     def test_visit_and_reopen(self):
         replies = {
-            "dashboard": {"member": {"first_name": "Test"}},
+            "dashboard": {"member": {"first_name": "Test"}, "script": {"version": "1.18.323"}},
             "clan-shop": {"participants": []},
             "clan-shop/history": {"items": []},
             "activity": {"players": [], "days": ["2026-12-14"], "week": "2026-12-14", "notice": ""},
@@ -40,6 +40,8 @@ class NavigationTest(unittest.TestCase):
                            "Access-Control-Allow-Headers": "content-type,authorization"}
                 if req.method == "OPTIONS":
                     return route.fulfill(status=204, headers=headers)
+                if key == "script" and req.method == "GET":
+                    return route.fulfill(body="// @version      1.18.323\n", headers=headers)
                 if key in replies and req.method == ("POST" if key == "site-stats" else "GET"):
                     return route.fulfill(json=replies[key], headers=headers)
                 errors.append((req.method, key))
@@ -53,6 +55,12 @@ class NavigationTest(unittest.TestCase):
             page.route("**/*", serve)
             page.add_init_script("localStorage.setItem('tk_clan_cabinet_session','test')")
             page.goto(SITE + "/cabinet/")
+            current = ROOT / "baseline/topking/HamsterKingMobile.current.user.js"
+            version = current.read_text().split("@version", 1)[1].splitlines()[0].strip()
+            expect(page.locator("#script-version")).to_have_text(version)
+            with page.expect_download(timeout=5000) as pending:
+                page.locator("#download").click()
+            self.assertTrue(pending.value.path().read_bytes() == current.read_bytes())
             for tab in ("overview", "players", "clan-shop", "activity", "rewards",
                         "maps", "districts", "install", "site-stats"):
                 page.locator(f'.cab-tabs [data-cab-tab="{tab}"]').click(timeout=4000)
