@@ -34,7 +34,7 @@ class DistrictBrowserTest(unittest.TestCase):
             a["ranking"][0]["name"]="<img src=x onerror=alert(1)>"
             a["ranking"][0]["points"]=0
             a["ranking"][1]["points"]=None
-            b=fixture.fixture(t,district="test-b")
+            b=fixture.fixture(t-7200,district="test-b")
             b["city"]="Тестовый город Б";b["name"]="Тестовый округ Б";b["owner_status"]="owned";b["owner"]={"clan_id":"test-owner","name":"Тестовый владелец"}
             fixture.m.ingest(db,a);fixture.m.ingest(db,b)
             newer={**a,"captured_at":t+60,"ranking_complete":False,"ranking":[]}
@@ -56,6 +56,7 @@ class DistrictBrowserTest(unittest.TestCase):
                 page.route("**/*",intercept)
                 page.goto(self.url,wait_until="domcontentloaded")
                 page.wait_for_function("document.querySelector('#district-total').textContent==='2'")
+                self.assertIn("Снимков старше 2 ч — 1",page.locator("#district-status").inner_text())
                 self.assertEqual(page.locator(".district-card").count(),2)
                 self.assertEqual(page.locator(".district-card tbody tr").count(),10)
                 self.assertEqual(page.locator(".district-card .clan").filter(has_text="<img src=x onerror=alert(1)>").count(),1)

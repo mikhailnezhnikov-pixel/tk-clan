@@ -201,7 +201,8 @@
       if(!active||epoch!==generation)return;
       const changed=!data||JSON.stringify(data.top_king)!==JSON.stringify(next.top_king);
       data=next;if(changed)renderClan();
-      status('Округов: '+score(data.districts.length)+' · обновляется автоматически');
+      const summary=window.tkDistrictFreshness?.(data.districts);
+      status(summary?.message??('Округов — '+score(data.districts.length)),summary?.warning);
     }catch(_){if(active&&epoch===generation)status(data?'Не удалось обновить; показаны предыдущие данные.':'Не удалось загрузить статистику округов.',true);}
     finally{await Promise.all([capacityTask,planTask,strategyTask]);busy=false;$('dc-refresh').disabled=false;if(active&&epoch!==generation)void refresh();}
   }

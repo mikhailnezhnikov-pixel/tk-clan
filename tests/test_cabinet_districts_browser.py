@@ -13,14 +13,17 @@ class CabinetDistrictBrowserTest(unittest.TestCase):
             markup=html[start:end].replace('data-cab-panel="districts" hidden','data-cab-panel="districts"')
             p.set_content('<meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}*{box-sizing:border-box}</style>'+markup)
             p.add_style_tag(path=str(ROOT/"cabinet/districts.css"))
+            p.add_script_tag(path=str(ROOT/"assets/district-freshness.js"))
             p.add_script_tag(path=str(ROOT/"cabinet/districts.js"))
             p.evaluate("""() => {
-              const berlin={district_id:'a',city:'Берлин',name:'Улицы без вывесок',income:[{currency_id:'cur_alliance',quantity:625}],
+              const berlin={captured_at:Math.floor(Date.now()/1000)-7300,district_id:'a',city:'Берлин',name:'Улицы без вывесок',income:[{currency_id:'cur_alliance',quantity:625}],
                 owner_status:'unowned',owned:false,rank:6,points:500,players:[{rank:1,name:'Игрок A',points:500}]};
               const fixture={schema_version:1,districts:[berlin],top_king:{owned:0,ranked:1,members_covered:1,districts:[berlin]}};
               hkDistrictCabinet.open(async path=>{if(path!=='/district-rankings')throw Error();return fixture});
             }""")
             p.wait_for_function("document.querySelectorAll('#dc-tk-list details').length===1")
+            self.assertIn('Снимков старше 2 ч — 1',p.locator('#dc-message').inner_text())
+            self.assertIn('Якутск',p.locator('#dc-message').inner_text())
             p.locator('[data-dc-tab=team]').click()
             self.assertIn('6 место',p.locator('#dc-tk-list').inner_text())
             p.locator('#dc-tk-list summary').click()

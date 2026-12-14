@@ -95,7 +95,8 @@
       const response=await fetch(API,{cache:'no-store',credentials:'omit',signal:controller.signal});
       if(!response.ok)throw Error('HTTP '+response.status);
       const data=await response.json(),next=normalize(data);changed=!loaded||JSON.stringify(rows)!==JSON.stringify(next);if(changed){rows=next;fillCities();}loaded=true;
-      setStatus(rows.length?'Получено округов: '+number(rows.length)+'.':'Пока нет подтверждённых снимков.',rows.length?'ok':'');
+      const summary=window.tkDistrictFreshness?.(rows);
+      setStatus(summary?.message??('Округов — '+number(rows.length)),summary?.warning?'error':summary&&rows.length?'ok':'');
     }catch(error){
       setStatus(loaded?'Не удалось обновить; сохранён предыдущий снимок.':'Источник статистики пока недоступен.','error');
     }finally{clearTimeout(timer);busy=false;ui.refresh.disabled=false;if(changed||!loaded)render();}
