@@ -3056,6 +3056,7 @@
       initialCabTabApplied=true;
       const requested=new URL(location.href).searchParams.get('tab');
       if(requested==='maps'&&currentMapsAccess)setCabTab('maps',false);
+      else if(requested==='install')setCabTab('install',false);
       else if(requested==='players')setCabTab('players',false);
       else if(requested==='clan-shop')setCabTab('clan-shop',false);
       else if(requested==='activity')setCabTab('activity',false);
