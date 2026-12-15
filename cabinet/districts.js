@@ -2,6 +2,7 @@
   'use strict';
   const $ = id => document.getElementById(id);
   let request=null, active=false, timer=0, busy=false, data=null, openClanIds=new Set(), canCapacity=false, generation=0, weekPlan=null, selectedTab='plan';
+  let period='current', archived=false;
   const format=new Intl.NumberFormat('ru-RU');
   const score=v=>{try{return typeof v==='string'&&/^\d+$/.test(v)?format.format(BigInt(v)):Number.isSafeInteger(v)?format.format(v):'—';}catch(_){return '—';}};
   const text=(tag,value,cls)=>{const n=document.createElement(tag);n.textContent=value??'—';if(cls)n.className=cls;return n;};
@@ -73,17 +74,17 @@
     const el=$('dc-tk-list'),stats=$('dc-tk-stats'),note=$('dc-tk-note');if(!el||!stats||!note)return;el.replaceChildren();stats.replaceChildren();
     const tk=data?.top_king;
     if(!tk||!Array.isArray(tk.districts)){stats.textContent='Сводка ещё загружается.';return;}
-    for(const [label,value] of [['Захвачено',tk.owned],['В рейтингах',tk.ranked],['Состав получен',score(tk.members_covered)+' / '+score(tk.districts.length)]]){
+    for(const [label,value] of [...(data.archive?[]:[['Захвачено',tk.owned]]),['В рейтингах',tk.ranked],['Состав получен',score(tk.members_covered)+' / '+score(tk.districts.length)]]){
       const card=text('div','','dc-tk-metric');card.append(text('span',label),text('strong',typeof value==='number'?score(value):value));stats.append(card);
     }
-    note.textContent=(tk.owned===0?'По текущим данным захваченных округов пока нет. ':'')+'Место ТК в турнире и владелец округа показаны отдельно. Время указано по Якутску.';
+    note.textContent=data.archive?'Места и очки на момент последнего замера перед сменой турнира. Время по Якутску.':(tk.owned===0?'По текущим данным захваченных округов пока нет. ':'')+'Место ТК в турнире и владелец округа показаны отдельно. Время указано по Якутску.';
     if(!tk.districts.length){el.append(text('div','Пока нет подтверждённых округов Top King.','dc-empty'));return;}
     for(const r of tk.districts){
       const d=document.createElement('details');d.className='dc-region dc-tk-region';d.open=openClanIds.has(r.district_id);
       d.addEventListener('toggle',()=>{if(!d.isConnected)return;if(d.open)openClanIds.add(r.district_id);else openClanIds.delete(r.district_id);});
       const row=data.districts.find(item=>item.district_id===r.district_id);
       const owner=row?.owner?.name,ownerStatus=row?.owner_status??r.owner_status;
-      const ownerText=r.owned?'Захвачен Top King':ownerStatus==='unowned'?'Без владельца':
+      const ownerText=data.archive?'Прошлая неделя':r.owned?'Захвачен Top King':ownerStatus==='unowned'?'Без владельца':
         ownerStatus==='owned'&&owner?'Владелец — '+owner:'Владелец неизвестен';
       const summary=document.createElement('summary'),title=text('span','','dc-tk-title');
       title.append(text('span',r.city+' — '+r.name,'dc-title'),text('span',ownerText,'dc-tk-owner'+(r.owned?' owned':'')));
@@ -95,7 +96,7 @@
       const rank=text('span','','dc-tk-rank');rank.append(text('b',r.rank==null?'Место —':score(r.rank)+' место'),text('span',r.points==null?'Очки —':score(r.points)+' очков'));
       summary.append(title,rank);d.append(summary);
       const body=text('div','','dc-body');
-      body.append(text('div','Доход · '+income(r)[0],'dc-owner'));
+      if(!data.archive)body.append(text('div','Доход · '+income(r)[0],'dc-owner'));
       const stamp=row?.captured_at,ended=row?.ends_at&&Date.now()/1000>=row.ends_at;
       if(stamp){
         const outdated=ended||Date.now()/1000>=stamp+7200;
@@ -105,6 +106,10 @@
           outdated?'dc-roster-warning':'dc-owner'));
       }
       if(Array.isArray(r.players)){
+        if(data.archive&&r.players_at){
+          body.append(text('div','Личные очки · '+planHour(r.players_at),'dc-owner'));
+          if(!r.players_match)body.append(text('div','Сумма личных очков отличается от замера клана.','dc-roster-warning'));
+        }
         if(r.players.length){
           body.append(text('div','Игроков с результатом — '+score(r.players.length),'dc-roster-title'),playerTable(r.players));
         }else body.append(text('div','В этом снимке нет игроков с результатом.','dc-empty'));
@@ -115,7 +120,7 @@
           if(saved.players.length)body.append(playerTable(saved.players));
           else body.append(text('div','В этом снимке нет игроков с результатом.','dc-empty'));
         }else body.append(text('div','Нет свежей таблицы личных очков.','dc-roster-warning'));
-        showPlanEvidence(body,row);
+        if(!data.archive)showPlanEvidence(body,row);
       }
       d.append(body);el.append(d);
     }
@@ -155,7 +160,7 @@
     table.append(body);box.append(table);
   }
   function validate(d){
-    if(!d||d.schema_version!==1||!Array.isArray(d.districts)||!Array.isArray(d.top_king?.districts))throw Error('invalid data');
+    if(!d||Boolean(d.archive)!==archived||d.schema_version!==1||!Array.isArray(d.districts)||!Array.isArray(d.top_king?.districts))throw Error('invalid data');
     return d;
   }
   const planDate=t=>new Date(t*1000).toLocaleString('ru-RU',{timeZone:'Asia/Yakutsk',day:'2-digit',month:'2-digit'});
@@ -177,15 +182,51 @@
   }
   const pitNames=['Обычная Яма','Яма боссов','Яма банд'];
   const planHour=t=>new Date(t*1000).toLocaleString('ru-RU',{timeZone:'Asia/Yakutsk',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  function renderPast(){
+    const scope=$('dc-past-list');scope.replaceChildren();
+    if(!data?.archive)return;
+    const q=lower($('dc-past-query').value).trim();
+    for(const row of data.districts){
+      const top=row.ranking.slice(0,3);
+      if(q&&!lower([row.city,row.name,...top.map(c=>c.name)].join(' ')).includes(q))continue;
+      const card=text('article','','dc-strategy-card'),heading=text('div','','dc-strategy-heading');
+      heading.append(text('h4',row.city+' — '+row.name));card.append(heading);
+      const lead=window.tkCloseDistrictGap?.(top);
+      if(lead!=null){
+        card.classList.add('dc-close-race');
+        card.append(text('div','Разрыв 1–2 · '+score(lead)+' очков','dc-close-label'));
+      }
+      const list=text('ol','','dc-strategy-podium');
+      for(const r of top){
+        const li=text('li','',r.clan_id===data.top_king.clan_id?'dc-strategy-ours':'');
+        li.append(text('span',score(r.rank),'dc-strategy-rank'),text('span',r.name,'dc-strategy-clanname'),text('b',score(r.points)));
+        list.append(li);
+      }
+      card.append(top.length?list:text('p','Рейтинг пуст.','dc-note'),text('span','Снимок · '+planHour(row.captured_at),'dc-note'));
+      scope.append(card);
+    }
+    if(!scope.childElementCount)scope.append(text('p',q?'Нет совпадений.':'Нет замеров за прошлую неделю.','dc-empty'));
+  }
   function selectDistrictTab(name){
     if(name==='regions')name='strategy';
     const buttons=[...document.querySelectorAll('[data-dc-tab]')];
     selectedTab=buttons.some(button=>button.dataset.dcTab===name&&!button.hidden)?name:'plan';
     buttons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.dcTab===selectedTab)));
     document.querySelectorAll('[data-dc-panel]').forEach(panel=>{panel.hidden=panel.dataset.dcPanel!==selectedTab;});
-    const strategySelected=selectedTab==='strategy';
+    const showPeriod=['ranking','team','strategy'].includes(selectedTab);
+    $('dc-period').hidden=!showPeriod;
+    document.querySelectorAll('[data-dc-week]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.dcWeek===period)));
+    const prior=showPeriod&&period==='previous',changed=prior!==archived;
+    const strategySelected=selectedTab==='strategy'&&!prior;
+    $('dc-past-strategy').hidden=!(prior&&selectedTab==='strategy');
+    document.querySelector('[data-dc-panel=strategy]').hidden=!strategySelected;
     $('dc-message').hidden=strategySelected;
     window.hkDistrictStrategy?.select(active&&strategySelected,request);
+    if(changed){
+      archived=prior;generation++;clearTeams();status('Загружаю округа…');
+      if(active)void refresh();
+    }
+    if(archived&&selectedTab==='strategy')renderPast();
   }
   function renderPlanSummary(){
     const box=$('dc-plan-summary');box.replaceChildren();if(!weekPlan)return;
@@ -302,16 +343,22 @@
     }catch(_){if(active&&canCapacity&&epoch===generation)$('dc-capacity-status').textContent='Не удалось обновить данные заходов.';}
   }
   async function refresh(){
-    if(!active||busy||document.hidden||!request)return;busy=true;const epoch=generation;const capacityTask=renderCapacity(epoch),planTask=loadWeekPlan(epoch),strategyTask=window.hkDistrictStrategy?.refresh();$('dc-refresh').disabled=true;
+    if(!active||busy||document.hidden||!request)return;busy=true;const epoch=generation;const capacityTask=archived?null:renderCapacity(epoch),planTask=archived?null:loadWeekPlan(epoch),strategyTask=window.hkDistrictStrategy?.refresh();$('dc-refresh').disabled=true;
     if(!data)status('Загружаю округа…');
     try{
-      const next=validate(await request('/district-rankings'));
+      const response=await request(archived?'/district-rankings?week=previous':'/district-rankings');
       if(!active||epoch!==generation)return;
+      const next=validate(response);
       const changed=!data||JSON.stringify(data.top_king)!==JSON.stringify(next.top_king)||
         JSON.stringify(data.districts)!==JSON.stringify(next.districts);
       const overallChanged=!data||data.top_king.clan_id!==next.top_king.clan_id||JSON.stringify(data.aggregate)!==JSON.stringify(next.aggregate);
       rememberTeams(next);
       data=next;if(overallChanged)renderOverall();if(changed||Date.now()/1000>=nextStatusChange)renderClan();
+      if(archived){
+        if(changed)renderPast();
+        status('Прошлая неделя · '+planHour(data.starts_at)+' — '+planHour(data.ends_at)+' (Якутск) · Последние замеры до сброса · Округов '+score(data.aggregate.covered_districts)+' из '+score(data.aggregate.total_districts),!data.aggregate.complete);
+        return;
+      }
       const summary=window.tkDistrictFreshness?.(data.districts);
       status(summary?.message??('Округов — '+score(data.districts.length)),summary?.warning);
     }catch(error){
@@ -327,11 +374,14 @@
   }
   function open(fn,manage=false){
     if(request!==fn)clearTeams();
+    period=new URLSearchParams(location.search).get('week')==='previous'?'previous':'current';
     generation++;window.hkDistrictStrategy?.select(false,null);window.hkDistrictStrategy?.clear();request=fn;canCapacity=!!manage;clearCapacity();clearWeekPlan();document.querySelector('[data-dc-tab=limits]').hidden=!canCapacity;active=true;selectDistrictTab(new URLSearchParams(location.search).get('section')||'plan');clearTimeout(timer);void refresh();
     scheduleRefresh();
   }
   function clearCapacity(){ $('dc-capacity-list')?.replaceChildren();if($('dc-capacity-status'))$('dc-capacity-status').textContent='Загрузка…'; }
   function clearTeams(){
+    $('dc-past-list')?.replaceChildren();
+    if($('dc-past-query'))$('dc-past-query').value='';
     data=null;lastTeams.clear();openClanIds.clear();
     if($('dc-overall-search'))$('dc-overall-search').value='';
     if($('dc-overall-tk'))$('dc-overall-tk').hidden=true;
@@ -343,10 +393,13 @@
   $('dc-plan-day').onchange=renderWeekPlan;
   $('dc-plan-player').onchange=renderWeekPlan;
   $('dc-rat-search').oninput=()=>renderRatStatus(lower($('dc-rat-search').value).trim());
-  document.querySelectorAll('[data-dc-tab]').forEach(button=>{button.onclick=()=>{
-    selectDistrictTab(button.dataset.dcTab);
+  if($('dc-past-query'))$('dc-past-query').oninput=renderPast;
+  document.querySelectorAll('[data-dc-tab],[data-dc-week]').forEach(button=>{button.onclick=()=>{
+    if(button.dataset.dcWeek)period=button.dataset.dcWeek;
+    selectDistrictTab(button.dataset.dcTab||selectedTab);
     if(location.protocol==='https:'||location.protocol==='http:'){
       const url=new URL(location.href);url.searchParams.set('section',selectedTab);
+      if(archived)url.searchParams.set('week','previous');else url.searchParams.delete('week');
       history.replaceState(history.state,'',url);
     }
   };});

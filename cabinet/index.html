@@ -1044,9 +1044,20 @@
             <button type="button" data-dc-tab="rats" aria-pressed="false">Крысы</button>
             <button type="button" data-dc-tab="limits" aria-pressed="false" hidden>Лимиты Ям</button>
           </nav>
+          <div id="dc-period" hidden>
+            <div class="dc-tabs" role="group" aria-label="Неделя турнира">
+              <button type="button" data-dc-week="current" aria-pressed="true">Эта неделя</button>
+              <button type="button" data-dc-week="previous" aria-pressed="false">Прошлая неделя</button>
+            </div>
+          </div>
+          <section id="dc-past-strategy" hidden>
+            <h3>Топ-3 кланов за прошлую неделю</h3>
+            <div class="dc-controls"><input type="search" id="dc-past-query" placeholder="Город, округ или клан" aria-label="Поиск по прошлой неделе"></div>
+            <div id="dc-past-list" class="dc-strategy-list"></div>
+          </section>
           <section class="dc-clan" data-dc-panel="ranking" aria-label="Общий топ кланов" hidden>
             <h3>Общий топ кланов по округам</h3>
-            <p class="dc-note">Сумма очков клана во всех полученных рейтингах текущего турнира, включая места ниже третьего.</p>
+            <p class="dc-note">Сумма очков клана во всех полученных рейтингах выбранного турнира, включая места ниже третьего.</p>
             <p id="dc-overall-coverage" class="dc-note" role="status">Загрузка…</p>
             <p id="dc-overall-tk" hidden></p>
             <div class="dc-controls"><input type="search" id="dc-overall-search" placeholder="Найти клан" aria-label="Найти клан"></div>
@@ -1196,11 +1207,11 @@
 
 <script src="district-strategy.js?v=20261215-4"></script>
 <script src="../assets/district-freshness.js?v=20261215-4"></script>
-<script src="districts.js?v=20261215-4"></script>
+<script src="districts.js?v=20261215-5"></script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="miniapp.js?v=20261207-1"></script>
 <script>
-  const TK_CABINET_REV='20261215-gaps';
+  const TK_CABINET_REV='20261215-week';
   if(!window.TKClanMiniApp?.active&&!new URLSearchParams(location.search).has('v')){
     const url=new URL(location.href);url.searchParams.set('v',TK_CABINET_REV);history.replaceState(null,'',url);
   }
