@@ -282,17 +282,20 @@
     }
     finally{await Promise.all([capacityTask,planTask,strategyTask]);busy=false;$('dc-refresh').disabled=false;if(active&&epoch!==generation)void refresh();}
   }
+  function scheduleRefresh(){
+    timer=setTimeout(()=>{if(active){scheduleRefresh();void refresh();}},window.tkDistrictRefreshDelay?.()??3600000);
+  }
   function open(fn,manage=false){
     if(request!==fn)clearTeams();
-    generation++;window.hkDistrictStrategy?.select(false,null);window.hkDistrictStrategy?.clear();request=fn;canCapacity=!!manage;clearCapacity();clearWeekPlan();document.querySelector('[data-dc-tab=limits]').hidden=!canCapacity;active=true;selectDistrictTab(new URLSearchParams(location.search).get('section')||'plan');clearInterval(timer);void refresh();
-    timer=setInterval(()=>void refresh(),60000);
+    generation++;window.hkDistrictStrategy?.select(false,null);window.hkDistrictStrategy?.clear();request=fn;canCapacity=!!manage;clearCapacity();clearWeekPlan();document.querySelector('[data-dc-tab=limits]').hidden=!canCapacity;active=true;selectDistrictTab(new URLSearchParams(location.search).get('section')||'plan');clearTimeout(timer);void refresh();
+    scheduleRefresh();
   }
   function clearCapacity(){ $('dc-capacity-list')?.replaceChildren();if($('dc-capacity-status'))$('dc-capacity-status').textContent='Загрузка…'; }
   function clearTeams(){
     data=null;lastTeams.clear();openClanIds.clear();
     for(const id of ['dc-tk-list','dc-tk-stats','dc-tk-note'])$(id)?.replaceChildren();
   }
-  function close(){generation++;active=false;clearTeams();canCapacity=false;clearCapacity();clearWeekPlan();document.querySelector('[data-dc-tab=limits]').hidden=true;selectDistrictTab('plan');window.hkDistrictStrategy?.clear();clearInterval(timer);}
+  function close(){generation++;active=false;clearTeams();canCapacity=false;clearCapacity();clearWeekPlan();document.querySelector('[data-dc-tab=limits]').hidden=true;selectDistrictTab('plan');window.hkDistrictStrategy?.clear();clearTimeout(timer);}
   $('dc-plan-day').onchange=renderWeekPlan;
   $('dc-plan-player').onchange=renderWeekPlan;
   $('dc-rat-search').oninput=()=>renderRatStatus(lower($('dc-rat-search').value).trim());

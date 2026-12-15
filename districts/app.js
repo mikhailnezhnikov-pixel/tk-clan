@@ -104,6 +104,9 @@
   for(const control of [ui.city,ui.clan,ui.name,ui.owner])control.addEventListener('input',render);
   ui.refresh.addEventListener('click',load);
   render();load();
-  setInterval(()=>{if(!document.hidden)void load();},60000);
+  function scheduleRefresh(){
+    setTimeout(()=>{scheduleRefresh();if(!document.hidden)void load();},window.tkDistrictRefreshDelay?.()??3600000);
+  }
+  scheduleRefresh();
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-lastCheck>=60000)void load();});
 })();
