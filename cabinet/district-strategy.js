@@ -244,7 +244,8 @@
     $('dc-strategy-settings').hidden = !data.can_plan;
     if (data.can_plan) addPlayerControls(players,labels);
     $('dc-strategy-status').textContent = 'Округов ' + score(rows.length) + ' из ' + score(data.districts.length)
-      + ' · ветки текущего турнира ' + score(routesById.size) + ' из ' + score(data.districts.length);
+      + ' · ветки текущего турнира ' + score(routesById.size) + ' из ' + score(data.districts.length)
+      + ' · Обновление каждый час, во вторник с 20:45 до 21:00 по Якутску — каждую минуту. Время замера указано в карточке округа.';
     for (const row of rows) {
       const card = el('article', undefined, 'dc-strategy-card');
       const heading = el('div', undefined, 'dc-strategy-heading');

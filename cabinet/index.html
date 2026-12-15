@@ -709,7 +709,7 @@
           <label>Неделя <select id="activity-week" aria-label="Номер недели"></select></label>
           <button type="button" id="activity-refresh">Обновить</button>
           <label>Минимум купленных очков клана за неделю <input id="activity-min" type="number" min="0" placeholder="Например, 120"></label>
-          <p class="muted">HK собирает КСП и прокачку навыков отдельно, каждый день с 20:00 по Якутску. Если игра закрыта, сбор начнётся при следующем запуске HK в игре. Повторная загрузка тех же покупок не увеличивает сумму. С 14 декабря неделя КСП начинается в понедельник в 21:00 по Якутску. Время граничных покупок уточняется по данным HK 1.18.333.</p>
+          <p class="muted">HK собирает КСП и прокачку навыков отдельно, каждый день с 20:00 по Якутску. Если игра закрыта, сбор начнётся при следующем запуске HK в игре. Повторная загрузка тех же покупок не увеличивает сумму. С 14 декабря неделя КСП начинается в понедельник в 21:00 по Якутску. Время граничных покупок уточняется по данным HK 1.18.334.</p>
           <div style="overflow:auto"><table><thead id="activity-head"></thead><tbody id="activity-body"></tbody></table></div>
           <fieldset id="activity-editor" hidden><legend>Ручной ввод за день (не накопительный итог)</legend>
             <select id="activity-player" aria-label="Участник"></select>
@@ -1185,7 +1185,7 @@
   </div>
 </footer>
 
-<script src="district-strategy.js?v=20261212-5"></script>
+<script src="district-strategy.js?v=20261215-1"></script>
 <script src="../assets/district-freshness.js?v=20261215-2"></script>
 <script src="districts.js?v=20261215-2"></script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -2795,7 +2795,7 @@
     if(event.target.closest('[data-open-player-stats]'))setCabTab('players');
   });
 
-  const siteScriptVersion='1.18.333';
+  const siteScriptVersion='1.18.334';
   function siteScriptNewer(version){
     if(!/^\d+\.\d+\.\d+$/.test(version||''))return false;
     const remote=version.split('.').map(Number),local=siteScriptVersion.split('.').map(Number);
