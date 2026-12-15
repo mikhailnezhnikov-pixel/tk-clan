@@ -102,3 +102,9 @@
 .dc-roster-names{font-size:13px;line-height:1.55;color:#d9e1eb}
 .dc-roster-report{display:flex;align-items:baseline;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;font-size:12px;border-bottom:1px solid #293443;padding:6px 0}
 .dc-roster-report span{color:#acbacd;font-variant-numeric:tabular-nums}
+
+#dc-overall-tk,.dc-overall .dc-ours{color:#ffdc91;background:#2c251a;font-weight:700}
+#dc-overall-tk{padding:10px 12px;border:1px solid #967643;border-radius:8px;font-size:14px}
+.dc-overall .regions{text-align:center;width:57px}
+.dc-overall td.score{white-space:normal;font-weight:700}
+.dc-overall td{padding-block:10px}

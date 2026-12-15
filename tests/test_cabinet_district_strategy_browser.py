@@ -15,7 +15,7 @@ class DistrictStrategyBrowserTest(unittest.TestCase):
         markup = html[start:end].replace('data-cab-panel="districts" hidden', 'data-cab-panel="districts"')
         with sync_playwright() as pw:
             browser = pw.chromium.launch(headless=True, executable_path=shutil.which('chromium') or None, args=['--no-sandbox'])
-            for width, old_section in ((320,'regions'),(1000,'ranking')):
+            for width, old_section in ((320,'regions'),(1000,'strategy')):
                 with self.subTest(width=width, old_section=old_section):
                     page = browser.new_page(viewport={'width': width, 'height': 820})
                     page.set_default_timeout(6000)
@@ -51,7 +51,7 @@ class DistrictStrategyBrowserTest(unittest.TestCase):
                     }""")
                     page.wait_for_function("document.querySelectorAll('#dc-strategy-list article').length === 3")
                     self.assertTrue(page.locator('[data-dc-panel=strategy]').is_visible())
-                    self.assertEqual(page.locator('[data-dc-tab=regions], [data-dc-tab=ranking], [data-dc-panel=regions], [data-dc-panel=ranking]').count(),0)
+                    self.assertEqual(page.locator('[data-dc-tab=regions], [data-dc-panel=regions]').count(),0)
                     card = page.locator('#dc-strategy-list article').filter(has_text='Кошачий неон')
                     self.assertEqual(card.locator('.dc-strategy-podium li').count(), 3)
                     self.assertIn('16\u00a0000', card.inner_text())

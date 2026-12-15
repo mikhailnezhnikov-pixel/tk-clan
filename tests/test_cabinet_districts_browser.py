@@ -68,3 +68,43 @@ class CabinetDistrictBrowserTest(unittest.TestCase):
             self.assertEqual(p.locator("#dc-capacity-list").inner_text(),"")
             b.close()
 if __name__=="__main__":unittest.main()
+
+class OverallDistrictBrowserTest(unittest.TestCase):
+    def test_aggregate_and_search(self):
+        with sync_playwright() as pw:
+            b=pw.chromium.launch(headless=True,executable_path=shutil.which("chromium") or None,args=["--no-sandbox"])
+            p=b.new_page(viewport={"width":320,"height":760})
+            p.set_default_timeout(4500)
+            p.route('https://cabinet.test/**',lambda r:r.fulfill(body='<title>TK</title>',content_type='text/html'))
+            p.goto('https://cabinet.test/?tab=districts&section=ranking')
+            html=(ROOT/"cabinet/index.html").read_text()
+            start=html.index('<section class="cab-panel" data-cab-panel="districts"')
+            end=html.index('<section class="cab-panel" data-cab-panel="site-stats"',start)
+            p.set_content('<style>body{margin:0}*{box-sizing:border-box}</style>'+html[start:end].replace('data-cab-panel="districts" hidden','data-cab-panel="districts"'))
+            p.add_style_tag(path=str(ROOT/"cabinet/districts.css"))
+            p.add_script_tag(path=str(ROOT/"cabinet/districts.js"))
+            p.evaluate("""() => {
+              window.fixture={schema_version:1,districts:[],top_king:{clan_id:'tk',districts:[]},
+                aggregate:{covered_districts:29,total_districts:30,complete:false,ranking:[
+                 {rank:1,clan_id:'rival',name:'<b>Other</b>',regions:5,points:'9007199254740993'},
+                 {rank:2,clan_id:'tk',name:'Top King',regions:2,points:53905390}]}};
+              hkDistrictCabinet.open(async path=>{if(path!=='/district-rankings')throw Error();return structuredClone(fixture)});
+            }""")
+            p.locator('.dc-overall .dc-ours').wait_for()
+            self.assertIn('29 из 30',p.locator('#dc-overall-coverage').inner_text())
+            self.assertIn('53 905 390',p.locator('#dc-overall-tk').inner_text().replace(chr(160),' '))
+            self.assertIn('9 007 199 254 740 993',p.locator('.dc-overall').inner_text().replace(chr(160),' '))
+            self.assertEqual(p.locator('.dc-overall b').count(),0)
+            self.assertLessEqual(p.evaluate("document.documentElement.scrollWidth"),320)
+            p.locator('#dc-overall-search').fill('KING')
+            self.assertEqual(p.locator('.dc-overall tbody tr').count(),1)
+            self.assertEqual(p.locator('.dc-overall tbody .rank').inner_text(),'2')
+            p.evaluate("fixture.aggregate.ranking[1].points=54600000")
+            p.locator('#dc-refresh').click()
+            self.assertIn('54 600 000',p.locator('#dc-overall-tk').inner_text().replace(chr(160),' '))
+            p.locator('[data-dc-tab=team]').click()
+            p.locator('[data-dc-tab=ranking]').click()
+            self.assertIn('section=ranking',p.url)
+            p.evaluate("hkDistrictCabinet.close()")
+            self.assertEqual(p.locator('#dc-overall-list').text_content(),'')
+            b.close()
