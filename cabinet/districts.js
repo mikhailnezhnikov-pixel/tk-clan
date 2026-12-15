@@ -77,7 +77,7 @@
     for(const [label,value] of [...(data.archive?[]:[['Захвачено',tk.owned]]),['В рейтингах',tk.ranked],['Состав получен',score(tk.members_covered)+' / '+score(tk.districts.length)]]){
       const card=text('div','','dc-tk-metric');card.append(text('span',label),text('strong',typeof value==='number'?score(value):value));stats.append(card);
     }
-    note.textContent=data.archive?'Места и очки на момент последнего замера перед сменой турнира. Время по Якутску.':(tk.owned===0?'По текущим данным захваченных округов пока нет. ':'')+'Место ТК в турнире и владелец округа показаны отдельно. Время указано по Якутску.';
+    note.textContent=data.archive?'В карточке округа указан источник результата. Время по Якутску.':(tk.owned===0?'По текущим данным захваченных округов пока нет. ':'')+'Место ТК в турнире и владелец округа показаны отдельно. Время указано по Якутску.';
     if(!tk.districts.length){el.append(text('div','Пока нет подтверждённых округов Top King.','dc-empty'));return;}
     for(const r of tk.districts){
       const d=document.createElement('details');d.className='dc-region dc-tk-region';d.open=openClanIds.has(r.district_id);
@@ -102,8 +102,8 @@
         const outdated=ended||Date.now()/1000>=stamp+7200;
         if(!ended&&row.ends_at)nextStatusChange=Math.min(nextStatusChange,row.ends_at);
         if(!outdated)nextStatusChange=Math.min(nextStatusChange,stamp+7200);
-        body.append(text('div',(ended?'Архив турнира':outdated?'Рейтинг устарел':'Рейтинг')+' · '+planHour(stamp),
-          outdated?'dc-roster-warning':'dc-owner'));
+        body.append(text('div',(data.archive?archiveLabel(row):ended?'Архив турнира':outdated?'Рейтинг устарел':'Рейтинг')+' · '+planHour(stamp),
+          outdated&&!row?.final?'dc-roster-warning':'dc-owner'));
       }
       if(Array.isArray(r.players)){
         if(data.archive&&r.players_at){
@@ -182,6 +182,9 @@
   }
   const pitNames=['Обычная Яма','Яма боссов','Яма банд'];
   const planHour=t=>new Date(t*1000).toLocaleString('ru-RU',{timeZone:'Asia/Yakutsk',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  function archiveLabel(row){
+    return row?.final?'Итог из игры':'Замер до сброса';
+  }
   function renderPast(){
     const scope=$('dc-past-list');scope.replaceChildren();
     if(!data?.archive)return;
@@ -202,7 +205,7 @@
         li.append(text('span',score(r.rank),'dc-strategy-rank'),text('span',r.name,'dc-strategy-clanname'),text('b',score(r.points)));
         list.append(li);
       }
-      card.append(top.length?list:text('p','Рейтинг пуст.','dc-note'),text('span','Снимок · '+planHour(row.captured_at),'dc-note'));
+      card.append(top.length?list:text('p','Рейтинг пуст.','dc-note'),text('span',archiveLabel(row)+' · '+planHour(row.captured_at),row.final?'dc-note':'dc-roster-warning'));
       scope.append(card);
     }
     if(!scope.childElementCount)scope.append(text('p',q?'Нет совпадений.':'Нет замеров за прошлую неделю.','dc-empty'));
@@ -356,7 +359,7 @@
       data=next;if(overallChanged)renderOverall();if(changed||Date.now()/1000>=nextStatusChange)renderClan();
       if(archived){
         if(changed)renderPast();
-        status('Прошлая неделя · '+planHour(data.starts_at)+' — '+planHour(data.ends_at)+' (Якутск) · Последние замеры до сброса · Округов '+score(data.aggregate.covered_districts)+' из '+score(data.aggregate.total_districts),!data.aggregate.complete);
+        status('Прошлая неделя · '+planHour(data.starts_at)+' — '+planHour(data.ends_at)+' (Якутск) · Итоги из игры — '+score(data.aggregate.final_districts??0)+' из '+score(data.aggregate.total_districts),!data.aggregate.complete);
         return;
       }
       const summary=window.tkDistrictFreshness?.(data.districts);
