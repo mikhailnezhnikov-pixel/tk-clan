@@ -612,6 +612,11 @@
     #gifts summary{cursor:pointer}
     #gifts details p,#gifts .wg-info{padding:13px;line-height:1.6}
     #gifts .wg-no{color:#ffaaa2}
+    #gifts .wg-tag b{font-size:16px}
+    #gifts small+.wg-head{margin-top:10px}
+    #gifts .wg-figures small{font-size:clamp(11px,3vw,13px)}
+    #gifts details p{margin:0}
+    #gifts details p+p{border-top:1px solid #2b3441}
     #gifts textarea{width:100%;min-height:280px;color:white;background:#101722}
     #gifts .wg-figures{display:flex;gap:10px;justify-content:space-between;margin:10px 0 16px}
     #gifts .wg-figures div{flex:1;padding:10px;background:#131b26;border-radius:10px}
@@ -682,7 +687,7 @@
           <div class="wg-head"><h2>Подарки недели</h2><select id="wg-cycle" aria-label="Неделя выдачи"></select><button type="button" id="wg-refresh">Обновить</button></div>
           <div class="wg-head" id="wg-nav">
             <button type="button" data-wg="days">Выдача по дням</button>
-            <button type="button" data-wg="scores">Расчёт</button>
+            <button type="button" data-wg="scores">Итоги и расчёт</button>
             <button type="button" data-wg="rules">Правила</button>
           </div>
           <p id="wg-state" role="status"></p>
@@ -2510,19 +2515,36 @@
     let data,view='days',selected=0,sequence=0;
     const delivery=(t,d)=>t+(8+d)*day;
     const stats=items=>'<div class="wg-figures">'+items.map(([name,value])=>'<div><small>'+name+'</small><b>'+value+'</b></div>').join('')+'</div>';
-    function displayDays(){
+    // A schedule can have more than one award for the same player on one day.
+    function summarizeWeek(){
+      const players=new Map(data.rows.map(row=>[row.name,[]]));
+      let assigned=0,allies=0,reserve=0,unassigned=0;
+      data.queue.forEach(([name,reason],index)=>{
+        if(reason==='Другому клану')allies++;
+        else if(name==='Резерв')reserve++;
+        else if(!players.has(name)||reason==='Нет допущенных')unassigned++;
+        else{
+          players.get(name).push({day:Math.floor(index/12),reason});
+          assigned++;
+        }
+      });
+      const figures=stats([['За неделю',data.queue.length],['Игрокам',assigned],['Союзникам',allies]]);
+      const extra=['Расход за неделю — '+fmt(data.queue.length*2500),reserve?'В резерве — '+reserve:'',unassigned?'Без назначения — '+unassigned:''].filter(Boolean);
+      return {players,summary:figures+'<small>'+extra.join(' · ')+'</small>'};
+    }
+    function displayDays(week){
       const slots=data.queue.slice(selected*12,selected*12+12);
       const pending=data.queue.some(([n])=>n==='Резерв')?'Резерв и подарки союзникам':'Подарки союзникам';
       const when=date(delivery(data.cycle,selected),{year:'numeric'})+' · 14:00 GMT+2';
-      body.innerHTML=stats([['В неделю','84'],['В день','12'],['Расход в день','30 000']])+
+      body.innerHTML=week.summary+
        '<div class="wg-head">'+Array.from({length:7},(_,i)=>'<button class="wg-day" type="button" data-day="'+i+'" aria-pressed="'+(i===selected)+'">'+['Ср','Чт','Пт','Сб','Вс','Пн','Вт'][i]+'<b>'+date(delivery(data.cycle,i))+'</b></button>').join('')+'</div>'+
        '<div class="wg-head"><h3>'+when+'</h3><button type="button" id="wg-copy">Скопировать день</button><button type="button" id="wg-week-copy">Вся неделя</button></div>'+
-       '<small>21:00 по Якутску · каждая строка — один подарок за 2 500.</small>'+
-       '<ol class="wg-list">'+slots.map(([name,why],i)=>'<li><span>'+(i+1)+'</span><strong>'+safe(name)+'</strong><b class="wg-tag">'+safe(why)+'</b></li>').join('')+'</ol>'+
+       '<small>21:00 по Якутску · за день '+slots.length+' × 2 500 = '+fmt(slots.length*2500)+'. Каждая строка — один подарок.</small>'+
+       '<ol class="wg-list">'+slots.map(([name,why],i)=>'<li><span>'+(i+1)+'</span><strong>'+safe(name)+(week.players.has(name)?'<small>За неделю — '+week.players.get(name).length+' 🎁</small>':'')+'</strong><b class="wg-tag">'+safe(why)+'</b></li>').join('')+'</ol>'+
        '<p class="muted">'+pending+' выдавайте после уточнения имён. Отправка в игре выполняется вручную.</p>';
-      body.querySelectorAll('[data-day]').forEach(bt=>bt.onclick=()=>{selected=Number(bt.dataset.day);displayDays()});
+      body.querySelectorAll('[data-day]').forEach(bt=>bt.onclick=()=>{selected=Number(bt.dataset.day);displayDays(week)});
       $('wg-week-copy').onclick=$('wg-copy').onclick=async ev=>{
-        const text=ev.currentTarget.id==='wg-week-copy'?['🎁 TOP KING · 14:00 GMT+2 (21:00 по Якутску)','Ежедневно 12 подарков по 2 500. Каждая строка — один подарок.',...Array.from({length:7},(_,i)=>'\n'+date(delivery(data.cycle,i))+' · 14:00 GMT+2\n'+data.queue.slice(i*12,i*12+12).map(([n,w],j)=>(j+1)+'. '+n+' — '+w).join('\n')),'\nВсего 84 подарка. '+pending+' выдаём после уточнения имён.'].join('\n'):['Top King · '+when,'12 подарков по 2 500',...slots.map(([n,w],i)=>(i+1)+'. '+n+' — '+w)].join('\n');
+        const text=ev.currentTarget.id==='wg-week-copy'?['🎁 TOP KING · 14:00 GMT+2 (21:00 по Якутску)','Ежедневно 12 подарков по 2 500. Каждая строка — один подарок.',...Array.from({length:7},(_,i)=>'\n'+date(delivery(data.cycle,i))+' · 14:00 GMT+2\n'+data.queue.slice(i*12,i*12+12).map(([n,w],j)=>(j+1)+'. '+n+' — '+w).join('\n')),'\nВсего за неделю — '+data.queue.length+' 🎁. '+pending+' выдаём после уточнения имён.'].join('\n'):['Top King · '+when,'12 подарков по 2 500',...slots.map(([n,w],i)=>(i+1)+'. '+n+' — '+w)].join('\n');
         const b=ev.currentTarget;
         try{await navigator.clipboard.writeText(text);b.textContent='Скопировано'}catch{
           let field=$('wg-text');if(!field){field=document.createElement('textarea');field.id='wg-text';field.readOnly=true;b.parentElement.after(field)}
@@ -2530,14 +2552,18 @@
         }
       };
     }
-    function displayScores(){
-      body.innerHTML=stats([['Игроков',data.rows.length],['Допущено',data.passed],['За вклад',data.rows.reduce((s,v)=>s+v.gifts,0)]])+
+    function displayScores(week){
+      const members=data.rows.map(row=>({...row,awards:week.players.get(row.name)}));
+      const breakdown=awards=>awards.map(a=>date(delivery(data.cycle,a.day))+' · '+safe(a.reason)).join('<br>');
+      body.innerHTML=week.summary+
+       '<small>Игроков — '+members.length+' · допущено за вклад — '+data.passed+' · подарков за вклад — '+members.reduce((s,v)=>s+v.gifts,0)+'</small>'+
        '<div class="wg-head"><input type="search" id="wg-find" placeholder="Поиск по нику" aria-label="Поиск по нику"><select id="wg-filter" aria-label="Фильтр"><option value="all">Все участники</option><option value="circle">За первый круг</option><option value="zero">Без подарков</option><option value="bonus">Два и более</option></select></div>'+
-       '<small>Нажмите на игрока, чтобы увидеть расчёт. Подарки офицерам учтены отдельно в графике.</small><div id="wg-members"></div>';
+       '<small>Нажмите на игрока, чтобы увидеть даты, основания выдачи и расчёт баллов.</small><div id="wg-members"></div>';
       function list(){
         const word=$('wg-find').value.trim().toLowerCase(),filter=$('wg-filter').value;
-        const rows=data.rows.filter(x=>x.name.toLowerCase().includes(word)&&(filter==='all'||filter==='circle'&&x.circle||filter==='zero'&&!x.gifts||filter==='bonus'&&x.gifts>1));
-        $('wg-members').innerHTML=rows.map(x=>'<details><summary><span>'+x.rank+'</span><strong>'+safe(x.name)+'<small>'+fmt(x.points)+' очк. · '+fmt(x.ksp)+' КСП'+(x.manual?' вручную':'')+(x.circle?' · 1-й круг':'')+'</small></strong><div class="wg-tag">'+fmt(x.score,2)+' б.<small class="'+(!x.gifts?'wg-no':'')+'">'+x.gifts+' 🎁</small></div></summary><p>'+
+        const rows=members.filter(x=>x.name.toLowerCase().includes(word)&&(filter==='all'||filter==='circle'&&x.circle||filter==='zero'&&!x.awards.length||filter==='bonus'&&x.awards.length>1));
+        $('wg-members').innerHTML=rows.map(x=>'<details><summary><span>'+x.rank+'</span><strong>'+safe(x.name)+'<small>'+fmt(x.points)+' очк. · '+fmt(x.ksp)+' КСП'+(x.manual?' вручную':'')+(x.circle?' · 1-й круг':'')+'</small></strong><div class="wg-tag"><b class="'+(!x.awards.length?'wg-no':'')+'">'+x.awards.length+' 🎁</b><small>'+fmt(x.score,2)+' б.</small></div></summary><p>'+
+          '<b>За неделю — '+x.awards.length+' 🎁</b>'+(x.awards.length?'<br>'+breakdown(x.awards):'')+'</p><p>'+
           'Сила '+fmt(x.power)+' · цель '+fmt(x.goal)+' · выполнено '+fmt(100*x.points/x.goal,1)+'%<br>Гаражный кооператив '+fmt(x.district[0])+' · Тихие дворы '+fmt(x.district[1])+
           '<br>За цель '+fmt(x.parts[0],2)+' / 60 · за очки '+fmt(x.parts[1],2)+' / 20 · за КСП '+fmt(x.parts[2],2)+' / 20'+
           (data.strict?'<br>Минимум '+fmt(x.minimum)+' очков и 120 КСП. Осталось '+fmt(Math.max(0,x.minimum-x.points))+' очков и '+(x.ksp==null?'уточнить КСП':fmt(Math.max(0,120-x.ksp))+' КСП'):'')+
@@ -2555,8 +2581,8 @@
        (data.uncertain?'Есть покупки понедельника без времени. Для них требуется уточнение. ':'')+
        (data.preview?'Предварительно. Список будет зафиксирован во вторник в 18:00 по Якутску. ':'Список зафиксирован. ')+(data.rows.some(x=>x.ksp==null)?'При пропусках КСП распределение предварительное.':'');
       if(view==='days'&&data.preview){body.innerHTML='<p class="wg-info">График выдачи будет доступен '+date(data.deadline)+' в 18:00 по Якутску. До этого можно посмотреть расчёт.</p>';return}
-      if(view==='days')return displayDays();
-      if(view==='scores')return displayScores();
+      if(view==='days')return displayDays(summarizeWeek());
+      if(view==='scores')return displayScores(summarizeWeek());
       const offers=data.limit?.offers;
       body.innerHTML='<h3>Как распределяются 84 подарка</h3><p class="wg-info">70 за вклад · 10 офицерский фонд · 4 союзникам.<br>1 250 в час × 24 часа = 30 000. За сутки накапливается 12 подарков по 2 500.</p>'+
        (data.priority.length?'<p>16–22 декабря каждый участник получает один подарок. Дополнительно 12 участникам за первый круг и 10 лучшим из остальных.</p>':'')+

@@ -74,4 +74,37 @@ class NavigationTest(unittest.TestCase):
             expect(page.locator('[data-cab-panel="site-stats"]')).to_be_visible(timeout=2200)
             expect(page.locator("#site-stats-total")).to_have_text("42")
             self.assertEqual(errors, [])
+            # The weekly queue includes awards that do not come from contribution points.
+            cycle = 1796731200
+            next_cycle = cycle + 604800
+            member = dict(points=100, goal=100, district=[100, 0], ksp=120, score=50,
+                          parts=[30, 10, 10], reason=[])
+            replies["weekly-gifts"] = dict(
+                cycle=cycle, at=cycle, cycles=[cycle, next_cycle], ready=[cycle], priority=[],
+                passed=1, rows=[dict(member, name="A", rank=1, gifts=1),
+                                dict(member, name="B", rank=2, gifts=0)],
+                queue=[["A", "За участие"], ["B", "Офицерский фонд"]] +
+                      [["Союзники", "Другому клану"]] * 4 + [["Резерв", "Офицерский фонд"]] * 66 +
+                      [["A", "Офицерский фонд"], ["A", "Из резерва"]] +
+                      [["Резерв", "Офицерский фонд"]] * 10)
+            page.locator('[data-cab-tab="weekly-gifts"]').click()
+            expect(page.locator(".wg-figures b")).to_have_text(["84", "4", "4"])
+            page.locator('[data-day="6"]').click()
+            expect(page.locator(".wg-list li").first).to_contain_text("За неделю — 3")
+            page.locator('[data-wg="scores"]').click()
+            gifts = page.locator("#wg-members summary .wg-tag b")
+            expect(gifts).to_have_text(["3 🎁", "1 🎁"])
+            page.locator("#wg-members summary").first.click()
+            self.assertEqual(page.locator("#wg-members p").first.inner_text().count("22.12"), 2)
+            page.locator("#wg-filter").select_option("zero")
+            expect(gifts).to_have_count(0)
+            replies["weekly-gifts"].update(
+                cycle=next_cycle, preview=True,
+                queue=[["A", "За участие"], ["Резерв", "Офицерский фонд"],
+                       ["Не распределено", "Нет допущенных"], ["Союзники", "Другому клану"]])
+            page.locator("#wg-cycle").select_option(str(next_cycle))
+            expect(gifts).to_have_text(["1 🎁", "0 🎁"])
+            expect(page.locator(".wg-figures b")).to_have_text(["4", "1", "1"])
+            expect(page.locator("#wg-body")).to_contain_text("В резерве — 1 · Без назначения — 1")
+            self.assertEqual(errors, [])
             browser.close()
