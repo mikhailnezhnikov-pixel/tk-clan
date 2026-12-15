@@ -102,12 +102,13 @@
         const outdated=ended||Date.now()/1000>=stamp+7200;
         if(!ended&&row.ends_at)nextStatusChange=Math.min(nextStatusChange,row.ends_at);
         if(!outdated)nextStatusChange=Math.min(nextStatusChange,stamp+7200);
-        body.append(text('div',(data.archive?archiveLabel(row):ended?'Архив турнира':outdated?'Рейтинг устарел':'Рейтинг')+' · '+planHour(stamp),
+        if(data.archive)body.append(archiveStamp(row));
+        else body.append(text('div',(ended?'Архив турнира':outdated?'Рейтинг устарел':'Рейтинг')+' · '+planHour(stamp),
           outdated&&!row?.final?'dc-roster-warning':'dc-owner'));
       }
       if(Array.isArray(r.players)){
         if(data.archive&&r.players_at){
-          body.append(text('div','Личные очки · '+planHour(r.players_at),'dc-owner'));
+          body.append(text('div','Личные очки · '+(row?.final&&r.players_at===stamp?'итог из игры':planHour(r.players_at)),'dc-owner'));
           if(!r.players_match)body.append(text('div','Сумма личных очков отличается от замера клана.','dc-roster-warning'));
         }
         if(r.players.length){
@@ -182,8 +183,11 @@
   }
   const pitNames=['Обычная Яма','Яма боссов','Яма банд'];
   const planHour=t=>new Date(t*1000).toLocaleString('ru-RU',{timeZone:'Asia/Yakutsk',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-  function archiveLabel(row){
-    return row?.final?'Итог из игры':'Замер до сброса';
+  function archiveStamp(row){
+    if(!row.final)return text('span','Замер до сброса · '+planHour(row.captured_at),'dc-roster-warning');
+    const label=text('span','Итог из игры','dc-note');
+    label.title='Получено из игры '+planHour(row.captured_at)+' (Якутск)';
+    return label;
   }
   function renderPast(){
     const scope=$('dc-past-list');scope.replaceChildren();
@@ -205,7 +209,7 @@
         li.append(text('span',score(r.rank),'dc-strategy-rank'),text('span',r.name,'dc-strategy-clanname'),text('b',score(r.points)));
         list.append(li);
       }
-      card.append(top.length?list:text('p','Рейтинг пуст.','dc-note'),text('span',archiveLabel(row)+' · '+planHour(row.captured_at),row.final?'dc-note':'dc-roster-warning'));
+      card.append(top.length?list:text('p','Рейтинг пуст.','dc-note'),archiveStamp(row));
       scope.append(card);
     }
     if(!scope.childElementCount)scope.append(text('p',q?'Нет совпадений.':'Нет замеров за прошлую неделю.','dc-empty'));
@@ -227,7 +231,7 @@
     window.hkDistrictStrategy?.select(active&&strategySelected,request);
     if(changed){
       archived=prior;generation++;clearTeams();status('Загружаю округа…');
-      if(active)void refresh();
+      if(active){scheduleRefresh();void refresh();}
     }
     if(archived&&selectedTab==='strategy')renderPast();
   }
@@ -358,6 +362,7 @@
       rememberTeams(next);
       data=next;if(overallChanged)renderOverall();if(changed||Date.now()/1000>=nextStatusChange)renderClan();
       if(archived){
+        scheduleRefresh();
         if(changed)renderPast();
         status('Прошлая неделя · '+planHour(data.starts_at)+' — '+planHour(data.ends_at)+' (Якутск) · Итоги из игры — '+score(data.aggregate.final_districts??0)+' из '+score(data.aggregate.total_districts),!data.aggregate.complete);
         return;
@@ -372,8 +377,20 @@
     }
     finally{await Promise.all([capacityTask,planTask,strategyTask]);busy=false;$('dc-refresh').disabled=false;if(active&&epoch!==generation)void refresh();}
   }
+  // ends_at is the Tuesday 21:00 Yakutsk boundary supplied by the server.
+  function archiveDelay(){
+    if(!archived||!data?.archive||!data.ends_at)return null;
+    const now=Date.now(),rollover=(data.ends_at+7*86400)*1000;
+    if(now>=rollover)return null;
+    const cutoff=data.ends_at+15*60;
+    if(data.aggregate.complete||data.generated_at>=cutoff)return rollover-now;
+    // Fetch the last saved snapshot once at cutoff, including any provisional rows.
+    return now<cutoff*1000?Math.min(60000,cutoff*1000-now):null;
+  }
   function scheduleRefresh(){
-    timer=setTimeout(()=>{if(active){scheduleRefresh();void refresh();}},window.tkDistrictRefreshDelay?.()??3600000);
+    clearTimeout(timer);
+    const delay=archiveDelay()??window.tkDistrictRefreshDelay?.()??3600000;
+    timer=setTimeout(()=>{if(active){scheduleRefresh();void refresh();}},delay);
   }
   function open(fn,manage=false){
     if(request!==fn)clearTeams();
@@ -407,6 +424,6 @@
     }
   };});
   $('dc-refresh').onclick=()=>void refresh();
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active)void refresh();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active&&archiveDelay()===null)void refresh();});
   window.hkDistrictCabinet={open,close};
 })();

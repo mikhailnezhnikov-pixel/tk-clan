@@ -128,3 +128,47 @@ class OverallDistrictBrowserTest(unittest.TestCase):
             p.evaluate("hkDistrictCabinet.close()")
             self.assertEqual(p.locator('#dc-overall-list').text_content(),'')
             b.close()
+
+    def test_previous_week_freezes_at_2115_yakutsk(self):
+        with sync_playwright() as pw:
+            b=pw.chromium.launch(headless=True,executable_path=shutil.which("chromium") or None,args=["--no-sandbox"])
+            p=b.new_page()
+            p.clock.install(time="2026-12-15T12:14:00Z")
+            p.clock.pause_at("2026-12-15T12:14:45Z")
+            p.route('https://cabinet.test/**',lambda r:r.fulfill(body='<title>TK</title>',content_type='text/html'))
+            p.goto('https://cabinet.test/?section=strategy&week=previous')
+            html=(ROOT/"cabinet/index.html").read_text()
+            start=html.index('<section class="cab-panel" data-cab-panel="districts"')
+            end=html.index('<section class="cab-panel" data-cab-panel="site-stats"',start)
+            p.set_content(html[start:end].replace('data-cab-panel="districts" hidden','data-cab-panel="districts"'))
+            p.add_script_tag(path=str(ROOT/"cabinet/districts.js"))
+            p.evaluate("""() => {
+              window.reads=0;
+              hkDistrictCabinet.open(async path=>{
+                if(path!=='/district-rankings?week=previous')throw Error();
+                reads++;
+                const final=reads>=3;
+                return {archive:true,schema_version:1,starts_at:1796731200,ends_at:1797336000,
+                    generated_at:Math.floor(Date.now()/1000),top_king:{clan_id:'tk',districts:[]},
+                    districts:[{city:'Бостон',name:'Гавань',final,captured_at:final?1797338371:1797335990,ranking:[]}],
+                    aggregate:{total_districts:1,covered_districts:1,complete:final,final_districts:+final,ranking:[]}};
+              });
+            }""")
+            cards=p.locator('#dc-past-list')
+            self.assertIn('Замер до сброса',cards.inner_text())
+            self.assertEqual(p.evaluate("reads"),1)
+            p.clock.fast_forward(15000)
+            self.assertEqual(p.evaluate("reads"),2)
+            p.clock.fast_forward(3600000)
+            p.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+            self.assertEqual(p.evaluate("reads"),2)
+            p.evaluate("document.querySelector('#dc-refresh').click()")
+            self.assertEqual(p.evaluate("reads"),3)
+            self.assertIn('Итог из игры',cards.inner_text())
+            self.assertNotIn('21:39',cards.inner_text())
+            self.assertIn('21:39',cards.get_by_text('Итог из игры').get_attribute('title'))
+            p.clock.fast_forward(3600000)
+            self.assertEqual(p.evaluate("reads"),3)
+            p.clock.fast_forward(7*86400000)
+            self.assertEqual(p.evaluate("reads"),4)
+            b.close()
