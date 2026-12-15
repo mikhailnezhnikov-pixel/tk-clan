@@ -251,7 +251,13 @@
       const heading = el('div', undefined, 'dc-strategy-heading');
       const amount = income(row);
       heading.append(el('h4', row.city + ' — ' + row.name), el('span', amount === undefined ? 'Доход —' : score(amount) + '/час', 'dc-income'));
-      card.append(heading, ranking(row));
+      card.append(heading);
+      const lead=window.tkCloseDistrictGap?.(row.top);
+      if(lead!=null){
+        card.classList.add('dc-close-race');
+        card.append(el('div','Разрыв 1–2 · '+score(lead)+' очков','dc-close-label'));
+      }
+      card.append(ranking(row));
       const info = el('div', undefined, 'dc-strategy-info');
       if (row.gap !== null) info.append(el('b', row.gap ? 'До обгона ' + score(row.gap) + ' очков' : 'ТК впереди'));
       else info.append(el('span', row.fresh ? 'Очки для обгона уточняются' : 'Ожидаем свежий рейтинг'));

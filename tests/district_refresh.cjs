@@ -15,3 +15,13 @@ for (const date of ['2026-12-15', '2026-12-22']) {
   assert.equal(delay(cutoff + 86400000 - 850000), 850000);
   assert.equal(delay(cutoff - 86400000 - 1050000), 1050000);
 }
+const gap = window.tkCloseDistrictGap;
+const top = (a,b) => [{rank:2,points:b},{rank:3,points:1},{rank:1,points:a}];
+assert.equal(gap(top(7000001,2000002)),4999999);
+assert.equal(gap(top(7000001,2000001)),null);
+assert.equal(gap(top(7000001,2000000)),null);
+assert.equal(gap(top(100,100)),0);
+assert.equal(gap(top(0,0)),0);
+assert.equal(gap(top(900,null)),null);
+assert.equal(gap([{rank:1,points:50000}]),null);
+assert.equal(gap([]),null);

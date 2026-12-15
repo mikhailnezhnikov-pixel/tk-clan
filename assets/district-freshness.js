@@ -12,6 +12,15 @@
     const start=now-now%3600000+45*60000;
     return (tuesday && now<start ? start : next)-now;
   };
+  // Compare the actual leaders, independently of TK's position or score to overtake.
+  window.tkCloseDistrictGap = rows => {
+    if (!Array.isArray(rows)) return null;
+    const first=rows.find(r=>r?.rank===1)?.points;
+    const second=rows.find(r=>r?.rank===2)?.points;
+    if (!Number.isSafeInteger(first)||!Number.isSafeInteger(second)||second<0||first<second) return null;
+    const gap=first-second;
+    return gap<5000000 ? gap : null;
+  };
   // Same two-hour window as district_cabinet.FRESH_SECONDS.
   const maxAge = 2 * 3600;
   window.tkDistrictFreshness = (rows, now = Math.floor(Date.now()/1000)) => {

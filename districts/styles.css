@@ -32,3 +32,7 @@
 .district-note{color:#a3afbf;font-size:13px;line-height:1.65;margin-top:20px}
 @media(max-width:920px){.district-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.district-results{grid-template-columns:1fr}}
 @media(max-width:460px){.district-stats{gap:7px}.district-stats>div{padding:9px 8px}.district-stats span{font-size:11px}.district-stats strong{font-size:22px}.district-controls{gap:8px}.district-card th,.district-card td{padding:7px 6px}.district-card .place{width:34px}.district-card .score{width:23%}.district-card .clan{width:41%}.district-card table{font-size:12px}}
+
+.district-card.district-close-race{border-color:#f35e65;background:#2c161e;box-shadow:inset 3px 0 #f35e65}
+.district-close-race .district-title{color:#ffb6b9}
+.district-close-label{width:fit-content;margin-top:8px;padding:4px 8px;border-radius:6px;color:#ffe4e5;background:#872933;font-size:12px;font-weight:750}

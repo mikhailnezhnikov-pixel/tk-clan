@@ -108,3 +108,7 @@
 .dc-overall .regions{text-align:center;width:57px}
 .dc-overall td.score{white-space:normal;font-weight:700}
 .dc-overall td{padding-block:10px}
+
+.dc-cabinet .dc-close-race{border-color:#f35e65;background:#2c161e;box-shadow:inset 3px 0 #f35e65}
+.dc-close-race .dc-title,.dc-close-race .dc-strategy-heading h4{color:#ffb6b9}
+.dc-close-label{display:block;width:fit-content;padding:4px 8px;border-radius:6px;color:#ffe4e5;background:#872933;font-size:12px;font-weight:750}

@@ -23,6 +23,7 @@ class DistrictStrategyBrowserTest(unittest.TestCase):
                     page.goto('https://cabinet.test/?tab=districts&section='+old_section)
                     page.set_content('<meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}*{box-sizing:border-box}</style>' + markup)
                     page.add_style_tag(path=str(ROOT / 'cabinet/districts.css'))
+                    page.add_script_tag(path=str(ROOT / 'assets/district-freshness.js'))
                     page.add_script_tag(path=str(ROOT / 'cabinet/district-strategy.js'))
                     page.add_script_tag(path=str(ROOT / 'cabinet/districts.js'))
                     page.evaluate("""() => {
@@ -54,6 +55,8 @@ class DistrictStrategyBrowserTest(unittest.TestCase):
                     self.assertEqual(page.locator('[data-dc-tab=regions], [data-dc-panel=regions]').count(),0)
                     card = page.locator('#dc-strategy-list article').filter(has_text='Кошачий неон')
                     self.assertEqual(card.locator('.dc-strategy-podium li').count(), 3)
+                    self.assertIn('8 999',card.locator('.dc-close-label').inner_text().replace(chr(160),' '))
+                    self.assertEqual(page.locator('.dc-close-race').count(),2)
                     self.assertIn('16\u00a0000', card.inner_text())
                     self.assertIn('хватает по оценке', card.inner_text())
                     self.assertIn('21\u00a0000 очков сейчас',page.locator('#dc-strategy-team-summary').inner_text())

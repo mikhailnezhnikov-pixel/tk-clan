@@ -87,6 +87,11 @@
         ownerStatus==='owned'&&owner?'Владелец — '+owner:'Владелец неизвестен';
       const summary=document.createElement('summary'),title=text('span','','dc-tk-title');
       title.append(text('span',r.city+' — '+r.name,'dc-title'),text('span',ownerText,'dc-tk-owner'+(r.owned?' owned':'')));
+      const lead=window.tkCloseDistrictGap?.(row?.ranking);
+      if(lead!=null){
+        d.classList.add('dc-close-race');
+        title.append(text('span','Разрыв 1–2 · '+score(lead)+' очков','dc-close-label'));
+      }
       const rank=text('span','','dc-tk-rank');rank.append(text('b',r.rank==null?'Место —':score(r.rank)+' место'),text('span',r.points==null?'Очки —':score(r.points)+' очков'));
       summary.append(title,rank);d.append(summary);
       const body=text('div','','dc-body');
