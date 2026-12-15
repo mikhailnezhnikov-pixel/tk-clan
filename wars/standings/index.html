@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080b11">
+  <title>Округа · Клановые войны — Top King</title>
+  <link rel="icon" href="../../assets/brand/topking-clan-crest-canon.jpg">
+  <link rel="stylesheet" href="../../assets/public.css">
+  <link rel="stylesheet" href="../tabs.css?v=20261215-1">
+  <link rel="stylesheet" href="style.css?v=20261215-1">
+  <script defer src="../../assets/site-i18n.js?v=20260924-backdrop4"></script>
+  <script defer src="../../assets/site-nav.js?v=20261215-1"></script>
+  <script defer src="../../assets/district-freshness.js?v=20261215-8"></script>
+  <script defer src="app.js?v=20261215-1"></script>
+</head>
+<body>
+<main class="standings">
+  <h1 data-rank-label>Клановые войны</h1>
+  <nav class="war-tabs shell" aria-label="Клановые войны">
+    <a href="../" data-rank-label>Текущий бой</a>
+    <a href="./" id="district-view" data-rank-label>Топ-3 округов</a>
+    <a href="?view=overall" id="overall-view" data-rank-label>Общий топ</a>
+  </nav>
+  <section class="shell" aria-label="Рейтинг кланов">
+    <div class="tools">
+      <div class="period" role="group" aria-label="Неделя турнира">
+        <button id="current" type="button" data-rank-label>Эта неделя</button>
+        <button id="previous" type="button" data-rank-label>Прошлая неделя</button>
+      </div>
+      <input id="query" type="search" aria-label="Поиск" placeholder="Город, округ или клан" autocomplete="off">
+      <select id="sort" aria-label="Сортировка округов">
+        <option value="gap" data-rank-label>По разрыву 1–2</option>
+        <option value="city" data-rank-label>По городу</option>
+        <option value="points" data-rank-label>По очкам лидера</option>
+      </select>
+    </div>
+    <div class="summary">
+      <strong id="dates"></strong>
+      <span id="status" role="status" data-rank-label>Загружаем рейтинги…</span>
+      <button id="retry" hidden data-rank-label>Повторить</button>
+    </div>
+    <p id="legend"></p>
+    <div id="results"></div>
+  </section>
+</main>
+</body>
+</html>

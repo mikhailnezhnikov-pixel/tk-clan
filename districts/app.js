@@ -75,7 +75,9 @@
       ui.complete.textContent=number(rows.filter(r=>r.ranking_complete).length);
       ui.unowned.textContent=number(rows.filter(r=>r.owner_status==='unowned').length);
     }
-    const filtered=filter();ui.results.replaceChildren();
+    const filtered=filter();
+    if(window.tkCompareDistrictGaps)filtered.sort(window.tkCompareDistrictGaps);
+    ui.results.replaceChildren();
     if(!filtered.length){ui.results.append(text('p',loaded?(rows.length?'Нет округов по выбранным фильтрам.':'Подтверждённых снимков округов пока нет.'):'Статистика ещё не получена.','district-empty'));return;}
     const frag=document.createDocumentFragment();for(const row of filtered)frag.append(card(row));ui.results.append(frag);
   }

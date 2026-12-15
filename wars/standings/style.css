@@ -1,0 +1,64 @@
+.standings{padding:calc(var(--header) + 32px) 0 70px;font-variant-numeric:tabular-nums}
+.standings h1{margin:0 auto 24px;text-align:center;font:700 clamp(38px,5vw,58px)/1.12 Georgia,serif;letter-spacing:-.03em}
+.standings [hidden]{display:none}
+.tools,.period,.summary{display:flex;align-items:center;gap:12px}
+.tools,.summary,#legend{background:#0d1017ed;padding:16px 18px 0}
+.tools{border-radius:18px 18px 0 0}
+.tools button,.tools input,.tools select,#retry{min-width:0;min-height:44px;background:#161c25;border:1px solid #38404d;border-radius:10px;padding:8px 14px;color:#faf8f3;font-size:15px}
+.tools input{flex:1}
+.tools input::placeholder{color:#a7afbb}
+.tools select,.tools button,#retry{cursor:pointer}
+.period{gap:4px;padding:3px;border:1px solid #353d49;border-radius:11px}
+.period button{background:transparent;border:none;min-height:38px;color:#b9c1cb;font-weight:650}
+.period button[aria-pressed=true]{color:var(--gold-light);background:#382c1e;box-shadow:inset 0 0 0 1px #8f6938}
+.summary{flex-wrap:wrap;font-size:14px;color:#c2cad5;gap:4px 14px}
+#dates{color:var(--gold-light)}
+#legend{margin:0 0 16px;padding:5px 18px 15px;border-radius:0 0 18px 18px;color:#b2bcca;font-size:14px}
+#legend.gaps:before{content:'';display:inline-block;width:9px;height:9px;background:#ff636e;border-radius:3px;margin-right:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:14px}
+.district,.board,.empty{background:#101620f7;border:1px solid #364051;border-radius:16px;box-shadow:0 6px 22px #0003}
+.district{padding:17px 18px 13px;display:flex;flex-direction:column;min-width:0}
+.district.close{background:linear-gradient(120deg,#30191fee,#161419fa 75%);border-color:#9c404a;box-shadow:inset 3px 0 #f55c67,0 6px 22px #0003}
+.district header,.district li{display:flex;align-items:center;gap:9px}
+.district header{justify-content:space-between;flex-wrap:wrap}
+.city{color:#eac67e;letter-spacing:.07em;text-transform:uppercase;font-size:12px;font-weight:800}
+.lead-gap{border-radius:7px;padding:4px 8px;background:#242d3b;color:#d9e0eb;font-size:13px;font-weight:700}
+.close .lead-gap{background:#802d3b;color:#ffe1e3}
+.district h2{font:750 19px/1.26 system-ui,sans-serif;letter-spacing:-.015em;margin:10px 0 12px;color:#fff}
+.district ol{padding:0;margin:0 0 8px;list-style:none}
+.district li{border-top:1px solid #ffffff17;padding:7px 0;font-size:15px}
+.district li b,.board td:last-child{white-space:nowrap;font-weight:750}
+.district li span{flex:1;min-width:0;overflow-wrap:anywhere}
+.place{width:21px;text-align:center;color:#b4bdcb}
+li:first-child .place,tr:first-child td:first-child{color:var(--gold)}
+.district footer,.district p,.empty{font-size:13px;color:#aab5c5}
+.district footer{margin-top:auto;padding-top:5px}
+.district .warning,#status.warning{color:#ffd392}
+.board{width:100%;border-spacing:0;text-align:right;font-size:16px;background:#101620fc}
+.board td,.board th{padding:12px 20px}
+.board th{color:#bac5d3;font-size:14px}
+.board td{border-top:1px solid #ffffff12}
+.board tbody tr:nth-child(even){background:#ffffff05}
+.board td:first-child,.board th:first-child{text-align:center;width:6%;color:#aab4c1}
+.board :is(th,td):nth-child(2){text-align:left;overflow-wrap:anywhere}
+.board tbody tr.tk{background:#edb14c22}
+.tk,.board .tk td{color:#ffe09a;font-weight:750}
+.empty{padding:24px;text-align:center;grid-column:1/-1}
+@media(max-width:820px){
+  .tools{flex-wrap:wrap;gap:9px}
+  .period{flex-basis:100%}.period button{flex:1}
+}
+@media(max-width:560px){
+  .standings{padding-top:calc(var(--header) + 22px)}
+  .standings .shell{width:calc(100% - 24px)}
+  .standings h1{margin-bottom:18px}
+  .tools,.summary,#legend{padding-inline:11px}
+  .tools{padding-top:11px}
+  .tools input,.tools select{flex-basis:100%;width:100%;font-size:16px}
+  .tools button{padding-inline:4px;font-size:14px}
+  #legend,.summary{font-size:13px}
+  .summary{padding-top:10px}
+  .grid{gap:10px}.district{padding:13px 14px}
+  .board td,.board th{padding:10px 5px;font-size:13px}
+  .board td:last-child,.board th:last-child{padding-right:10px}
+}

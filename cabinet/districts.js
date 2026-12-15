@@ -193,7 +193,9 @@
     const scope=$('dc-past-list');scope.replaceChildren();
     if(!data?.archive)return;
     const q=lower($('dc-past-query').value).trim();
-    for(const row of data.districts){
+    const rows=data.districts.slice();
+    if(window.tkCompareDistrictGaps)rows.sort(window.tkCompareDistrictGaps);
+    for(const row of rows){
       const top=row.ranking.slice(0,3);
       if(q&&!lower([row.city,row.name,...top.map(c=>c.name)].join(' ')).includes(q))continue;
       const card=text('article','','dc-strategy-card'),heading=text('div','','dc-strategy-heading');
@@ -224,6 +226,14 @@
     $('dc-period').hidden=!showPeriod;
     document.querySelectorAll('[data-dc-week]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.dcWeek===period)));
     const prior=showPeriod&&period==='previous',changed=prior!==archived;
+    const publicLink=$('dc-public-ranks');
+    if(publicLink){
+      publicLink.hidden=selectedTab==='team';
+      const params=new URLSearchParams();
+      if(selectedTab==='ranking')params.set('view','overall');
+      if(prior)params.set('week','previous');
+      publicLink.href='../wars/standings/'+(params.size?'?'+params:'');
+    }
     const strategySelected=selectedTab==='strategy'&&!prior;
     $('dc-past-strategy').hidden=!(prior&&selectedTab==='strategy');
     document.querySelector('[data-dc-panel=strategy]').hidden=!strategySelected;

@@ -17,11 +17,18 @@ for (const date of ['2026-12-15', '2026-12-22']) {
 }
 const gap = window.tkCloseDistrictGap;
 const top = (a,b) => [{rank:2,points:b},{rank:3,points:1},{rank:1,points:a}];
-assert.equal(gap(top(7000001,2000002)),4999999);
-assert.equal(gap(top(7000001,2000001)),null);
-assert.equal(gap(top(7000001,2000000)),null);
+assert.equal(gap(top(5000001,2000002)),2999999);
+assert.equal(gap(top(5000001,2000001)),null);
+assert.equal(gap(top(5000001,2000000)),null);
 assert.equal(gap(top(100,100)),0);
 assert.equal(gap(top(0,0)),0);
 assert.equal(gap(top(900,null)),null);
 assert.equal(gap([{rank:1,points:50000}]),null);
 assert.equal(gap([]),null);
+
+const districts = [
+  {city:'А',name:'А',ranking:[]}, {city:'Б',name:'Б',top:top(8100000,1)},
+  {city:'В',name:'В',ranking:top(5,5)}, {city:'Г',name:'Г',ranking:top(3000001,1)},
+  {city:'Д',name:'Д',ranking:top(7,5)}
+];
+assert.deepEqual(districts.sort(window.tkCompareDistrictGaps).map(d=>d.city), ['В','Д','Г','Б','А']);

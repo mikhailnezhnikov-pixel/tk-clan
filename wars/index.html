@@ -7,6 +7,7 @@
   <title>Клановые войны — Top King</title>
   <meta name="description" content="Текущий противник Top King в клановой войне Hamster King">
   <link rel="stylesheet" href="../assets/public.css?v=20260924-backdrop4">
+  <link rel="stylesheet" href="tabs.css?v=20261215-1">
   <style>
     .wars-page{padding-top:calc(var(--header) + 42px)}
     .wars-heading{padding:30px 0 24px;text-align:center}
@@ -531,11 +532,15 @@
 
 <main class="wars-page">
   <header class="shell wars-heading">
-    <p class="eyebrow" data-i18n="eyebrow"></p>
     <h1 data-i18n="title"></h1>
     <p data-i18n="battleTagline"></p>
   </header>
 
+  <nav class="war-tabs shell" aria-label="Клановые войны">
+    <a href="./" aria-current="page" data-i18n="eyebrow">Текущий бой</a>
+    <a href="standings/" data-i18n="districtTop">Топ-3 округов</a>
+    <a href="standings/?view=overall" data-i18n="clanTop">Общий топ</a>
+  </nav>
   <section class="shell">
     <div id="war-freshness" class="war-message hidden" role="status"></div>
     <div id="war-arena" class="war-arena theme-raiders">
@@ -611,7 +616,7 @@
 window.TK_PAGE_TRANSLATIONS={
   ru:{
     pageTitle:'Клановые войны — Top King',
-    eyebrow:'Текущий бой',
+    eyebrow:'Текущий бой',districtTop:'Топ-3 округов',clanTop:'Общий топ',
     title:'Клановые войны',
     battleTagline:'Сражения делают легенды',
     opponent:'Противник',
@@ -629,7 +634,7 @@ window.TK_PAGE_TRANSLATIONS={
   },
   en:{
     pageTitle:'Clan wars — Top King',
-    eyebrow:'Current battle',
+    eyebrow:'Current battle',districtTop:'District top 3',clanTop:'Clan standings',
     title:'Clan wars',
     battleTagline:'Battles create legends',
     opponent:'Opponent',
@@ -647,7 +652,7 @@ window.TK_PAGE_TRANSLATIONS={
   },
   fa:{
     pageTitle:'جنگ‌های قبیله‌ای — Top King',
-    eyebrow:'نبرد فعلی',
+    eyebrow:'نبرد فعلی',districtTop:'سه تیم برتر مناطق',clanTop:'رتبه‌بندی کل',
     title:'جنگ‌های قبیله‌ای',
     battleTagline:'نبردها افسانه می‌سازند',
     opponent:'حریف',

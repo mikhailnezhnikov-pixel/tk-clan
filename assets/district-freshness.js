@@ -13,13 +13,21 @@
     return (tuesday && now<start ? start : next)-now;
   };
   // Compare the actual leaders, independently of TK's position or score to overtake.
-  window.tkCloseDistrictGap = rows => {
+  window.tkDistrictGap = rows => {
     if (!Array.isArray(rows)) return null;
     const first=rows.find(r=>r?.rank===1)?.points;
     const second=rows.find(r=>r?.rank===2)?.points;
     if (!Number.isSafeInteger(first)||!Number.isSafeInteger(second)||second<0||first<second) return null;
-    const gap=first-second;
-    return gap<5000000 ? gap : null;
+    return first-second;
+  };
+  window.tkCloseDistrictGap = rows => {
+    const gap=window.tkDistrictGap(rows);
+    return gap!==null && gap<3000000 ? gap : null;
+  };
+  window.tkCompareDistrictGaps = (a,b) => {
+    const diff=(window.tkDistrictGap(a.ranking ?? a.top) ?? Infinity) -
+               (window.tkDistrictGap(b.ranking ?? b.top) ?? Infinity);
+    return diff || a.city.localeCompare(b.city,'ru') || a.name.localeCompare(b.name,'ru');
   };
   // Same two-hour window as district_cabinet.FRESH_SECONDS.
   const maxAge = 2 * 3600;

@@ -1,0 +1,5 @@
+.war-tabs.shell{display:grid;grid-template-columns:repeat(3,1fr);max-width:620px;gap:4px;padding:5px;margin:0 auto 24px;border:1px solid var(--line);border-radius:16px;background:#0d1016f5;box-shadow:0 6px 26px #0004}
+.war-tabs a{display:grid;place-items:center;min-height:44px;padding:7px 4px;color:#d4d8df;text-decoration:none;text-align:center;border-radius:11px;font-size:15px;font-weight:750;line-height:1.2}
+.war-tabs a:hover{background:#242730;color:white}
+.war-tabs a[aria-current]{background:linear-gradient(115deg,#ffe4a0,#e5af51);color:#241706}
+@media(max-width:540px){.war-tabs.shell{margin-bottom:16px}.war-tabs a{font-size:13px}}

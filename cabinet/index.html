@@ -1048,6 +1048,7 @@
             <div class="dc-tabs" role="group" aria-label="Неделя турнира">
               <button type="button" data-dc-week="current" aria-pressed="true">Эта неделя</button>
               <button type="button" data-dc-week="previous" aria-pressed="false">Прошлая неделя</button>
+              <a id="dc-public-ranks" href="../wars/standings/" style="color:var(--gold,#efc574);align-self:center;padding:6px">Открыть без входа ↗</a>
             </div>
           </div>
           <section id="dc-past-strategy" hidden>
@@ -1092,6 +1093,7 @@
             <div class="dc-controls dc-strategy-filters">
               <input id="dc-strategy-search" type="search" aria-label="Поиск округа или клана" placeholder="Город, округ или клан">
               <select id="dc-strategy-sort" aria-label="Сортировка округов">
+                <option value="leaders">По разрыву 1–2</option>
                 <option value="city">По городу</option>
                 <option value="gap">По очкам до первого</option>
                 <option value="result">По результату состава</option>
@@ -1205,13 +1207,13 @@
   </div>
 </footer>
 
-<script src="district-strategy.js?v=20261215-4"></script>
-<script src="../assets/district-freshness.js?v=20261215-4"></script>
-<script src="districts.js?v=20261215-7"></script>
+<script src="district-strategy.js?v=20261215-8"></script>
+<script src="../assets/district-freshness.js?v=20261215-8"></script>
+<script src="districts.js?v=20261215-8"></script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="miniapp.js?v=20261207-1"></script>
 <script>
-  const TK_CABINET_REV='20261215-cutoff';
+  const TK_CABINET_REV='20261215-public';
   if(!window.TKClanMiniApp?.active&&!new URLSearchParams(location.search).has('v')){
     const url=new URL(location.href);url.searchParams.set('v',TK_CABINET_REV);history.replaceState(null,'',url);
   }

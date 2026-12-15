@@ -234,6 +234,7 @@
     const rows = data.districts.filter(row => !q || lower([row.city,row.name,...row.top.map(clan=>clan.name)].join(' ')).includes(q));
     const results = new Map(rows.map(row=>[row.id,scenario(row,players,routesById)]));
     const selectedSort = $('dc-strategy-sort').value;
+    if (selectedSort === 'leaders' && window.tkCompareDistrictGaps) rows.sort(window.tkCompareDistrictGaps);
     if (selectedSort === 'gap') rows.sort((a,b)=>(a.gap ?? Infinity) - (b.gap ?? Infinity));
     if (selectedSort === 'income') rows.sort((a,b)=>(income(b) ?? -1) - (income(a) ?? -1));
     if (selectedSort === 'result') {
