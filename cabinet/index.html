@@ -595,7 +595,29 @@
       .hkmap-detail,.hkmap-detail>td{display:block;width:100%;box-sizing:border-box}
     }
     @media(prefers-reduced-motion:reduce){.loading{animation:none}.expand-mark{transition:none}}
-  </style>
+      #gifts{min-width:0;color:#ebeff5}
+    #gifts .wg-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+    #gifts h2,#gifts h3{margin:0 auto 0 0}
+    #gifts button,#gifts select,#gifts input{width:auto;max-width:100%;margin:0;min-height:38px;padding:8px 11px;background:#131a23;color:#f8dfaf;border:1px solid #404752;border-radius:10px;font-size:14px;cursor:pointer}
+    #gifts [aria-pressed=true],#gifts #wg-copy{background:#ecc370;color:#1e1505;font-weight:800;border-color:#ecc370}
+    #gifts .wg-head .wg-day{flex:1;padding:6px 2px;min-width:37px;font-size:13px;font-variant-numeric:tabular-nums}
+    #gifts .wg-day b{display:block;font-size:15px}
+    #gifts #wg-state,#gifts small{color:#b4c3d6;line-height:1.55;font-size:13px;display:block}
+    #gifts .wg-list{padding:0;list-style:none;margin:0}
+    #gifts .wg-list li,#gifts summary{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:10px;padding:10px 6px;border-bottom:1px solid #2b3441}
+    #gifts .wg-list li>span,#gifts summary>span{color:#a7bacd;font-size:14px}
+    #gifts strong{overflow-wrap:anywhere;min-width:0}
+    #gifts .wg-tag{color:#f2d290;font-size:14px;text-align:right}
+    #gifts details[open],#gifts .wg-info{border-radius:11px;background:#141c28;margin:10px 0}
+    #gifts summary{cursor:pointer}
+    #gifts details p,#gifts .wg-info{padding:13px;line-height:1.6}
+    #gifts .wg-no{color:#ffaaa2}
+    #gifts textarea{width:100%;min-height:280px;color:white;background:#101722}
+    #gifts .wg-figures{display:flex;gap:10px;justify-content:space-between;margin:10px 0 16px}
+    #gifts .wg-figures div{flex:1;padding:10px;background:#131b26;border-radius:10px}
+    #gifts .wg-figures b{font-size:20px;color:#f2d290}
+    @media(max-width:680px){#gifts .wg-head{gap:4px}#gifts button,#gifts select{padding:8px;font-size:12px}#gifts h2{width:100%;font-size:21px}#gifts .wg-list li,#gifts summary{font-size:14px;grid-template-columns:20px 1fr auto;gap:5px}#gifts .wg-tag{font-size:12px}#gifts .wg-figures{gap:5px}#gifts .wg-figures div{padding:7px}#gifts .wg-day b{font-size:13px}}
+</style>
 <link rel="stylesheet" href="districts.css?v=20261215-1">
 <link rel="stylesheet" href="miniapp.css?v=20261207-1">
   <link rel="icon" type="image/png" href="../assets/brand/topking-clan-crest.png">
@@ -649,11 +671,24 @@
           <span class="cab-tab-group-label">Разделы</span>
           <button class="cab-tab" type="button" data-cab-tab="maps" hidden>Карты</button>
           <button class="cab-tab" type="button" data-cab-tab="districts">Округа</button>
+          <button class="cab-tab" type="button" data-cab-tab="weekly-gifts">Подарки</button>
           <button class="cab-tab" type="button" data-cab-tab="site-stats">Посещения</button>
           <button class="cab-tab" type="button" data-cab-tab="install">Установка</button>
         </div>
       </nav>
 
+      <section class="cab-panel" data-cab-panel="weekly-gifts" hidden>
+        <article class="card cab-card" id="gifts">
+          <div class="wg-head"><h2>Подарки недели</h2><select id="wg-cycle" aria-label="Неделя выдачи"></select><button type="button" id="wg-refresh">Обновить</button></div>
+          <div class="wg-head" id="wg-nav">
+            <button type="button" data-wg="days">Выдача по дням</button>
+            <button type="button" data-wg="scores">Расчёт</button>
+            <button type="button" data-wg="rules">Правила</button>
+          </div>
+          <p id="wg-state" role="status"></p>
+          <div id="wg-body"></div>
+        </article>
+      </section>
       <section class="cab-panel" data-cab-panel="activity" hidden>
         <article class="card cab-card">
           <h2>Активность клана</h2>
@@ -662,7 +697,7 @@
           <label>Неделя <select id="activity-week" aria-label="Номер недели"></select></label>
           <button type="button" id="activity-refresh">Обновить</button>
           <label>Минимум купленных очков клана за неделю <input id="activity-min" type="number" min="0" placeholder="Например, 120"></label>
-          <p class="muted">HK собирает КСП и прокачку навыков отдельно, каждый день с 20:00 по Якутску. Если игра закрыта, сбор начнётся при следующем запуске HK в игре. Повторная загрузка тех же покупок не увеличивает сумму. Отчёт охватывает неделю с понедельника по воскресенье.</p>
+          <p class="muted">HK собирает КСП и прокачку навыков отдельно, каждый день с 20:00 по Якутску. Если игра закрыта, сбор начнётся при следующем запуске HK в игре. Повторная загрузка тех же покупок не увеличивает сумму. С 14 декабря неделя КСП начинается в понедельник в 21:00 по Якутску. Время граничных покупок уточняется по данным HK 1.18.331.</p>
           <div style="overflow:auto"><table><thead id="activity-head"></thead><tbody id="activity-body"></tbody></table></div>
           <fieldset id="activity-editor" hidden><legend>Ручной ввод за день (не накопительный итог)</legend>
             <select id="activity-player" aria-label="Участник"></select>
@@ -2467,6 +2502,86 @@
     loadSiteStats(true);
   });
 
+  const weeklyGifts=(()=>{
+    const body=$('wg-body'),state=$('wg-state'),cycle=$('wg-cycle');
+    const fmt=(n,d=0)=>n==null?'—':Number(n).toLocaleString('ru-RU',{maximumFractionDigits:d});
+    const date=(t,opts={})=>new Date(t*1000).toLocaleString('ru-RU',{timeZone:'Asia/Yakutsk',day:'2-digit',month:'2-digit',...opts});
+    const day=86400;
+    let data,view='days',selected=0,sequence=0;
+    const delivery=(t,d)=>t+(8+d)*day;
+    const stats=items=>'<div class="wg-figures">'+items.map(([name,value])=>'<div><small>'+name+'</small><b>'+value+'</b></div>').join('')+'</div>';
+    function displayDays(){
+      const slots=data.queue.slice(selected*12,selected*12+12);
+      const when=date(delivery(data.cycle,selected),{year:'numeric'})+' · 14:00 GMT+2';
+      body.innerHTML=stats([['В неделю','84'],['В день','12'],['Расход в день','30 000']])+
+       '<div class="wg-head">'+Array.from({length:7},(_,i)=>'<button class="wg-day" type="button" data-day="'+i+'" aria-pressed="'+(i===selected)+'">'+['Ср','Чт','Пт','Сб','Вс','Пн','Вт'][i]+'<b>'+date(delivery(data.cycle,i))+'</b></button>').join('')+'</div>'+
+       '<div class="wg-head"><h3>'+when+'</h3><button type="button" id="wg-copy">Скопировать день</button><button type="button" id="wg-week-copy">Вся неделя</button></div>'+
+       '<small>21:00 по Якутску · каждая строка — один подарок за 2 500.</small>'+
+       '<ol class="wg-list">'+slots.map(([name,why],i)=>'<li><span>'+(i+1)+'</span><strong>'+safe(name)+'</strong><b class="wg-tag">'+safe(why)+'</b></li>').join('')+'</ol>'+
+       '<p class="muted">Резерв и подарки союзникам выдавайте после уточнения имён. Отправка в игре выполняется вручную.</p>';
+      body.querySelectorAll('[data-day]').forEach(bt=>bt.onclick=()=>{selected=Number(bt.dataset.day);displayDays()});
+      $('wg-week-copy').onclick=$('wg-copy').onclick=async ev=>{
+        const text=ev.currentTarget.id==='wg-week-copy'?['🎁 TOP KING · 14:00 GMT+2 (21:00 по Якутску)','Ежедневно 12 подарков по 2 500. Каждая строка — один подарок.',...Array.from({length:7},(_,i)=>'\n'+date(delivery(data.cycle,i))+' · 14:00 GMT+2\n'+data.queue.slice(i*12,i*12+12).map(([n,w],j)=>(j+1)+'. '+n+' — '+w).join('\n')),'\nВсего 84 подарка. Резерв и союзников выдаём после уточнения имён.'].join('\n'):['Top King · '+when,'12 подарков по 2 500',...slots.map(([n,w],i)=>(i+1)+'. '+n+' — '+w)].join('\n');
+        const b=ev.currentTarget;
+        try{await navigator.clipboard.writeText(text);b.textContent='Скопировано'}catch{
+          let field=$('wg-text');if(!field){field=document.createElement('textarea');field.id='wg-text';field.readOnly=true;b.parentElement.after(field)}
+          field.value=text;field.select();b.textContent='Скопируйте текст ниже'
+        }
+      };
+    }
+    function displayScores(){
+      body.innerHTML=stats([['Игроков',data.rows.length],['Допущено',data.passed],['За вклад',data.rows.reduce((s,v)=>s+v.gifts,0)]])+
+       '<div class="wg-head"><input type="search" id="wg-find" placeholder="Поиск по нику" aria-label="Поиск по нику"><select id="wg-filter" aria-label="Фильтр"><option value="all">Все участники</option><option value="circle">За первый круг</option><option value="zero">Без подарков</option><option value="bonus">Два и более</option></select></div>'+
+       '<small>Нажмите на игрока, чтобы увидеть расчёт. Подарки офицерам учтены отдельно в графике.</small><div id="wg-members"></div>';
+      function list(){
+        const word=$('wg-find').value.trim().toLowerCase(),filter=$('wg-filter').value;
+        const rows=data.rows.filter(x=>x.name.toLowerCase().includes(word)&&(filter==='all'||filter==='circle'&&x.circle||filter==='zero'&&!x.gifts||filter==='bonus'&&x.gifts>1));
+        $('wg-members').innerHTML=rows.map(x=>'<details><summary><span>'+x.rank+'</span><strong>'+safe(x.name)+'<small>'+fmt(x.points)+' очк. · '+fmt(x.ksp)+' КСП'+(x.manual?' вручную':'')+(x.circle?' · 1-й круг':'')+'</small></strong><div class="wg-tag">'+fmt(x.score,2)+' б.<small class="'+(!x.gifts?'wg-no':'')+'">'+x.gifts+' 🎁</small></div></summary><p>'+
+          'Сила '+fmt(x.power)+' · цель '+fmt(x.goal)+' · выполнено '+fmt(100*x.points/x.goal,1)+'%<br>Гаражный кооператив '+fmt(x.district[0])+' · Тихие дворы '+fmt(x.district[1])+
+          '<br>За цель '+fmt(x.parts[0],2)+' / 60 · за очки '+fmt(x.parts[1],2)+' / 20 · за КСП '+fmt(x.parts[2],2)+' / 20'+
+          (data.strict?'<br>Минимум '+fmt(x.minimum)+' очков и 120 КСП. Осталось '+fmt(Math.max(0,x.minimum-x.points))+' очков и '+(x.ksp==null?'уточнить КСП':fmt(Math.max(0,120-x.ksp))+' КСП'):'')+
+          (x.circle?'<br>Первый круг · '+x.circle+' · дополнительный подарок':'')+
+          (x.reason.length?'<br><b class="wg-no">'+safe(x.reason.join(' · '))+'</b>':'')+'</p></details>').join('')||'<p>Совпадений нет.</p>'
+      }
+      $('wg-find').oninput=list;$('wg-filter').onchange=list;list();
+    }
+    function render(){
+      if(!data)return;
+      document.querySelectorAll('[data-wg]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.wg===view)));
+      const t=data.cycle;
+      state.textContent='Очки Москвы за '+date(t)+' – '+date(t+7*day)+' · данные на '+date(data.at,{hour:'2-digit',minute:'2-digit'})+' по Якутску. '+
+       (data.priority.length?'КСП по датам 9–15 декабря с четырьмя ручными значениями. ':'КСП '+date(t-day)+' 21:00 – '+date(t+6*day)+' 21:00 по Якутску. ')+
+       (data.uncertain?'Есть покупки понедельника без времени. Для них требуется уточнение. ':'')+
+       (data.preview?'Предварительно. Список будет зафиксирован во вторник в 18:00 по Якутску. ':'Список зафиксирован. ')+(data.rows.some(x=>x.ksp==null)?'При пропусках КСП распределение предварительное.':'');
+      if(view==='days'&&data.preview){body.innerHTML='<p class="wg-info">График выдачи будет доступен '+date(data.deadline)+' в 18:00 по Якутску. До этого можно посмотреть расчёт.</p>';return}
+      if(view==='days')return displayDays();
+      if(view==='scores')return displayScores();
+      const offers=data.limit?.offers;
+      body.innerHTML='<h3>Как распределяются 84 подарка</h3><p class="wg-info">70 за вклад · 10 офицерский фонд · 4 союзникам.<br>1 250 в час × 24 часа = 30 000. За сутки накапливается 12 подарков по 2 500.</p>'+
+       (data.priority.length?'<p>16–22 декабря каждый участник получает один подарок. Дополнительно 12 участникам за первый круг и 10 лучшим из остальных.</p>':'')+
+       '<p><b>С 15 декабря 2026 года, 21:01 по Якутску</b> нужны минимум 120 КСП и 30% личной цели. Если хотя бы один порог не выполнен, за вклад начисляется 0. Все 70 подарков идут по очереди допущенным игрокам, начиная с первого места. При нехватке данных расчёт предварительный.</p>'+
+       '<p>Неделя КСП идёт с понедельника 21:00 до следующего понедельника 21:00 по Якутску. Покупка ровно в 21:00 относится к новой неделе. Новый список формируется каждый вторник в 18:00 по Якутску по последнему доступному результату турнира к этому времени. Первый период КСП — 14–21 декабря.</p>'+
+       '<p class="wg-info">До 60 баллов за выполнение личной цели, до 20 за долю от очков лидера и до 20 за покупку 240 КСП. Личная цель равна 1 900 000 × √(сила / 400 млн), максимум 1 900 000. При равном балле выше тот, кто набрал больше очков.</p>'+
+       '<h3>Сколько КСП можно купить</h3><p>'+ (offers?'По последней выборке из каталога '+date(data.limit.at)+' сумма личных лимитов за неделю составляет '+fmt(offers.reduce((v,[q,n,d])=>v+q*n*d,0))+' КСП. Расчёт по лотам — '+offers.map(v=>v.join(' × ')).join(' + ')+'. Бонусы и доступ к лотам могут различаться.':'Ждём данные о лимитах личных лотов из магазина игры.')+' В прежней истории ТК рекорд за календарную неделю — 670 КСП. Точное время старых покупок не сохранилось.</p>';
+    }
+    async function open(chosen=''){
+      const id=++sequence;
+      state.textContent='Загружаем данные клана…';data=null;body.replaceChildren();
+      try{
+        const result=await request('/weekly-gifts'+(chosen?'?cycle='+encodeURIComponent(chosen):''));
+        if(id!==sequence)return;
+        data=result;
+        cycle.innerHTML=data.cycles.slice().reverse().map(t=>'<option value="'+t+'">'+(data.ready.includes(t)?'':'Прогноз · ')+date(delivery(t,0))+' – '+date(delivery(t,6),{year:'numeric'})+'</option>').join('');
+        cycle.value=String(data.cycle);
+        if(data.preview)view='scores';
+        selected=Math.min(6,Math.max(0,Math.floor((Date.now()/1000+14*3600-delivery(data.cycle,0))/day)));
+        render()
+      }catch{if(id===sequence)state.textContent='Не удалось загрузить расчёт. Нажмите «Обновить».'}
+    }
+    $('wg-refresh').onclick=()=>open(cycle.value);cycle.onchange=()=>open(cycle.value);
+    document.querySelectorAll('[data-wg]').forEach(b=>b.onclick=()=>{view=b.dataset.wg;render()});
+    return {open}
+  })();
   let activityData=null;
   const activityToday=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Yakutsk',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   function activityWeekMonday(year,number){
@@ -2483,14 +2598,14 @@
     const year=Number($('activity-year').value),week=$('activity-week'),selected=week.value;
     const count=activityWeekIdentity(year+'-12-28').number;
     week.innerHTML=Array.from({length:count},(_,i)=>{
-      const monday=activityWeekMonday(year,i+1),end=new Date(monday+'T00:00:00Z');end.setUTCDate(end.getUTCDate()+6);
-      return '<option value="'+monday+'">'+(i+1)+'-я неделя · '+monday+' — '+end.toISOString().slice(0,10)+'</option>';
+      const monday=activityWeekMonday(year,i+1),end=new Date(monday+'T00:00:00Z');end.setUTCDate(end.getUTCDate()+(monday>='2026-12-14'?7:6));
+      return '<option value="'+monday+'">'+(i+1)+'-я неделя · '+monday+' — '+end.toISOString().slice(0,10)+(monday>='2026-12-14'?' • 21:00':'')+'</option>';
     }).join('');
     if([...week.options].some(o=>o.value===selected))week.value=selected;
   }
   function activityInitWeeks(){
     if($('activity-year').options.length)return;
-    const current=activityWeekIdentity(activityToday());
+    const current=activityWeekIdentity(Date.now()>=1797249600000?new Date(Date.now()-12*3600000).toISOString().slice(0,10):activityToday());
     $('activity-year').innerHTML=Array.from({length:11},(_,i)=>current.year-5+i).map(y=>'<option value="'+y+'">'+y+'</option>').join('');
     $('activity-year').value=String(current.year);activityWeekOptions();
     $('activity-week').value=activityWeekMonday(current.year,current.number);
@@ -2514,14 +2629,14 @@
       $('activity-publish').title=!activityData.telegram_ready?'Тема Telegram ещё не настроена':!activityData.can_publish?'Публикация доступна владельцу и участникам с полным доступом':'Публикация в настроенную тему группы';
       $('activity-player').innerHTML=activityData.players.map(p=>'<option value="'+safe(p.player_id)+'">'+safe(p.nickname)+'</option>').join('');
       $('activity-day').value=activityToday();
-      $('activity-message').textContent=activityWeekIdentity(activityData.week).number+'-я неделя '+$('activity-year').value+' · '+activityData.days[0]+' — '+activityData.days[6]+'. Участников: '+activityData.players.length;
+      $('activity-message').textContent=activityWeekIdentity(activityData.week).number+'-я неделя '+$('activity-year').value+' · '+activityData.days[0]+' — '+(activityData.week>='2026-12-14'?new Date(Date.parse(activityData.week)+604800000).toISOString().slice(0,10)+' · КСП 21:00 (Якутск)':activityData.days[6])+'. Участников: '+activityData.players.length;
     }catch(e){$('activity-message').textContent='Не удалось загрузить активность: '+e.message;}
   }
   function activityReport(reminders=false){
     if(!activityData)return;
     const raw=$('activity-min').value,minimum=raw===''?null:Number(raw);
     if(reminders&&(minimum===null||!Number.isFinite(minimum)||minimum<0)){$('activity-message').textContent='Укажите минимум очков за неделю.';return;}
-    const lines=[(reminders?'Напоминания':'Недельный отчёт клана')+' · '+activityWeekIdentity(activityData.week).number+'-я неделя '+activityWeekIdentity(activityData.week).year+' · '+activityData.days[0]+' — '+activityData.days[6],'Источник: история навыков игры / ручной учёт. История может быть неполной; пропуски не считаются нулями.'];
+    const lines=[(reminders?'Напоминания':'Недельный отчёт клана')+' · '+activityWeekIdentity(activityData.week).number+'-я неделя '+activityWeekIdentity(activityData.week).year+' · '+activityData.days[0]+' — '+(activityData.week>='2026-12-14'?new Date(Date.parse(activityData.week)+604800000).toISOString().slice(0,10)+' · КСП 21:00 (Якутск)':activityData.days[6]),'Источник: история навыков игры / ручной учёт. История может быть неполной; пропуски не считаются нулями.'];
     let incomplete=0,listed=0;
     for(const p of activityData.players){
       const rows=activityData.days.map(d=>p.days[d]);
@@ -2585,6 +2700,7 @@
     }
     if(name==='clan-shop')loadClanShop();
     if(name==='activity')loadActivity();
+    if(name==='weekly-gifts')weeklyGifts.open();
     if(name==='rewards')window.hkRewardQueue?.open();
     if(name==='site-stats')loadSiteStats();
     if(name==='districts')window.hkDistrictCabinet?.open(request,currentPitCapacityManage);else window.hkDistrictCabinet?.close();
@@ -2596,7 +2712,7 @@
     if(event.target.closest('[data-open-player-stats]'))setCabTab('players');
   });
 
-  const siteScriptVersion='1.18.330';
+  const siteScriptVersion='1.18.331';
   function siteScriptNewer(version){
     if(!/^\d+\.\d+\.\d+$/.test(version||''))return false;
     const remote=version.split('.').map(Number),local=siteScriptVersion.split('.').map(Number);
@@ -3074,6 +3190,7 @@
       else if(requested==='players')setCabTab('players',false);
       else if(requested==='clan-shop')setCabTab('clan-shop',false);
       else if(requested==='activity')setCabTab('activity',false);
+      else if(requested==='weekly-gifts')setCabTab('weekly-gifts',false);
       else if(requested==='rewards')setCabTab('rewards',false);
       else if(requested==='site-stats')setCabTab('site-stats',false);
       else if(requested==='districts')setCabTab('districts',false);
