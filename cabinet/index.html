@@ -613,6 +613,13 @@
     #gifts details p,#gifts .wg-info{padding:13px;line-height:1.6}
     #gifts .wg-no{color:#ffaaa2}
     #gifts .wg-tag b{font-size:16px}
+    #gifts .wg-list li.wg-done{background:#122c25}
+    #gifts .wg-done strong,#gifts .wg-done .wg-tag{color:#91e7bd}
+    #gifts button.wg-mark{color:#ffe0a2;border-color:#956a30;min-width:82px}
+    #gifts .wg-done button.wg-mark{background:#184437;color:#adf6d5;border-color:#347a62}
+    #gifts button:disabled{opacity:.55;cursor:default}
+    #gifts #wg-save-msg:empty{display:none}
+    #gifts .wg-progress{margin:8px 0;color:#a6e9c3;font-size:14px;font-weight:700}
     #gifts small+.wg-head{margin-top:10px}
     #gifts .wg-figures small{font-size:clamp(11px,3vw,13px)}
     #gifts details p{margin:0}
@@ -2524,7 +2531,7 @@
         else if(name==='Резерв')reserve++;
         else if(!players.has(name)||reason==='Нет допущенных')unassigned++;
         else{
-          players.get(name).push({day:Math.floor(index/12),reason});
+          players.get(name).push({day:Math.floor(index/12),reason,done:data.issued?.includes(index)});
           assigned++;
         }
       });
@@ -2532,16 +2539,65 @@
       const extra=['Расход за неделю — '+fmt(data.queue.length*2500),reserve?'В резерве — '+reserve:'',unassigned?'Без назначения — '+unassigned:''].filter(Boolean);
       return {players,summary:figures+'<small>'+extra.join(' · ')+'</small>'};
     }
+    async function recordDelivery(indices,issued){
+      const current=data;
+      const label=date(delivery(current.cycle,Math.floor(indices[0]/12)));
+      if(!issued&&!confirm('Снять отметку о выдаче за '+label+' у '+current.queue[indices[0]][0]+'?'))return;
+      if(indices.length>1&&!confirm('Отметить все оставшиеся подарки за '+label+' как выданные ('+indices.length+')?'))return;
+      current.saving=true;
+      body.querySelectorAll('[data-issue],#wg-issue-day').forEach(button=>button.disabled=true);
+      try{
+        const result=await request('/weekly-gifts/issued',{method:'POST',body:JSON.stringify({
+          cycle:current.cycle,delivery_version:current.delivery_version,slots:indices,issued
+        })});
+        if(!result.ok||result.cycle!==current.cycle||!Array.isArray(result.issued))throw Error();
+        current.issued=result.issued;
+        current.delivery_version=result.delivery_version;
+        current.issueError='';
+      }catch(e){
+        current.issueError=e.status===409?'График или отметки изменились. Нажмите «Обновить» и проверьте выдачу.':
+          e.status===403?'Недостаточно прав для отметки выдачи.':'Сохранение не подтверждено. Нажмите «Обновить» и проверьте выдачу.';
+      }finally{
+        current.saving=false;
+        if(current===data&&view==='days')displayDays(summarizeWeek());
+      }
+    }
     function displayDays(week){
       const slots=data.queue.slice(selected*12,selected*12+12);
+      const issued=new Set(data.issued||[]);
+      const start=selected*12;
+      const dayCount=slots.filter((_,i)=>issued.has(start+i)).length;
+      const manageable=data.can_manage&&data.delivery_version;
+      const assigned=name=>name!=='Резерв'&&name!=='Не распределено';
+      const remaining=slots.map((_,i)=>start+i).filter(i=>!issued.has(i)&&assigned(data.queue[i][0]));
+      const disabled=data.saving||data.issueError?' disabled':'';
+      function slotRow([name,why],i){
+        const index=start+i,done=issued.has(index);
+        const label=done?'✓ Выдано':'Выдано';
+        const control=manageable&&assigned(name)
+          ? '<button type="button" class="wg-mark" data-issue="'+index+'" aria-pressed="'+done+'" aria-label="'+
+            (done?'Снять отметку':'Выдано')+' · № '+(i+1)+' · '+safe(name)+'"'+disabled+'>'+label+'</button>'
+          : '<span class="wg-tag">'+(done?label:assigned(name)?'Ожидает':'—')+'</span>';
+        return '<li class="'+(done?'wg-done':'')+'"><span>'+(i+1)+'</span><strong>'+safe(name)+
+          '<small>'+safe(why)+(week.players.has(name)?' · За неделю — '+week.players.get(name).length+' 🎁':'')+'</small></strong>'+control+'</li>';
+      }
       const pending=data.queue.some(([n])=>n==='Резерв')?'Резерв и подарки союзникам':'Подарки союзникам';
       const when=date(delivery(data.cycle,selected),{year:'numeric'})+' · 14:00 GMT+2';
       body.innerHTML=week.summary+
        '<div class="wg-head">'+Array.from({length:7},(_,i)=>'<button class="wg-day" type="button" data-day="'+i+'" aria-pressed="'+(i===selected)+'">'+['Ср','Чт','Пт','Сб','Вс','Пн','Вт'][i]+'<b>'+date(delivery(data.cycle,i))+'</b></button>').join('')+'</div>'+
        '<div class="wg-head"><h3>'+when+'</h3><button type="button" id="wg-copy">Скопировать день</button><button type="button" id="wg-week-copy">Вся неделя</button></div>'+
        '<small>21:00 по Якутску · за день '+slots.length+' × 2 500 = '+fmt(slots.length*2500)+'. Каждая строка — один подарок.</small>'+
-       '<ol class="wg-list">'+slots.map(([name,why],i)=>'<li><span>'+(i+1)+'</span><strong>'+safe(name)+(week.players.has(name)?'<small>За неделю — '+week.players.get(name).length+' 🎁</small>':'')+'</strong><b class="wg-tag">'+safe(why)+'</b></li>').join('')+'</ol>'+
-       '<p class="muted">'+pending+' выдавайте после уточнения имён. Отправка в игре выполняется вручную.</p>';
+       '<div class="wg-head wg-progress"><span>Выдано за день '+dayCount+' из '+slots.length+' · за неделю '+issued.size+' из '+data.queue.length+'</span>'+
+       (manageable&&remaining.length?'<button type="button" id="wg-issue-day"'+disabled+'>Отметить оставшиеся ('+remaining.length+')</button>':'')+'</div>'+
+       '<small>Подарки отправляются вручную в игре. '+(manageable?'Повторное нажатие снимает отметку после подтверждения.':'Отметки ставят управляющие наградами.')+'</small>'+
+       '<p class="wg-no" id="wg-save-msg" role="alert">'+safe(data.issueError||'')+'</p>'+
+       '<ol class="wg-list">'+slots.map(slotRow).join('')+'</ol>'+
+       '<p class="muted">'+pending+' выдавайте после уточнения имён.</p>';
+      body.querySelectorAll('[data-issue]').forEach(button=>button.onclick=()=>{
+        const i=Number(button.dataset.issue);
+        recordDelivery([i],!issued.has(i));
+      });
+      if($('wg-issue-day'))$('wg-issue-day').onclick=()=>recordDelivery(remaining,true);
       body.querySelectorAll('[data-day]').forEach(bt=>bt.onclick=()=>{selected=Number(bt.dataset.day);displayDays(week)});
       $('wg-week-copy').onclick=$('wg-copy').onclick=async ev=>{
         const text=ev.currentTarget.id==='wg-week-copy'?['🎁 TOP KING · 14:00 GMT+2 (21:00 по Якутску)','Ежедневно 12 подарков по 2 500. Каждая строка — один подарок.',...Array.from({length:7},(_,i)=>'\n'+date(delivery(data.cycle,i))+' · 14:00 GMT+2\n'+data.queue.slice(i*12,i*12+12).map(([n,w],j)=>(j+1)+'. '+n+' — '+w).join('\n')),'\nВсего за неделю — '+data.queue.length+' 🎁. '+pending+' выдаём после уточнения имён.'].join('\n'):['Top King · '+when,'12 подарков по 2 500',...slots.map(([n,w],i)=>(i+1)+'. '+n+' — '+w)].join('\n');
@@ -2554,7 +2610,7 @@
     }
     function displayScores(week){
       const members=data.rows.map(row=>({...row,awards:week.players.get(row.name)}));
-      const breakdown=awards=>awards.map(a=>date(delivery(data.cycle,a.day))+' · '+safe(a.reason)).join('<br>');
+      const breakdown=awards=>awards.map(a=>date(delivery(data.cycle,a.day))+' · '+safe(a.reason)+(a.done?' · ✓ Выдано':'')).join('<br>');
       body.innerHTML=week.summary+
        '<small>Игроков — '+members.length+' · допущено за вклад — '+data.passed+' · подарков за вклад — '+members.reduce((s,v)=>s+v.gifts,0)+'</small>'+
        '<div class="wg-head"><input type="search" id="wg-find" placeholder="Поиск по нику" aria-label="Поиск по нику"><select id="wg-filter" aria-label="Фильтр"><option value="all">Все участники</option><option value="circle">За первый круг</option><option value="zero">Без подарков</option><option value="bonus">Два и более</option></select></div>'+
