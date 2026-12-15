@@ -2,7 +2,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const script=fs.readFileSync(require("node:path").join(__dirname,"../baseline/topking/HamsterKingMobile.current.user.js"),"utf8");
 const code=script.slice(script.indexOf("const tkWeeklyClan="),script.indexOf("async function syncClanActivityAutomatic("))
 const run=new Function('apiJson','clanSkillsServerJson','licenseState','hkRunner','recordDiagnostic',`
- const hkFullyClosed=false,apiHeaders={Authorization:true},playerIdentity=v=>v.id,playerDocument={player:{id:"me"}},document={hidden:false},gameRetryDelay=async()=>{},clanSkillScanning=false,clanActivityAutoBusy=false,log=()=>{},either=x=>x,setTimeout=()=>1;
+ const tkBranchBusy=false,hkFullyClosed=false,apiHeaders={Authorization:true},playerIdentity=v=>v.id,playerDocument={player:{id:"me"}},document={hidden:false},gameRetryDelay=async()=>{},clanSkillScanning=false,clanActivityAutoBusy=false,log=()=>{},either=x=>x,setTimeout=()=>1;
  ${code}
  return syncTkWeekly()
 `);
