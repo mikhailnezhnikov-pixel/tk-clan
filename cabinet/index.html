@@ -2512,16 +2512,17 @@
     const stats=items=>'<div class="wg-figures">'+items.map(([name,value])=>'<div><small>'+name+'</small><b>'+value+'</b></div>').join('')+'</div>';
     function displayDays(){
       const slots=data.queue.slice(selected*12,selected*12+12);
+      const pending=data.queue.some(([n])=>n==='Резерв')?'Резерв и подарки союзникам':'Подарки союзникам';
       const when=date(delivery(data.cycle,selected),{year:'numeric'})+' · 14:00 GMT+2';
       body.innerHTML=stats([['В неделю','84'],['В день','12'],['Расход в день','30 000']])+
        '<div class="wg-head">'+Array.from({length:7},(_,i)=>'<button class="wg-day" type="button" data-day="'+i+'" aria-pressed="'+(i===selected)+'">'+['Ср','Чт','Пт','Сб','Вс','Пн','Вт'][i]+'<b>'+date(delivery(data.cycle,i))+'</b></button>').join('')+'</div>'+
        '<div class="wg-head"><h3>'+when+'</h3><button type="button" id="wg-copy">Скопировать день</button><button type="button" id="wg-week-copy">Вся неделя</button></div>'+
        '<small>21:00 по Якутску · каждая строка — один подарок за 2 500.</small>'+
        '<ol class="wg-list">'+slots.map(([name,why],i)=>'<li><span>'+(i+1)+'</span><strong>'+safe(name)+'</strong><b class="wg-tag">'+safe(why)+'</b></li>').join('')+'</ol>'+
-       '<p class="muted">Резерв и подарки союзникам выдавайте после уточнения имён. Отправка в игре выполняется вручную.</p>';
+       '<p class="muted">'+pending+' выдавайте после уточнения имён. Отправка в игре выполняется вручную.</p>';
       body.querySelectorAll('[data-day]').forEach(bt=>bt.onclick=()=>{selected=Number(bt.dataset.day);displayDays()});
       $('wg-week-copy').onclick=$('wg-copy').onclick=async ev=>{
-        const text=ev.currentTarget.id==='wg-week-copy'?['🎁 TOP KING · 14:00 GMT+2 (21:00 по Якутску)','Ежедневно 12 подарков по 2 500. Каждая строка — один подарок.',...Array.from({length:7},(_,i)=>'\n'+date(delivery(data.cycle,i))+' · 14:00 GMT+2\n'+data.queue.slice(i*12,i*12+12).map(([n,w],j)=>(j+1)+'. '+n+' — '+w).join('\n')),'\nВсего 84 подарка. Резерв и союзников выдаём после уточнения имён.'].join('\n'):['Top King · '+when,'12 подарков по 2 500',...slots.map(([n,w],i)=>(i+1)+'. '+n+' — '+w)].join('\n');
+        const text=ev.currentTarget.id==='wg-week-copy'?['🎁 TOP KING · 14:00 GMT+2 (21:00 по Якутску)','Ежедневно 12 подарков по 2 500. Каждая строка — один подарок.',...Array.from({length:7},(_,i)=>'\n'+date(delivery(data.cycle,i))+' · 14:00 GMT+2\n'+data.queue.slice(i*12,i*12+12).map(([n,w],j)=>(j+1)+'. '+n+' — '+w).join('\n')),'\nВсего 84 подарка. '+pending+' выдаём после уточнения имён.'].join('\n'):['Top King · '+when,'12 подарков по 2 500',...slots.map(([n,w],i)=>(i+1)+'. '+n+' — '+w)].join('\n');
         const b=ev.currentTarget;
         try{await navigator.clipboard.writeText(text);b.textContent='Скопировано'}catch{
           let field=$('wg-text');if(!field){field=document.createElement('textarea');field.id='wg-text';field.readOnly=true;b.parentElement.after(field)}
