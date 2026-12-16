@@ -33,6 +33,18 @@
     .message.bad{color:var(--bad)}
     .message.good{color:var(--good)}
 
+    #support-tab[hidden],#support-log [hidden]{display:none!important}
+    #support-log .support-tools{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 0}
+    #support-log .support-tools :is(input,select){border-radius:11px;border:1px solid #ffffff26;color:#eee;background:#16191f;padding:9px 13px;min-width:0;width:auto;font:inherit}
+    #support-log .support-tools input{flex:1 1 175px}
+    #support-log .support-tools button{min-height:42px}
+    #support-log .support-head,#support-log .support-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:12px;padding:13px 10px;border-bottom:1px solid #ffffff13;overflow-wrap:anywhere}
+    #support-log .support-head{margin-top:12px;color:#edce90;font-weight:700;background:#ffca6c0a;font-size:13px}
+    #support-log .support-row small{display:block;color:var(--muted);font-size:12px;margin:3px 0}
+    #support-log :is(.support-head,.support-row)>:last-child{text-align:right;font-variant-numeric:tabular-nums}
+    #support-more{margin-top:18px}
+    @media(max-width:520px){#support-log .support-tools input{flex-basis:100%}#support-log .support-tools select{flex:1;padding:7px}#support-log .support-row{font-size:14px}}
+
     .cab-tabs{position:sticky;top:calc(var(--header) + 10px);z-index:20;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:8px;margin:0 0 18px;padding:7px;border:1px solid rgba(255,255,255,.09);border-radius:17px;background:rgba(8,11,16,.82);backdrop-filter:blur(18px) saturate(130%);-webkit-backdrop-filter:blur(18px) saturate(130%);box-shadow:0 16px 44px rgba(0,0,0,.18)}
     .cab-tab-group{min-width:0;display:flex;align-items:center;gap:5px;padding:3px;border:1px solid rgba(255,255,255,.055);border-radius:13px;background:rgba(255,255,255,.018)}
     .cab-tab-group-label{flex:0 0 auto;padding:0 7px;color:#727c89;font-size:10px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
@@ -684,6 +696,7 @@
           <button class="cab-tab" type="button" data-cab-tab="maps" hidden>Карты</button>
           <button class="cab-tab" type="button" data-cab-tab="districts">Округа</button>
           <button class="cab-tab" type="button" data-cab-tab="weekly-gifts">Подарки</button>
+          <button class="cab-tab" type="button" id="support-tab" data-cab-tab="support" hidden>Поддержка</button>
           <button class="cab-tab" type="button" data-cab-tab="site-stats">Посещения</button>
           <button class="cab-tab" type="button" data-cab-tab="install">Установка</button>
         </div>
@@ -709,7 +722,7 @@
           <label>Неделя <select id="activity-week" aria-label="Номер недели"></select></label>
           <button type="button" id="activity-refresh">Обновить</button>
           <label>Минимум купленных очков клана за неделю <input id="activity-min" type="number" min="0" placeholder="Например, 120"></label>
-          <p class="muted">HK собирает КСП и прокачку навыков отдельно, каждый день с 20:00 по Якутску. Если игра закрыта, сбор начнётся при следующем запуске HK в игре. Повторная загрузка тех же покупок не увеличивает сумму. С 14 декабря неделя КСП начинается в понедельник в 21:00 по Якутску. Время граничных покупок уточняется по данным HK 1.18.339.</p>
+          <p class="muted">HK собирает КСП и прокачку навыков отдельно, каждый день с 20:00 по Якутску. Если игра закрыта, сбор начнётся при следующем запуске HK в игре. Повторная загрузка тех же покупок не увеличивает сумму. С 14 декабря неделя КСП начинается в понедельник в 21:00 по Якутску. Время граничных покупок уточняется по данным HK 1.18.340.</p>
           <div style="overflow:auto"><table><thead id="activity-head"></thead><tbody id="activity-body"></tbody></table></div>
           <fieldset id="activity-editor" hidden><legend>Ручной ввод за день (не накопительный итог)</legend>
             <select id="activity-player" aria-label="Участник"></select>
@@ -1117,6 +1130,27 @@
         </article>
       </section>
 
+      <section class="cab-panel" data-cab-panel="support" hidden>
+        <article class="card cab-card wide" id="support-log">
+          <div class="card-kicker">Только для владельца</div>
+          <h2>Поддержка скрипта</h2>
+          <p class="stats-sub">Здесь отмечены игроки, которые подтвердили перевод после распознавания чека. Поступление денег нужно сверить с банком.</p>
+          <div class="support-tools">
+            <input id="support-search" type="search" placeholder="Ник или ID игрока" aria-label="Поиск по нику или ID">
+            <select id="support-period" aria-label="Период подтверждений">
+              <option value="0">За всё время</option><option value="30">За 30 дней</option><option value="7">За 7 дней</option>
+            </select>
+            <button type="button" class="button ghost" id="support-refresh">Обновить</button>
+          </div>
+          <div id="support-info" role="status" class="message"></div>
+          <div class="support-head"><span>Игрок и ID</span><span>Подтверждение · Якутск</span></div>
+          <div id="support-list"></div>
+          <button type="button" id="support-more" class="button ghost" hidden>Загрузить ещё</button>
+          <p class="stats-sub">Время отметки берётся с устройства игрока и показано по Якутску (UTC+9). Скриншоты и суммы в журнал не передаются.</p>
+        </article>
+      </section>
+
+
       <section class="cab-panel" data-cab-panel="site-stats" hidden>
         <article class="card cab-card wide">
           <div class="site-analytics-head">
@@ -1261,6 +1295,7 @@
   let session='';
   if(!window.TKClanMiniApp?.active){try{session=localStorage.getItem(TOKEN_KEY)||''}catch{}}
   function setSession(value){
+    if(value!==session)supportLog.clear();
     session=value||'';
     // Mini App tokens stay in memory and cannot leak across Telegram accounts.
     if(window.TKClanMiniApp?.active)return;
@@ -2788,7 +2823,59 @@
     try{await request('/activity/set',{method:'POST',body:JSON.stringify({...player,day:$('activity-day').value,points:$('activity-points').value,ksp:$('activity-ksp').value})});await loadActivity();}
     catch(e){$('activity-message').textContent='Не сохранено: '+e.message;}finally{button.disabled=false;}
   };
+  const supportLog=(()=>{
+    const tab=$('support-tab'),info=$('support-info'),list=$('support-list'),search=$('support-search'),period=$('support-period'),more=$('support-more');
+    const date=new Intl.DateTimeFormat('ru-RU',{timeZone:'Asia/Yakutsk',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+    let rows=[],cursor=null,identity='',generation=0,busy=false;
+    function clear(){
+      generation++;identity='';rows=[];cursor=null;busy=false;
+      search.value='';period.value='0';more.hidden=tab.hidden=true;
+      list.replaceChildren();info.textContent='';$('support-refresh').disabled=false;
+    }
+    function access(member){
+      const id=member.support_owner===true&&member.telegram_id?String(member.telegram_id):'';
+      if(identity!==id)clear();
+      identity=id;tab.hidden=!id;
+      if(!id&&tab.classList.contains('active'))setCabTab('overview');
+    }
+    function draw(){
+      if(!identity)return;
+      const q=search.value.toLowerCase().trim(),after=period.value==='0'?0:Date.now()-Number(period.value)*86400000;
+      const filtered=rows.filter(r=>r.confirmed_ms>=after&&(r.nickname.toLowerCase().includes(q)||r.player_id.includes(q))).sort((a,b)=>b.confirmed_ms-a.confirmed_ms);
+      info.textContent=filtered.length?'Игроков — '+new Set(filtered.map(r=>r.player_id)).size+' · Подтверждений — '+filtered.length+(cursor?' · показана часть записей':''):rows.length?'Совпадений среди загруженных записей нет.':'Подтверждений пока нет.';
+      list.replaceChildren();
+      for(const row of filtered){
+        const line=document.createElement('div'),who=document.createElement('div'),id=document.createElement('small'),stamp=document.createElement('time');
+        line.className='support-row';
+        who.textContent=row.nickname;id.textContent='ID '+row.player_id;who.append(id);
+        stamp.dateTime=new Date(row.confirmed_ms).toISOString();stamp.textContent=date.format(row.confirmed_ms);
+        line.append(who,stamp);list.append(line);
+      }
+      more.hidden=!cursor;
+    }
+    async function open(append=false){
+      if(!identity||busy||!session)return;
+      const current=++generation;
+      busy=true;more.disabled=$('support-refresh').disabled=true;info.textContent='Загружаю подтверждения…';
+      try{
+        const data=await request('/support-confirmations'+(append&&cursor?'?before='+cursor:''));
+        if(current!==generation)return;
+        if(!data.ok||!Array.isArray(data.rows))throw Error();
+        rows=append?rows.concat(data.rows):data.rows;cursor=data.before;draw();
+      }catch(e){
+        if(current!==generation)return;
+        if(e.status===401||e.status===403){clear();setCabTab('overview');return}
+        info.textContent='Не удалось обновить журнал. Повторите загрузку.';
+      }finally{if(current===generation){busy=false;more.disabled=$('support-refresh').disabled=false}}
+    }
+    search.oninput=period.onchange=draw;
+    $('support-refresh').onclick=()=>open();more.onclick=()=>open(true);
+    return {access,clear,open};
+  })();
+
   function setCabTab(name,syncUrl=true){
+    if(name==='support'&&$('support-tab').hidden)name='overview';
+    if(name==='support')supportLog.open();
     window.TKClanMiniApp?.onTab(name);
     document.querySelectorAll('[data-cab-tab]').forEach(btn=>btn.classList.toggle('active',btn.dataset.cabTab===name));
     document.querySelectorAll('[data-cab-panel]').forEach(panel=>panel.hidden=panel.dataset.cabPanel!==name);
@@ -2817,7 +2904,7 @@
     if(event.target.closest('[data-open-player-stats]'))setCabTab('players');
   });
 
-  const siteScriptVersion='1.18.339';
+  const siteScriptVersion='1.18.340';
   function siteScriptNewer(version){
     if(!/^\d+\.\d+\.\d+$/.test(version||''))return false;
     const remote=version.split('.').map(Number),local=siteScriptVersion.split('.').map(Number);
@@ -2934,6 +3021,7 @@
   });
 
   function showLogin(message='',bad=false){
+    supportLog.clear();
     $('login').classList.remove('hidden');
     $('dashboard').classList.add('hidden');
     setMessage('login-message',message,bad?'bad':'');
@@ -3259,6 +3347,7 @@
     $('dashboard').classList.remove('hidden');
 
     const m=data.member||{};
+    supportLog.access(m);
     currentPitCapacityManage=!!m.maps_manage;
     currentMapsAccess=true;
     const mapsTab=document.querySelector('[data-cab-tab="maps"]');
@@ -3297,6 +3386,7 @@
       else if(requested==='activity')setCabTab('activity',false);
       else if(requested==='weekly-gifts')setCabTab('weekly-gifts',false);
       else if(requested==='rewards')setCabTab('rewards',false);
+      else if(requested==='support')setCabTab('support',false);
       else if(requested==='site-stats')setCabTab('site-stats',false);
       else if(requested==='districts')setCabTab('districts',false);
     }
