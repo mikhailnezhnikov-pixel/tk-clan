@@ -618,16 +618,25 @@
     #gifts select[hidden]{display:none}
     #gifts .wg-tools input{flex:1 1 124px;min-width:0;cursor:text;font-size:16px;color:#fff}
     #gifts .wg-tools select{flex:1 1 132px;min-width:0}
-    #gifts #wg-goals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:10px}
+    #gifts #wg-goals{display:grid;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:10px}
     #gifts .wg-goal{min-width:0;padding:14px;background:#131a23;border:1px solid #303a47;border-radius:12px;font-variant-numeric:tabular-nums;--bar:#efc474}
     #gifts .wg-met{--bar:#86e2b2}
-    #gifts .wg-pair,#gifts .wg-threshold{display:flex;align-items:baseline;justify-content:space-between;gap:4px 8px}
+    #gifts .wg-pair{display:flex;align-items:baseline;justify-content:space-between;gap:4px 8px}
     #gifts .wg-pair>b,#gifts .wg-rest{color:var(--bar)}
     #gifts .wg-numbers,#gifts .wg-threshold{flex-wrap:wrap;margin-top:8px;color:#b4c3d6}
     #gifts .wg-numbers,#gifts .wg-rest{font-size:14px}
     #gifts .wg-numbers b{color:#f5f6fa;font-weight:600;white-space:nowrap}
     #gifts .wg-track{height:5px;border-radius:4px;background:#34404f;overflow:hidden;margin:9px 0}
     #gifts .wg-track>div{height:100%;background:var(--bar)}
+    #gifts .wg-goal .wg-score{color:#f3cd83;white-space:nowrap;font-size:15px}
+    #gifts .wg-place{font-size:13px;font-weight:600;color:#b4c3d6;white-space:nowrap;margin-right:3px}
+    #gifts .wg-check{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 6px;font-size:13px;color:#c5cfdf}
+    #gifts .wg-check+.wg-check{margin-top:5px}
+    #gifts .wg-ok{color:#86e2b2}
+    #gifts .wg-verdict{background:#0b111a;padding:7px 10px;border-radius:8px;margin-top:10px;font-weight:700}
+    #gifts .wg-breakdown summary{display:list-item;padding:9px 0 0;color:#f3cd83;font-size:13px;border:0}
+    #gifts .wg-breakdown[open]{margin:0;background:transparent}
+    #gifts .wg-breakdown p{padding:8px 0;font-size:13px;color:#c5cfdf}
     #gifts .wg-threshold{border-top:1px solid #303a47;padding-top:7px}
     @media(max-width:680px){
       #gifts #wg-nav{display:grid;grid-template-columns:1fr 1fr}
@@ -728,7 +737,7 @@
           <div class="wg-head"><h2>Подарки недели</h2><select id="wg-cycle" aria-label="Неделя выдачи"></select><select id="wg-tournament" aria-label="Неделя турнира" hidden></select><button type="button" id="wg-refresh">Обновить</button></div>
           <div class="wg-head" id="wg-nav">
             <button type="button" data-wg="days">Выдача по дням</button>
-            <button type="button" data-wg="goals">Цели игроков</button>
+            <button type="button" data-wg="goals">Цели и рейтинг</button>
             <button type="button" data-wg="scores">Итоги и расчёт</button>
             <button type="button" data-wg="rules">Правила</button>
           </div>
@@ -1317,7 +1326,7 @@
   let session='';
   if(!window.TKClanMiniApp?.active){try{session=localStorage.getItem(TOKEN_KEY)||''}catch{}}
   function setSession(value){
-    if(value!==session)supportLog.clear();
+    if(value!==session){supportLog.clear();weeklyGifts.clear()}
     session=value||'';
     // Mini App tokens stay in memory and cannot leak across Telegram accounts.
     if(window.TKClanMiniApp?.active)return;
@@ -2688,79 +2697,153 @@
         }
       };
     }
-    // The payout picker refers to the week AFTER the tournament. Keep its selection intact.
+    // The payout and tournament pickers cover different weeks.
     const tournament=$('wg-tournament');
-    // Anchor to the server's own tournament boundary, Tuesday 21:00 Yakutsk.
-    const currentTournament=()=>data.cycle+Math.floor(((data.now||Date.now()/1000)-data.cycle)/(7*day))*7*day;
+    let goalReport=null,goalBusy=false,followCurrent=true,timeOffset=0,signature='';
+    const currentTournament=()=>data.cycle+Math.floor(((Date.now()/1000+timeOffset)-data.cycle)/(7*day))*7*day;
     const goalPoints=row=>row.goal>0?Math.ceil(row.goal):null;
-    function displayGoals(report){
+    const nickKey=name=>name.normalize('NFKC').toLowerCase().trim().replace(/^\[[tт][kк]\]\s*/,'');
+    function pendingNames(report){
+      // A newer complete roster can include a newcomer before both district rankings arrive.
+      // Only accept a strict superset. Never infer scores, power or gifts from clan levels.
+      const snapshot=clanInfo.snapshot;
+      if(!report.preview||report.cycle!==currentTournament()||!snapshot||
+         !(snapshot.captured_at>report.at)||!Array.isArray(snapshot.overall)||
+         snapshot.overall.length!==snapshot.participants_count||snapshot.overall.length<=report.rows.length)return [];
+      const names=snapshot.overall.map(p=>String(p.nickname||'').trim());
+      const roster=new Set(names.map(nickKey)),ranked=new Set(report.rows.map(p=>nickKey(p.name)));
+      if(roster.has('')||roster.size!==names.length||ranked.size!==report.rows.length||
+         [...ranked].some(n=>!roster.has(n)))return [];
+      return names.filter(n=>!ranked.has(nickKey(n)));
+    }
+    function displayGoals(report,waiting){
       const strict=report.strict;
       const players=report.rows.map(row=>{
-        // Goals are fractional. Only whole points count, including at the 30% boundary.
-        const goal=goalPoints(row);
-        const minimum=row.minimum??(goal?Math.ceil(row.goal*.3):null);
+        const goal=goalPoints(row),minimum=row.minimum??(goal?Math.ceil(row.goal*.3):null);
         const known=goal!=null&&row.points!=null;
         const left=known?Math.max(0,goal-row.points):null;
         const pct=known?Math.floor(100*row.points/goal):null;
-        const below=strict&&(row.points!=null&&minimum!=null&&row.points<minimum||row.ksp!=null&&row.ksp<120);
-        const missing=!known||strict&&row.ksp==null;
-        return {...row,goal,minimum,left,pct,below,missing};
-      });
+        const minLeft=minimum!=null&&row.points!=null?Math.max(0,minimum-row.points):null;
+        const kspLeft=row.ksp==null?null:Math.max(0,120-row.ksp);
+        const below=strict&&(minLeft>0||kspLeft>0);
+        const missing=!known||strict&&(minLeft==null||kspLeft==null);
+        const eligible=!missing&&!below&&!row.reason?.length;
+        return {...row,goal,minimum,left,pct,minLeft,kspLeft,below,missing,eligible};
+      }).sort((a,b)=>a.rank-b.rank);
       const done=players.filter(p=>p.left===0).length;
-      const passed=players.filter(p=>!p.below&&!p.missing).length;
+      const passed=players.filter(p=>p.eligible).length;
       const period=report.priority.length?'КСП за 9–15 декабря с ручными значениями':
         'КСП с '+date(report.cycle-day)+' 21:00 до '+date(report.cycle+6*day)+' 21:00';
-      state.textContent=(report.preview?'Текущие очки':'Итоги для выдачи')+' по двум округам Москвы на '+
+      state.textContent=(report.preview?'Предварительный рейтинг':'Итоговый рейтинг')+' · очки Москвы на '+
         date(report.at,{hour:'2-digit',minute:'2-digit'})+'. '+period+'. Время по Якутску.'+
         (report.uncertain?' Часть покупок без точного времени требует уточнения.':'');
-      const totals=[['Игроков',players.length],['Выполнили',done]];
-      if(strict)totals.push(['Оба порога',passed]);
+      const totals=[['В составе',players.length+waiting.length],['Цель 100%',done]];
+      if(strict)totals.push(['Допущены',passed]);
+      const prevSearch=$('wg-goal-search'),prevFilter=$('wg-goal-filter');
+      const q=prevSearch?.value||'',filter=prevFilter?.value||'all';
+      const typing=prevSearch&&document.activeElement===prevSearch?[prevSearch.selectionStart,prevSearch.selectionEnd]:null;
+      const expanded=new Set([...body.querySelectorAll('.wg-breakdown[open]')].map(el=>el.dataset.nick));
       body.innerHTML=stats(totals)+
-        '<small>'+(strict?'Для подарка за вклад нужны 30% личной цели и 120 КСП. Прочерк означает, что данных пока нет.':'Для этой недели пороги по очкам и КСП не применялись.')+'</small>'+
+        '<small>'+(strict?'Для допуска нужны 30% личной цели и 120 КСП. За 240 КСП начислят все 20 баллов. Прогноз делит 70 подарков между допущенными.':'Для этой недели пороги по очкам и КСП не применялись.')+'</small>'+
+        (report.preview?'<small>Проверяем обновления раз в минуту. Фиксация '+date(report.deadline||report.cycle+7*day-10800)+' в 18:00.</small>':'')+
+        (waiting.length?'<p class="wg-info">В рейтинге '+players.length+' из '+(players.length+waiting.length)+'. Ждём данные по округам. Новички показаны в конце списка.</p>':'')+
         '<div class="wg-head wg-tools"><input id="wg-goal-search" type="search" aria-label="Поиск игрока" placeholder="Ник игрока">'+
-        '<select id="wg-goal-filter" aria-label="Выполнение цели"><option value="all">Все игроки</option><option value="left">До цели</option><option value="done">Цель выполнена</option>'+
-        (strict?'<option value="below">Ниже порога</option><option value="passed">Оба порога</option>':'')+
+        '<select id="wg-goal-filter" aria-label="Выполнение цели"><option value="all">Все игроки</option><option value="left">До цели</option><option value="done">Цель 100%</option>'+
+        (strict?'<option value="below">Ниже порога</option><option value="points">Мало очков</option><option value="ksp">Мало КСП</option><option value="passed">Допущены</option>':'')+
         '<option value="missing">Нет данных</option></select></div><div id="wg-goals"></div>';
+      const search=$('wg-goal-search'),picker=$('wg-goal-filter');
+      search.value=q;picker.value=filter;if(!picker.value)picker.value='all';
+      function condition(label,left,unit){
+        const outcome=left==null?'Нет данных':left>0?'Ещё '+fmt(left)+' '+unit:'✓ Выполнено';
+        return '<div class="wg-check"><span>'+label+'</span><b class="'+(left==null?'':left?'wg-no':'wg-ok')+'">'+outcome+'</b></div>';
+      }
       function card(p){
         const progress=p.pct==null?'—':fmt(p.pct)+'%';
         const remaining=p.left===0?'Цель выполнена':p.left==null?'Нет данных по очкам':'Осталось '+fmt(p.left);
-        const minLeft=p.points==null||p.minimum==null?null:Math.max(0,p.minimum-p.points);
-        const threshold=strict?'<small class="wg-threshold"><span class="'+(minLeft?'wg-no':'')+'">Мин. '+fmt(p.minimum)+
-          (minLeft?' · ещё '+fmt(minLeft):minLeft===0?' ✓':'')+'</span><span class="'+(p.ksp!=null&&p.ksp<120?'wg-no':'')+'">КСП '+fmt(p.ksp)+' / 120'+(p.ksp>=120?' ✓':'')+'</span></small>':
+        const threshold=strict?'<div class="wg-threshold">'+
+          condition('30% цели · '+fmt(p.minimum)+' очк.',p.minLeft,'очк.')+
+          condition('КСП '+fmt(p.ksp)+' / 120',p.kspLeft,'КСП')+'</div>':
           '<small>КСП '+fmt(p.ksp)+(p.manual?' вручную':'')+'</small>';
+        const status=p.below?'Порог не пройден':p.missing?'Ждём данные':p.eligible?'Допущен':'Нет допуска';
+        const result=(strict?'<span class="'+(p.below?'wg-no':p.eligible?'wg-ok':'')+'">'+status+'</span>':'')+
+          '<span>'+(report.preview&&!p.below?'За вклад ≈ ':'За вклад · ')+fmt(p.missing&&!p.below?null:p.gifts)+' 🎁</span>';
+        const parts=p.parts||[];
         return '<article class="wg-goal'+(p.left===0?' wg-met':'')+'">'+
-          '<div class="wg-pair"><strong>'+safe(p.name)+'</strong><b>'+progress+'</b></div>'+
+          '<div class="wg-pair"><strong><span class="wg-place">№ '+fmt(p.rank)+'</span> '+safe(p.name)+'</strong><b class="wg-score">'+fmt(p.score,2)+' / 100</b></div>'+
           '<div class="wg-pair wg-numbers"><span>Очки <b>'+fmt(p.points)+'</b></span><span>Цель <b>'+fmt(p.goal)+'</b></span></div>'+
           '<div class="wg-track" aria-hidden="true"><div style="width:'+Math.min(100,p.pct||0)+'%"></div></div>'+
-          '<div class="wg-rest">'+remaining+'</div>'+threshold+'</article>';
+          '<div class="wg-pair wg-rest"><span>'+remaining+'</span><b>'+progress+'</b></div>'+threshold+
+          '<div class="wg-check wg-verdict">'+result+'</div>'+
+          '<details class="wg-breakdown" data-nick="'+safe(p.name)+'"'+(expanded.has(p.name)?' open':'')+'><summary>Расчёт баллов</summary><p>'+
+          'Сила '+fmt(p.power)+'<br>Гаражный кооператив · '+fmt(p.district?.[0])+'<br>Тихие дворы · '+fmt(p.district?.[1])+
+          '</p><p>Личная цель · '+fmt(parts[0],2)+' / 60<br>Очки к лидеру · '+fmt(parts[1],2)+' / 20<br>КСП · '+fmt(parts[2],2)+' / 20'+
+          (p.ksp==null?'<br>Покупки КСП ещё не подтверждены.':p.ksp<240?'<br>До 20 баллов ещё '+fmt(240-p.ksp)+' КСП.':'')+
+          '</p><p>Показаны подарки за вклад. Офицерский фонд считается отдельно.</p></details></article>';
       }
       function list(){
-        const q=$('wg-goal-search').value.trim().toLowerCase();
-        const filter=$('wg-goal-filter').value;
-        const rows=players.filter(p=>p.name.toLowerCase().includes(q)&&(
-          filter==='all'||filter==='left'&&p.left>0||filter==='done'&&p.left===0||
-          filter==='below'&&p.below||filter==='passed'&&!p.below&&!p.missing||filter==='missing'&&p.missing));
-        $('wg-goals').innerHTML=rows.map(card).join('')||'<p>Игроков по этому запросу нет.</p>';
+        const word=search.value.trim().toLowerCase(),f=picker.value;
+        const match=n=>n.toLowerCase().includes(word);
+        const rows=players.filter(p=>match(p.name)&&(
+          f==='all'||f==='left'&&p.left>0||f==='done'&&p.left===0||f==='points'&&p.minLeft>0||
+          f==='ksp'&&p.kspLeft>0||f==='below'&&p.below||f==='passed'&&p.eligible||f==='missing'&&p.missing));
+        const pending=(f==='all'||f==='missing')?waiting.filter(match):[];
+        $('wg-goals').innerHTML=rows.map(card).join('')+pending.map(n=>'<article class="wg-goal"><strong>'+safe(n)+
+          '</strong><small>Ждём данные по силе, очкам и КСП. Место ещё не определено.</small></article>').join('')||'<p>Игроков по этому запросу нет.</p>';
       }
-      $('wg-goal-search').oninput=list;$('wg-goal-filter').onchange=list;list();
+      search.oninput=list;picker.onchange=list;list();
+      if(typing){search.focus({preventScroll:true});search.setSelectionRange(...typing)}
     }
-    async function openGoals(chosen){
+    function scheduleGoals(){
+      clearTimeout(scheduleGoals.timer);
+      if(view==='goals'&&session&&(!goalReport||goalReport.preview)){
+        scheduleGoals.timer=setTimeout(refreshGoals,60000);
+      }
+    }
+    function refreshGoals(){
+      if(document.hidden||!session||view!=='goals'||!data||goalBusy||goalReport&&!goalReport.preview||
+         $('dashboard').classList.contains('hidden')||$('gifts').closest('.cab-panel').hidden)return;
+      if(document.activeElement===tournament&&tournament.matches(':active'))return scheduleGoals();
+      void openGoals(followCurrent?null:tournament.value,true);
+    }
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshGoals()});
+    async function openGoals(chosen,background=false){
       const id=++sequence;
+      goalBusy=true;
+      clearTimeout(scheduleGoals.timer);
       const current=currentTournament();
       const target=Number(chosen)||current;
-      const weeks=[...new Set([current,...data.cycles])].sort((a,b)=>b-a);
-      tournament.replaceChildren(...weeks.map(t=>new Option(t===current?'Сейчас · '+date(t)+' – '+date(t+7*day):date(t)+' – '+date(t+7*day,{year:'numeric'}),t)));
-      tournament.value=String(target);
-      body.replaceChildren();
-      state.textContent='Загружаем цели игроков…';
+      const weeks=[...new Set([current,...data.cycles,target])].sort((a,b)=>b-a);
+      if(!background||target!==Number(tournament.value)){
+        tournament.replaceChildren(...weeks.map(t=>new Option(t===current?'Сейчас · '+date(t)+' – '+date(t+7*day):date(t)+' – '+date(t+7*day,{year:'numeric'}),t)));
+        tournament.value=String(target);
+      }
+      if(goalReport?.cycle!==target){
+        goalReport=null;signature='';body.replaceChildren();
+        state.textContent='Загружаем цели игроков…';
+      }
       try{
         const result=await request('/weekly-gifts?cycle='+target);
         if(id!==sequence)return;
         if(result.cycle!==target)throw Error();
-        displayGoals(result);
+        const waiting=pendingNames(result);
+        const key=JSON.stringify([result.rows,result.at,result.preview,result.uncertain,waiting]);
+        if(!background||signature!==key)displayGoals(result,waiting);
+        goalReport=result;signature=key;
       }catch(e){
-        if(id===sequence)state.textContent=e.code==='invalid_week'?'За этот турнир ещё нет данных. После первого сбора нажмите «Обновить».':'Не удалось загрузить цели. Нажмите «Обновить».';
-      }
+        if(id!==sequence)return;
+        signature='';
+        if(e.status===401||e.status===403){clear();state.textContent='Зайдите в кабинет повторно.';return}
+        state.textContent=goalReport?'Не удалось обновить рейтинг. Показаны данные на '+date(goalReport.at,{hour:'2-digit',minute:'2-digit'})+' по Якутску.':
+          e.code==='invalid_week'?'За этот турнир ещё нет данных. Ждём первый сбор.':'Не удалось загрузить цели. Нажмите «Обновить».';
+      }finally{if(id===sequence){goalBusy=false;scheduleGoals()}}
+    }
+    function stopGoals(){
+      clearTimeout(scheduleGoals.timer);
+      goalBusy=false;goalReport=null;signature='';followCurrent=true;
+    }
+    function clear(){
+      ++sequence;stopGoals();data=null;
+      body.replaceChildren();state.textContent='';
     }
     function displayScores(week){
       const members=data.rows.map(row=>({...row,awards:week.players.get(row.name)}));
@@ -2787,7 +2870,7 @@
       document.querySelectorAll('[data-wg]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.wg===view)));
       cycle.hidden=view==='goals';tournament.hidden=!cycle.hidden;
       if(view==='goals')return openGoals();
-      ++sequence;
+      stopGoals();++sequence;
       const t=data.cycle;
       state.textContent='Очки Москвы за '+date(t)+' – '+date(t+7*day)+' · данные на '+date(data.at,{hour:'2-digit',minute:'2-digit'})+' по Якутску. '+
        (data.priority.length?'КСП по датам 9–15 декабря с четырьмя ручными значениями. ':'КСП '+date(t-day)+' 21:00 – '+date(t+6*day)+' 21:00 по Якутску. ')+
@@ -2805,12 +2888,14 @@
        '<h3>Сколько КСП можно купить</h3><p>'+ (offers?'По последней выборке из каталога '+date(data.limit.at)+' сумма личных лимитов за неделю составляет '+fmt(offers.reduce((v,[q,n,d])=>v+q*n*d,0))+' КСП. Расчёт по лотам — '+offers.map(v=>v.join(' × ')).join(' + ')+'. Бонусы и доступ к лотам могут различаться.':'Ждём данные о лимитах личных лотов из магазина игры.')+' В прежней истории ТК рекорд за календарную неделю — 670 КСП. Точное время старых покупок не сохранилось.</p>';
     }
     async function open(chosen=''){
+      stopGoals();
       const id=++sequence;
       state.textContent='Загружаем данные клана…';data=null;body.replaceChildren();
       try{
         const result=await request('/weekly-gifts'+(chosen?'?cycle='+encodeURIComponent(chosen):''));
         if(id!==sequence)return;
         data=result;
+        timeOffset=data.now?data.now-Date.now()/1000:0;
         cycle.innerHTML=data.cycles.slice().reverse().map(t=>'<option value="'+t+'">'+(data.ready.includes(t)?'':'Прогноз · ')+date(delivery(t,0))+' – '+date(delivery(t,6),{year:'numeric'})+'</option>').join('');
         cycle.value=String(data.cycle);
         if(data.preview&&view==='days')view='scores';
@@ -2818,17 +2903,21 @@
         render()
       }catch{if(id===sequence)state.textContent='Не удалось загрузить расчёт. Нажмите «Обновить».'}
     }
-    tournament.onchange=()=>{if(data)openGoals(tournament.value)};
-    $('wg-refresh').onclick=()=>view==='goals'&&data?openGoals(tournament.value):open(cycle.value);
+    tournament.onchange=()=>{
+      if(!data)return;
+      followCurrent=Number(tournament.value)===currentTournament();
+      openGoals(tournament.value);
+    };
+    $('wg-refresh').onclick=()=>view==='goals'&&data?openGoals(followCurrent?null:tournament.value):open(cycle.value);
     cycle.onchange=()=>open(cycle.value);
     document.querySelectorAll('[data-wg]').forEach(b=>b.onclick=()=>{
-      view=b.dataset.wg;
+      view=b.dataset.wg;followCurrent=true;
       const url=new URL(location.href);
       if(view==='goals')url.searchParams.set('view','goals');else url.searchParams.delete('view');
       history.replaceState(null,'',url);
       render();
     });
-    return {open}
+    return {open,clear}
   })();
   let activityData=null;
   const activityToday=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Yakutsk',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -3130,7 +3219,7 @@
   });
 
   function showLogin(message='',bad=false){
-    supportLog.clear();
+    supportLog.clear();weeklyGifts.clear();
     $('login').classList.remove('hidden');
     $('dashboard').classList.add('hidden');
     setMessage('login-message',message,bad?'bad':'');

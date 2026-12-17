@@ -60,6 +60,14 @@ class NavigationTest(unittest.TestCase):
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.route("**/*", serve)
             page.add_init_script("localStorage.setItem('tk_clan_cabinet_session','test')")
+            # Exercise the actual polling callback without sleeping for a minute.
+            page.add_init_script("""{
+                const schedule=window.setTimeout.bind(window);
+                window.setTimeout=(fn,ms,...args)=>{
+                    if(fn?.name==='refreshGoals'&&ms===60000)window.pollGoals=fn;
+                    return schedule(fn,ms,...args);
+                };
+            }""")
             page.goto(SITE + "/cabinet/")
             current = ROOT / "baseline/topking/HamsterKingMobile.current.user.js"
             version = current.read_text().split("@version", 1)[1].splitlines()[0].strip()
@@ -101,7 +109,8 @@ class NavigationTest(unittest.TestCase):
                 rows=[
                     dict(name="Игрок A", points=1000000, goal=1000000.1, minimum=300001, ksp=120),
                     dict(name="Игрок B", points=0, goal=500000, minimum=150000, ksp=None),
-                    dict(name="Игрок C", points=1200000, goal=1000000, minimum=300000, ksp=119),
+                    dict(name="Игрок C", points=1200000, goal=1000000, minimum=300000, ksp=119,
+                         rank=3, parts=[60, 20, 9.92], score=89.92, gifts=0, district=[900000, 300000]),
                     dict(name="<b>Тест</b>", points=300000, goal=1000000, minimum=300000, ksp=120),
                 ])
             page.locator('[data-cab-tab="weekly-gifts"]').click()
@@ -127,9 +136,38 @@ class NavigationTest(unittest.TestCase):
             page.set_viewport_size(dict(width=390, height=844))
             page.locator("#wg-goal-search").fill("игрок c")
             expect(goals).to_have_count(1)
+            expect(goals.first).to_contain_text("Ещё 1 КСП")
+            expect(goals.first).to_contain_text("Порог не пройден")
+            expect(goals.first).to_contain_text("№ 3")
+            expect(goals.first).to_contain_text("89,92 / 100")
+            goals.first.locator("summary").click()
+            expect(goals.first).to_contain_text("Личная цель · 60 / 60")
+            expect(goals.first).to_contain_text("Очки к лидеру · 20 / 20")
+            expect(goals.first).to_contain_text("КСП · 9,92 / 20")
             page.locator("#wg-goal-search").fill("")
             page.locator("#wg-goal-filter").select_option("below")
             expect(goals).to_have_count(2)
+            page.locator("#wg-goal-filter").select_option("ksp")
+            expect(goals).to_have_count(1)
+            page.locator("#wg-goal-filter").select_option("points")
+            expect(goals).to_have_count(1)
+            page.locator("#wg-goal-filter").select_option("all")
+            page.locator("#wg-goal-search").fill("игрок c")
+            tournaments[next_cycle]["rows"][2].update(
+                rank=1, score=90, ksp=120, gifts=2, parts=[60, 20, 10])
+            page.evaluate("window.pollGoals()")
+            expect(goals.first).to_contain_text("№ 1")
+            expect(goals.first).to_contain_text("Допущен")
+            expect(goals.first).to_contain_text("2 🎁")
+            expect(page.locator("#wg-goal-search")).to_have_value("игрок c")
+            expect(goals).to_have_count(1)
+            page.locator("#wg-goal-search").fill("")
+            tournaments[next_cycle]["rows"].extend(
+                dict(name="Player " + str(i), rank=i, goal=1000, points=900,
+                     minimum=300, ksp=230) for i in range(5, 50))
+            page.evaluate("window.pollGoals()")
+            expect(goals).to_have_count(49)
+            expect(goals.last).to_contain_text("Player 49")
             period.select_option(str(cycle))
             expect(goals).to_have_count(2)
             expect(page.locator("#wg-body")).to_contain_text("не применялись")
@@ -151,12 +189,29 @@ class NavigationTest(unittest.TestCase):
                 cycle=next_cycle, preview=True,
                 queue=[["A", "За участие"], ["Резерв", "Офицерский фонд"],
                        ["Не распределено", "Нет допущенных"], ["Союзники", "Другому клану"]])
+            full_ranking = tournaments[next_cycle]
             tournaments[next_cycle] = replies["weekly-gifts"]
             page.locator("#wg-cycle").select_option(str(next_cycle))
             expect(gifts).to_have_text(["1 🎁", "0 🎁"])
             expect(page.locator(".wg-figures b")).to_have_text(["4", "1", "1"])
             expect(page.locator("#wg-body")).to_contain_text("В резерве — 1 · Без назначения — 1")
             self.assertEqual(errors, [])
+            # Current roster has a new member with no district observation yet.
+            tournaments[next_cycle] = full_ranking
+            roster = [dict(nickname=r["name"]) for r in tournaments[next_cycle]["rows"]]
+            replies["dashboard"]["clan"] = dict(snapshot=dict(
+                captured_at=next_cycle+79000, participants_count=len(roster), overall=roster))
+            newcomer = tournaments[next_cycle]["rows"].pop()
+            page.goto(SITE + "/cabinet/?tab=weekly-gifts&view=goals")
+            expect(goals).to_have_count(49)
+            expect(page.locator("#wg-body")).to_contain_text("В рейтинге 48 из 49")
+            expect(goals.last).to_contain_text("Место ещё не определено")
+            tournaments[next_cycle]["rows"].append(newcomer)
+            page.evaluate("window.pollGoals()")
+            expect(goals.last).to_contain_text("№ 49")
+            expect(goals).to_have_count(49)
+            period.select_option(str(cycle))
+            expect(goals).to_have_count(2)
             del tournaments[next_cycle]
             page.goto(SITE + "/cabinet/?tab=weekly-gifts&view=goals")
             expect(page.locator("#wg-state")).to_contain_text("ещё нет данных")
