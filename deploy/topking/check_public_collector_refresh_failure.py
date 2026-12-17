@@ -1,23 +1,40 @@
 #!/usr/bin/env python3
 import hashlib
 import importlib.util
+from pathlib import Path
 import json
 import os
 import stat
+import sqlite3
+import sys
 import tempfile
 import time
 
-LIVE="/opt/hamsterking-license/public_collector.py"
+COLLECTOR = Path(__file__).resolve().with_name("public_collector.py")
 
 def yes(v): return "yes" if bool(v) else "no"
 
-spec=importlib.util.spec_from_file_location("hk_refresh_failure_test",LIVE)
+def deny_network(event, args):
+    if event.startswith(("socket.", "urllib.")):
+        raise AssertionError("collector tests are offline")
+
+sys.addaudithook(deny_network)
+
+spec=importlib.util.spec_from_file_location("hk_refresh_failure_test", COLLECTOR)
 mod=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
 print("refresh_failure_revision=PUBLIC_COLLECTOR_REFRESH_FAILURE_R1")
 
 with tempfile.TemporaryDirectory(prefix="hk-refresh-failure-") as td:
+    mod.ACTIVITY_LEASE_FILE = os.path.join(td, "lease.json")
+    mod.DB_PATH = os.path.join(td, "test.db")
+    db = sqlite3.connect(mod.DB_PATH)
+    db.execute("CREATE TABLE public_rating_snapshots(kind TEXT, updated_at INTEGER)")
+    db.execute("INSERT INTO public_rating_snapshots VALUES ('power', 123)")
+    db.commit()
+    db.close()
+    original_db = Path(mod.DB_PATH).read_bytes()
     token_path=os.path.join(td,"token")
     bootstrap_path=os.path.join(td,"auth.json")
     identity_path=os.path.join(td,"identity.sha256")
@@ -93,10 +110,15 @@ with tempfile.TemporaryDirectory(prefix="hk-refresh-failure-") as td:
         print("recovery_replaced_token="+yes(token_after_success=="replacement-token"))
         print("recovery_preserved_bootstrap="+yes(bootstrap_after_success.get("auth_data")=="synthetic-auth-data"))
         print("recovery_cleared_backoff="+yes(status_cleared))
-        print("recovery_token_private_mode="+yes(token_mode==0o600))
-        print("recovery_bootstrap_private_mode="+yes(bootstrap_mode==0o600))
+        # Windows stat() cannot establish whether the parent ACL is private.
+        if os.name == "nt":
+            print("recovery_private_mode=SKIP (Windows ACL not checked)")
+        else:
+            print("recovery_token_private_mode="+yes(token_mode==0o600))
+            print("recovery_bootstrap_private_mode="+yes(bootstrap_mode==0o600))
 
         all_ok=all((
+            Path(mod.DB_PATH).read_bytes() == original_db,
             failed is False,
             len(fail_calls)==1,
             token_after_fail=="old-token",
@@ -109,8 +131,7 @@ with tempfile.TemporaryDirectory(prefix="hk-refresh-failure-") as td:
             token_after_success=="replacement-token",
             bootstrap_after_success.get("auth_data")=="synthetic-auth-data",
             status_cleared,
-            token_mode==0o600,
-            bootstrap_mode==0o600,
+            os.name=="nt" or (token_mode==0o600 and bootstrap_mode==0o600),
         ))
         if not all_ok:
             raise SystemExit(2)

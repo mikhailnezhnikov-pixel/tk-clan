@@ -3,6 +3,9 @@ name: Verify Public Wars Ratings E2E
 on:
   push:
     paths:
+      - '.github/workflows/verify-public-output-e2e.yml'
+      - 'deploy/topking/check_public_snapshot.py'
+      - 'tests/test_public_snapshot.py'
       - 'deploy/topking/public-output-e2e-trigger.txt'
   schedule:
     - cron: '7 * * * *'
@@ -21,26 +24,15 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Prepare SSH
-        env:
-          SSH_PRIVATE_KEY: ${{ secrets.TOPKING_SSH_KEY }}
-        run: |
-          set -euo pipefail
-          install -d -m 700 "$HOME/.ssh"
-          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/topking"
-          chmod 600 "$HOME/.ssh/topking"
+      - name: Check public response fixtures offline
+        run: python3 -IB tests/test_public_snapshot.py
 
-      - name: Verify cache public API and live pages
-        run: |
-          set -euo pipefail
-          python3 -m py_compile deploy/topking/check_public_output_e2e.py
-          scp -q -i "$HOME/.ssh/topking" -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new \
-            deploy/topking/check_public_output_e2e.py \
-            root@89.125.1.71:/tmp/check_public_output_e2e.py
-          ssh -i "$HOME/.ssh/topking" -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new \
-            root@89.125.1.71 'python3 /tmp/check_public_output_e2e.py'
+      - name: Check published pages, health and user script over HTTPS
+        run: python3 -IB deploy/topking/check_public_snapshot.py --site
 
-      - name: Cleanup
-        if: always()
-        run: rm -f "$HOME/.ssh/topking"
+      - name: Verify all seven snapshots and enforce age limits
+        if: ${{ !cancelled() }}
+        run: python3 -IB deploy/topking/check_public_snapshot.py --live

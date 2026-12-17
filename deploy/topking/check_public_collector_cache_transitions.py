@@ -1,22 +1,31 @@
 #!/usr/bin/env python3
 import importlib.util
+from pathlib import Path
 import json
 import os
 import sqlite3
+import sys
 import tempfile
 import time
 
-LIVE="/opt/hamsterking-license/public_collector.py"
+COLLECTOR = Path(__file__).resolve().with_name("public_collector.py")
 
 def yes(v): return "yes" if bool(v) else "no"
 
-spec=importlib.util.spec_from_file_location("hk_collector_state_test",LIVE)
+def deny_network(event, args):
+    if event.startswith(("socket.", "urllib.")):
+        raise AssertionError("collector tests are offline")
+
+sys.addaudithook(deny_network)
+
+spec=importlib.util.spec_from_file_location("hk_collector_state_test", COLLECTOR)
 mod=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
 print("cache_transition_revision=PUBLIC_COLLECTOR_CACHE_TRANSITIONS_R1")
 
 with tempfile.TemporaryDirectory(prefix="hk-collector-cache-") as td:
+    mod.ACTIVITY_LEASE_FILE = os.path.join(td, "lease.json")
     db_path=os.path.join(td,"test.db")
     db=sqlite3.connect(db_path)
     db.executescript("""

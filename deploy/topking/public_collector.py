@@ -1,15 +1,33 @@
 #!/usr/bin/env python3
-import base64, json, os, re, sqlite3, sys, time, urllib.error, urllib.parse, urllib.request, fcntl, hashlib, hmac
+import base64, json, os, re, sqlite3, sys, time, urllib.error, urllib.parse, urllib.request, hashlib, hmac
+import errno
+import math
+from contextlib import contextmanager
+from pathlib import Path
+
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
 
 REV = "public-server-collector-20260922-r6-activity-lease"
 GAME_API = os.environ.get("HK_PUBLIC_COLLECTOR_GAME_API", "https://hk-game-api.hwgame.cloud").rstrip("/")
-DB_PATH = os.environ.get("HK_PUBLIC_COLLECTOR_DB", "/var/lib/hamsterking-license/licenses.db")
-STATUS_PATH = os.environ.get("HK_PUBLIC_COLLECTOR_STATUS", "/var/lib/hamsterking-license/public-collector-status.json")
-TOKEN_FILE = os.environ.get("HK_PUBLIC_COLLECTOR_TOKEN_FILE", "/var/lib/hamsterking-license/public-collector-token").strip()
-AUTH_BOOTSTRAP_FILE = os.environ.get("HK_PUBLIC_COLLECTOR_AUTH_BOOTSTRAP", "/var/lib/hamsterking-license/public-collector-auth.json").strip()
-IDENTITY_FILE = os.environ.get("HK_PUBLIC_COLLECTOR_IDENTITY_FILE", "/var/lib/hamsterking-license/public-collector-identity.sha256").strip()
-AUTH_REFRESH_STATUS_FILE = os.environ.get("HK_PUBLIC_COLLECTOR_AUTH_REFRESH_STATUS", "/var/lib/hamsterking-license/public-collector-auth-refresh.json").strip()
-ACTIVITY_LEASE_FILE = os.environ.get("HK_PUBLIC_COLLECTOR_ACTIVITY_FILE", "/var/lib/hamsterking-license/public-collector-activity.json").strip()
+# On Windows the service must point to an existing DB in a private, ACL-protected directory.
+DB_PATH = os.environ.get("HK_PUBLIC_COLLECTOR_DB") or (
+    os.environ.get("HK_LICENSE_DB", "") if os.name == "nt" else "/var/lib/hamsterking-license/licenses.db"
+)
+DATA_DIR = Path(DB_PATH).parent if os.name == "nt" else Path("/var/lib/hamsterking-license")
+LOCK_PATH = DATA_DIR / "public-collector.lock" if os.name == "nt" else Path("/run/hamsterking-public-collector.lock")
+
+def _data_path(key, filename):
+    return os.environ.get("HK_PUBLIC_COLLECTOR_" + key, str(DATA_DIR / filename)).strip()
+
+STATUS_PATH = _data_path("STATUS", "public-collector-status.json")
+TOKEN_FILE = _data_path("TOKEN_FILE", "public-collector-token")
+AUTH_BOOTSTRAP_FILE = _data_path("AUTH_BOOTSTRAP", "public-collector-auth.json")
+IDENTITY_FILE = _data_path("IDENTITY_FILE", "public-collector-identity.sha256")
+AUTH_REFRESH_STATUS_FILE = _data_path("AUTH_REFRESH_STATUS", "public-collector-auth-refresh.json")
+ACTIVITY_LEASE_FILE = _data_path("ACTIVITY_FILE", "public-collector-activity.json")
 TOKEN = ""
 REQUEST_GAP = max(1.5, float(os.environ.get("HK_PUBLIC_COLLECTOR_REQUEST_GAP", "1.5")))
 SOURCE = "server-collector"
@@ -29,7 +47,8 @@ def _write_private(path, text):
     tmp=path+".tmp"
     with open(tmp,"w",encoding="utf-8") as f:
         f.write(str(text))
-    os.chmod(tmp,0o600)
+    if os.name != "nt":
+        os.chmod(tmp,0o600)
     os.replace(tmp,path)
 
 class CollectorPaused(RuntimeError):
@@ -565,12 +584,15 @@ def ratings_snapshot():
     complete_influence=0
     complete_power=0
     member_count_mismatches=0
-    for index,alliance in enumerate(alliances):
+    for alliance in alliances:
         clans=[]
         try:
             clans=alliance_clans(game_json("/alliance/members?alliance_id="+urllib.parse.quote(alliance["id"])))
+        except CollectorPaused:
+            raise
         except Exception as exc:
-            log(f"alliance detail {index+1}/{len(alliances)} failed: {type(exc).__name__}")
+            # An upstream error is not a successful empty member list.
+            raise RuntimeError("incomplete alliance response") from exc
 
         if not clans:
             defense_value=alliance["defense"] if alliance["defense"] is not None else None
@@ -643,15 +665,21 @@ def ratings_snapshot():
             ratings["alliance_"+metric]=rows
     return ratings
 
-def store_snapshot(war_read,war,ratings):
+def store_snapshot(war_read,war,ratings,*,require_complete=False):
     now=int(time.time())
-    db=sqlite3.connect(DB_PATH,timeout=30)
+    db=sqlite3.connect(Path(DB_PATH).resolve().as_uri()+"?mode=rw",uri=True,timeout=30)
     try:
         db.execute("PRAGMA busy_timeout=30000")
         db.execute("BEGIN IMMEDIATE")
         war_state="unchanged"
         if war_read:
-            if war:
+            if war is not None:
+                if not isinstance(war, dict) or war.get("status") != "active" or not clean_name(war.get("opponent")):
+                    raise ValueError("invalid active war")
+                hp_key = "opponent_hp" if "opponent_hp" in war else "our_hp"
+                hp, maximum = finite(war.get(hp_key)), finite(war.get(hp_key + "_max"))
+                if hp is None or not maximum or hp > maximum:
+                    raise ValueError("invalid war health")
                 db.execute("DELETE FROM public_clan_war_snapshot")
                 db.execute("""INSERT INTO public_clan_war_snapshot(singleton,snapshot_json,source_player_id,updated_at)
                               VALUES(1,?,?,?)""",(json.dumps(war,ensure_ascii=False,separators=(",",":")),SOURCE,now))
@@ -694,20 +722,59 @@ def store_snapshot(war_read,war,ratings):
                 try: rank=int(row.get("rank")); value=float(row.get("value"))
                 except (TypeError,ValueError): continue
                 name=clean_name(row.get("name"))
-                if not (1<=rank<=100) or rank in used or not name or value<0: continue
+                if not (1<=rank<=100) or rank in used or not name or not math.isfinite(value) or value<0: continue
                 used.add(rank); clean.append((kind,rank,name,int(value) if value.is_integer() else value,SOURCE,now))
+            if require_complete and len(clean) != len(rows):
+                raise ValueError("invalid rating batch")
             if not clean: continue
             db.execute("DELETE FROM public_rating_snapshots WHERE kind=?",(kind,))
             db.executemany("""INSERT INTO public_rating_snapshots(kind,rank,name,value,source_player_id,updated_at)
                               VALUES(?,?,?,?,?,?)""",clean)
             saved.append(kind)
+        if require_complete and set(saved) != RATING_KINDS:
+            raise ValueError("incomplete rating batch")
         db.commit()
         return saved,war_state
     except Exception:
         db.rollback(); raise
     finally:
         db.close()
+
+
+@contextmanager
+def collector_lock(path):
+    # Both processes lock the first byte on Windows, even for an empty file.
+    # Close releases the OS lock on all exits. Never unlink the shared lock file.
+    with open(path, "a+b") as lock:
+        try:
+            if os.name == "nt":
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            if exc.errno not in (errno.EACCES, errno.EAGAIN):
+                raise
+            yield False
+        else:
+            yield True
+
 def main():
+    mode=(sys.argv[1].strip().lower() if len(sys.argv)>1 else "all")
+    if mode not in {"all","war","ratings"}:
+        raise SystemExit("usage: public_collector.py [all|war|ratings]")
+
+    if not Path(DB_PATH).is_absolute() or not Path(DB_PATH).is_file():
+        log("existing absolute collector database path required")
+        return 1
+    with collector_lock(LOCK_PATH) as acquired:
+        if not acquired:
+            # Do not overwrite the running collector's status or credentials.
+            log("skipped: public collector busy")
+            return 0
+        return _run_locked(mode)
+
+def _run_locked(mode):
     lease=_active_automation_lease()
     if lease:
         write_status(True,"paused_active_automation",lease_until=lease["lease_until"],reason=lease.get("reason",""))
@@ -716,20 +783,6 @@ def main():
     if not ensure_game_token():
         write_status(True,"disabled_no_token")
         log("disabled: collector token/bootstrap is not configured")
-        return 0
-
-    mode=(sys.argv[1].strip().lower() if len(sys.argv)>1 else "all")
-    if mode not in {"all","war","ratings"}:
-        raise SystemExit("usage: public_collector.py [all|war|ratings]")
-
-    lock_path="/run/hamsterking-public-collector.lock"
-    lock=open(lock_path,"a+")
-    try:
-        fcntl.flock(lock.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
-    except BlockingIOError:
-        write_status(True,"skipped_busy",mode=mode)
-        log(f"skipped: mode={mode} another public collector is running")
-        lock.close()
         return 0
 
     started=time.time()
@@ -741,6 +794,8 @@ def main():
         if mode in {"all","war"}:
             try:
                 war_read,war=active_war()
+            except CollectorPaused:
+                raise
             except Exception as exc:
                 log(f"war read failed: {type(exc).__name__}")
 
@@ -754,7 +809,9 @@ def main():
                 return 0
             raise RuntimeError("no public data collected")
 
-        saved,war_state=store_snapshot(war_read,war,ratings)
+        if mode == "all" and not war_read:
+            raise RuntimeError("incomplete war read")
+        saved,war_state=store_snapshot(war_read,war,ratings,require_complete=mode in {"ratings","all"})
         write_status(
             True,"ok",
             mode=mode,
@@ -776,14 +833,8 @@ def main():
         return 0
     except Exception as exc:
         write_status(False,"error",mode=mode,error=type(exc).__name__,duration_sec=round(time.time()-started,2))
-        log(f"failed: mode={mode} {type(exc).__name__}: {exc}")
+        log(f"failed: mode={mode} {type(exc).__name__}")
         return 1
-    finally:
-        try:
-            fcntl.flock(lock.fileno(),fcntl.LOCK_UN)
-        except Exception:
-            pass
-        lock.close()
 
 if __name__=="__main__":
     sys.exit(main())
