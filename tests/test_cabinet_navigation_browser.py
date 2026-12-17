@@ -153,7 +153,7 @@ class NavigationTest(unittest.TestCase):
             expect(goals.first).to_contain_text("Порог не пройден")
             expect(goals.first).to_contain_text("№ 3")
             expect(goals.first).to_contain_text("89,92 / 100")
-            goals.first.locator("summary").click()
+            goals.first.locator("summary").filter(has_text="Расчёт баллов").click()
             expect(goals.first).to_contain_text("Личная цель · 60 / 60")
             expect(goals.first).to_contain_text("Очки к лидеру · 20 / 20")
             expect(goals.first).to_contain_text("КСП · 9,92 / 20")
@@ -200,6 +200,16 @@ class NavigationTest(unittest.TestCase):
             expect(goals.first).not_to_contain_text("360")
             expect(goals.first).to_contain_text("За вклад ≈ —")
             expect(page.locator(".wg-place")).to_have_count(0)
+            expect(goals.first).to_contain_text("По дням · 180 КСП")
+            expect(goals.first).to_contain_text("14.12 с 21:00 · 105 КСП")
+            expect(goals.first).to_contain_text("20.12 с 21:00 · 75 КСП")
+            # An identical suspect aggregate from both old endpoints is not confirmation.
+            ledger["days"]["2026-12-14"]["ksp"] = 285
+            page.locator("#wg-refresh").click()
+            expect(goals.first).to_contain_text("360 КСП до сверки")
+            expect(goals.first).not_to_contain_text("Допущен")
+            expect(goals.first).not_to_contain_text("КСП 335")
+            ledger["days"]["2026-12-14"]["ksp"] = 105
             replies["activity"]["week"] = "2026-12-07"
             page.locator("#wg-refresh").click()
             expect(goals.first).to_contain_text("КСП — / 120")

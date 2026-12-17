@@ -753,7 +753,7 @@
           <label>Неделя <select id="activity-week" aria-label="Номер недели"></select></label>
           <button type="button" id="activity-refresh">Обновить</button>
           <label>Минимум купленных очков клана за неделю <input id="activity-min" type="number" min="0" placeholder="Например, 120"></label>
-          <p class="muted">HK собирает КСП и прокачку навыков отдельно, каждый день с 20:00 по Якутску. Если игра закрыта, сбор начнётся при следующем запуске HK в игре. Повторная загрузка тех же покупок не увеличивает сумму. С 14 декабря неделя КСП начинается в понедельник в 21:00 по Якутску. Время граничных покупок уточняется по данным HK 1.18.340.</p>
+          <p class="muted">HK собирает КСП и прокачку навыков отдельно, каждый день с 20:00 по Якутску. Если игра закрыта, сбор начнётся при следующем запуске HK в игре. С 14 декабря неделя КСП начинается в понедельник в 21:00 по Якутску. HK 1.18.341 передаёт исходное время покупки для проверки повторов.</p>
           <div style="overflow:auto"><table><thead id="activity-head"></thead><tbody id="activity-body"></tbody></table></div>
           <fieldset id="activity-editor" hidden><legend>Ручной ввод за день (не накопительный итог)</legend>
             <select id="activity-player" aria-label="Участник"></select>
@@ -2727,13 +2727,13 @@
       for(const player of activity.players){
         const name=player.nickname;
         if(purchases.has(name)){purchases.set(name,null);continue}
-        let amount=null;
+        const entries=[];
         for(const dayKey of days){
           const entry=player.days?.[dayKey];
           if(entry?.purchase_source!=='game_api'||!Number.isSafeInteger(entry.ksp)||entry.ksp<0)continue;
-          amount=(amount??0)+entry.ksp;
+          entries.push([dayKey,entry.ksp]);
         }
-        purchases.set(name,amount);
+        purchases.set(name,entries.length?{entries,total:entries.reduce((sum,item)=>sum+item[1],0)}:null);
       }
       return purchases;
     }
@@ -2747,28 +2747,34 @@
         const left=known?Math.max(0,goal-row.points):null;
         const pct=known?Math.floor(100*row.points/goal):null;
         const minLeft=minimum!=null&&row.points!=null?Math.max(0,minimum-row.points):null;
-        const ksp=live?(purchases?.get(row.name)??null):row.ksp;
+        const historyRow=purchases?.get(row.name);
+        const ksp=live?(historyRow?.total??null):row.ksp;
+        // A weekly store estimate is a reason to double-check, never a cap
+        // or a divisor. The activity API and the ranking share the same ledger.
+        const needsReview=live&&report.ksp_dedup!==2&&ksp>335;
         const mismatch=live&&ksp!==(row.ksp??null);
         const kspLeft=ksp==null?null:Math.max(0,120-ksp);
         const below=strict&&(minLeft>0||kspLeft>0);
         const missing=!known||strict&&(minLeft==null||kspLeft==null);
-        const eligible=!missing&&!below&&!mismatch&&!row.reason?.length;
-        return {...row,goal,minimum,left,pct,minLeft,ksp,kspLeft,below,missing,eligible,mismatch};
+        const eligible=!missing&&!below&&!mismatch&&!needsReview&&!row.reason?.length;
+        return {...row,goal,minimum,left,pct,minLeft,ksp,kspLeft,below,missing,eligible,mismatch,needsReview,entries:historyRow?.entries};
       }).sort((a,b)=>a.rank-b.rank);
       const pending=players.some(p=>p.mismatch)||live&&!purchases;
       const done=players.filter(p=>p.left===0).length;
       const passed=players.filter(p=>p.eligible).length;
+      const review=players.filter(p=>p.needsReview).length;
       const uploaded=purchases&&history.notice?.match(/Последняя загрузка покупок за выбранную неделю — (\d{2}\.\d{2}\.\d{4} \d{2}:\d{2})/u)?.[1];
       const period=report.cycle===firstTournament?'КСП за 9–15 декабря с ручными значениями':
         'КСП с '+date(report.cycle-day)+' 21:00 до '+date(report.cycle+6*day)+' 21:00';
       state.textContent=(report.preview?'Предварительный рейтинг':'Итоговый рейтинг')+' · очки Москвы на '+
         date(report.at,{hour:'2-digit',minute:'2-digit'})+'. '+period+'. Время по Якутску.'+
         (uploaded?' История покупок загружена '+uploaded+'.':'')+
+        (live&&report.ksp_dedup!==2?' Повторы покупок ещё не проверены на сервере.':'')+
         (report.uncertain?' Покупки на границе недели без точного времени пока исключены.':'')+
         (live&&!purchases?' Не удалось сверить покупки за эту неделю. Ждём историю КСП.':
           pending?' КСП в рейтинге и истории различаются. Показываем покупки за выбранную неделю. Места и прогноз подарков появятся после сверки.':'');
       const totals=[['В составе',players.length+waiting.length],['Цель 100%',done]];
-      if(strict)totals.push(['Допущены',pending?'—':passed]);
+      if(strict)totals.push(['Допущены',pending||review?'—':passed]);
       const prevSearch=$('wg-goal-search'),prevFilter=$('wg-goal-filter');
       const q=prevSearch?.value||'',filter=prevFilter?.value||'all';
       const typing=prevSearch&&document.activeElement===prevSearch?[prevSearch.selectionStart,prevSearch.selectionEnd]:null;
@@ -2792,24 +2798,29 @@
         const remaining=p.left===0?'Цель выполнена':p.left==null?'Нет данных по очкам':'Осталось '+fmt(p.left);
         const threshold=strict?'<div class="wg-threshold">'+
           condition('30% цели · '+fmt(p.minimum)+' очк.',p.minLeft,'очк.')+
-          condition('КСП '+fmt(p.ksp)+' / 120',p.kspLeft,'КСП')+
+          (p.needsReview?'<div class="wg-check">КСП · нужна проверка</div>':
+            condition('КСП '+fmt(p.ksp)+' / 120',p.kspLeft,'КСП'))+
           '<small>'+date(report.cycle-day)+' 21:00 – '+date(report.cycle+6*day)+' 21:00 · Якутск</small></div>':
           '<small>КСП '+fmt(p.ksp)+(p.manual?' вручную':'')+'</small>';
-        const status=p.mismatch&&!p.below?'Ждём сверку':p.below?'Порог не пройден':p.missing?'Ждём данные':p.eligible?'Допущен':'Нет допуска';
+        const status=p.needsReview?'Проверка КСП':p.mismatch&&!p.below?'Ждём сверку':p.below?'Порог не пройден':p.missing?'Ждём данные':p.eligible?'Допущен':'Нет допуска';
         const result=(strict?'<span class="'+(p.below?'wg-no':p.eligible?'wg-ok':'')+'">'+status+'</span>':'')+
-          '<span>'+(report.preview&&!p.below?'За вклад ≈ ':'За вклад · ')+fmt(pending||p.missing&&!p.below?null:p.gifts)+' 🎁</span>';
+          '<span>'+(report.preview&&!p.below?'За вклад ≈ ':'За вклад · ')+fmt(pending||p.needsReview||p.missing&&!p.below?null:p.gifts)+' 🎁</span>';
         const parts=p.parts||[];
         return '<article class="wg-goal'+(p.left===0?' wg-met':'')+'">'+
-          '<div class="wg-pair"><strong>'+(pending?'':'<span class="wg-place">№ '+fmt(p.rank)+'</span> ')+safe(p.name)+'</strong><b class="wg-score">'+fmt(p.mismatch?null:p.score,2)+' / 100</b></div>'+
+          '<div class="wg-pair"><strong>'+(pending||p.needsReview?'':'<span class="wg-place">№ '+fmt(p.rank)+'</span> ')+safe(p.name)+'</strong><b class="wg-score">'+fmt(p.mismatch||p.needsReview?null:p.score,2)+' / 100</b></div>'+
           '<div class="wg-pair wg-numbers"><span>Очки <b>'+fmt(p.points)+'</b></span><span>Цель <b>'+fmt(p.goal)+'</b></span></div>'+
           '<div class="wg-track" aria-hidden="true"><div style="width:'+Math.min(100,p.pct||0)+'%"></div></div>'+
           '<div class="wg-pair wg-rest"><span>'+remaining+'</span><b>'+progress+'</b></div>'+threshold+
+          (p.needsReview?'<small>Сумма по истории выше 335 КСП. Проверяем возможные повторы.</small>':'')+
+          (p.entries?'<details class="wg-breakdown" data-nick="purchases:'+safe(p.name)+'"'+(expanded.has('purchases:'+p.name)?' open':'')+'><summary>По дням · '+fmt(p.ksp)+' КСП'+(p.needsReview?' до сверки':'')+'</summary><p>'+
+            p.entries.map(([d,v])=>d.slice(8)+'.'+d.slice(5,7)+' с 21:00 · '+fmt(v)+' КСП').join('<br>')+
+            '<br><small>За каждые сутки до 21:00 следующего дня по Якутску. Показаны дни с записями.</small></p></details>':'')+
           (p.mismatch?'<small>КСП за неделю уточняются. Баллы за КСП пока скрыты.</small>':'')+
           '<div class="wg-check wg-verdict">'+result+'</div>'+
           '<details class="wg-breakdown" data-nick="'+safe(p.name)+'"'+(expanded.has(p.name)?' open':'')+'><summary>Расчёт баллов</summary><p>'+
           'Сила '+fmt(p.power)+'<br>Гаражный кооператив · '+fmt(p.district?.[0])+'<br>Тихие дворы · '+fmt(p.district?.[1])+
-          '</p><p>Личная цель · '+fmt(parts[0],2)+' / 60<br>Очки к лидеру · '+fmt(parts[1],2)+' / 20<br>КСП · '+fmt(p.mismatch?null:parts[2],2)+' / 20'+
-          (p.ksp==null?'<br>Покупки КСП ещё не подтверждены.':p.ksp<240?'<br>До 20 баллов ещё '+fmt(240-p.ksp)+' КСП.':'')+
+          '</p><p>Личная цель · '+fmt(parts[0],2)+' / 60<br>Очки к лидеру · '+fmt(parts[1],2)+' / 20<br>КСП · '+fmt(p.mismatch||p.needsReview?null:parts[2],2)+' / 20'+
+          (p.needsReview?'<br>Ждём проверку покупок.':p.ksp==null?'<br>Покупки КСП ещё не подтверждены.':p.ksp<240?'<br>До 20 баллов ещё '+fmt(240-p.ksp)+' КСП.':'')+
           '</p><p>Показаны подарки за вклад. Офицерский фонд считается отдельно.</p></details></article>';
       }
       function list(){
@@ -2817,11 +2828,11 @@
         const match=n=>n.toLowerCase().includes(word);
         const rows=players.filter(p=>match(p.name)&&(
           f==='all'||f==='left'&&p.left>0||f==='done'&&p.left===0||f==='points'&&p.minLeft>0||
-          f==='ksp'&&p.kspLeft>0||f==='below'&&p.below||f==='passed'&&p.eligible||f==='missing'&&(p.missing||p.mismatch)));
+          f==='ksp'&&p.kspLeft>0||f==='below'&&p.below||f==='passed'&&p.eligible||f==='missing'&&(p.missing||p.mismatch||p.needsReview)));
         const newcomers=waiting.filter(n=>match(n)&&(f==='all'||f==='missing'||
-          f==='ksp'&&purchases?.get(n)!=null&&purchases.get(n)<120));
+          f==='ksp'&&purchases?.get(n)!=null&&purchases.get(n).total<120));
         $('wg-goals').innerHTML=rows.map(card).join('')+newcomers.map(n=>{
-          const ksp=purchases?.get(n);
+          const ksp=purchases?.get(n)?.total;
           return '<article class="wg-goal"><strong>'+safe(n)+'</strong>'+
             condition('КСП '+fmt(ksp)+' / 120',ksp==null?null:Math.max(0,120-ksp),'КСП')+
             '<small>Ждём данные по силе и очкам. Место ещё не определено.</small></article>';
@@ -2865,7 +2876,7 @@
       try{
         const result=await request('/weekly-gifts?cycle='+target);
         if(id!==sequence)return;
-        if(result.cycle!==target||target>firstTournament&&
+        if(result.cycle!==target||result.ksp_window&&(result.ksp_window[0]!==target-day||result.ksp_window[1]!==target+6*day)||target>firstTournament&&
            (!result.strict||!Number.isFinite(result.at)||result.at<target||result.at>=target+7*day||result.priority.length)){
           goalReport=null;body.replaceChildren();
           throw Error('wrong_week');
@@ -2878,7 +2889,7 @@
           if(id!==sequence)return;
         }
         const waiting=pendingNames(result);
-        const key=JSON.stringify([result.rows,result.at,result.preview,result.uncertain,waiting,history?.week,history?.notice,history?.players]);
+        const key=JSON.stringify([result.ksp_dedup,result.rows,result.at,result.preview,result.uncertain,waiting,history?.week,history?.notice,history?.players]);
         if(!background||signature!==key)displayGoals(result,waiting,history);
         goalReport=result;signature=key;
       }catch(e){
@@ -3158,7 +3169,7 @@
     if(event.target.closest('[data-open-player-stats]'))setCabTab('players');
   });
 
-  const siteScriptVersion='1.18.340';
+  const siteScriptVersion='1.18.341';
   function siteScriptNewer(version){
     if(!/^\d+\.\d+\.\d+$/.test(version||''))return false;
     const remote=version.split('.').map(Number),local=siteScriptVersion.split('.').map(Number);

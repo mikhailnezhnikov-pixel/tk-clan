@@ -1,0 +1,26 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const script=fs.readFileSync(process.argv[2]||require('node:path').join(__dirname,'../baseline/topking/HamsterKingMobile.current.user.js'),'utf8');
+const code=script.slice(script.indexOf('function clanShopHistoryHash'),script.indexOf('function clanShopPurchaseHistoryRows'))+'\n'+script.slice(script.indexOf('function kspCatalog('),script.indexOf('// Scheduled, shared TK leaderboard samples.'))+'\nclanActivityApiRows';
+const make=vm.runInNewContext(code,{gameText:v=>v,Date:class extends Date {static now(){return Date.parse("2026-12-22T00:00:00Z")}}});
+const start=Date.parse('2026-12-14T21:00:00+09:00'),week=7*86400000;
+const buy=(t,id,qty=15)=>({nickname:'Fixture',member_id:1,shop_lot_id:qty,timestamp:t,history_id:id});
+const shop={shop_lots:[1,15].map(id=>({id,lot_view:{tab:'clan',name:'Очки Навыков Клана x'+id}}))};
+const rows=arr=>make({clan_skill_lines_history:[]},{clan_shop_lot_history:arr},shop).rows;
+const batch=Array.from({length:54},(_,i)=>buy(start+1000+i,i+1,i<45?1:15));
+const after=batch.map(r=>({...r,status:"APPLIED",is_applied:true,application_timestamp:r.timestamp}));
+const delay=batch.map(r=>({...r,status:"APPLIED",is_applied:true,application_timestamp:r.timestamp+99999}));
+const edge=[buy(start-1,70),buy(start,71),buy(start+week-1,72),buy(start+week,73)];
+const same=[buy(start,81),buy(start,82)];
+const data=[batch,batch,after,delay,edge,same,[same[0],same[0]],same.map(r=>({...r,history_id:undefined})), [{...edge[0],is_applied:true,application_timestamp:start+1}],same.slice(0,1),same.slice(1)].map(rows);
+const memo=vm.runInNewContext(script.slice(script.indexOf("function stablePurchaseKeys("),script.indexOf("// Scheduled, shared TK leaderboard samples."))+"\nstablePurchaseKeys");
+const saved=memo(data[0]),repeated=memo(data[2].reverse(),saved.remembered),applied=memo(data[3],repeated.remembered);
+assert.deepEqual(saved.remembered,repeated.remembered);
+assert.deepEqual(saved.remembered,applied.remembered);
+assert.equal(memo(data[5]).rows.length,2);
+assert.equal(memo(data[6]).rows.length,1);
+assert.equal(memo(data[7]).rows.length,2);
+assert.equal(memo(data[8]).rows[0].event_ms,1797249599999);
+
+assert.equal(memo(data[4]).rows.filter(r=>r.event_ms>=start && r.event_ms<start+week).length,2);
+assert.equal(saved.rows.reduce((sum,r)=>sum+r.delta,0),180);
+console.log("Weekly KSP receipt tests passed");
