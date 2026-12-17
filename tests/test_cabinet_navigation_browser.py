@@ -24,6 +24,7 @@ class NavigationTest(unittest.TestCase):
             "site-stats": {"total_views": 42},
         }
         errors = []
+        tournaments = {}
 
         def serve(route):
             req = route.request
@@ -40,6 +41,11 @@ class NavigationTest(unittest.TestCase):
                            "Access-Control-Allow-Headers": "content-type,authorization"}
                 if req.method == "OPTIONS":
                     return route.fulfill(status=204, headers=headers)
+                if key == "weekly-gifts" and url.query:
+                    chosen = int(url.query.split("=")[-1])
+                    if chosen in tournaments:
+                        return route.fulfill(json=tournaments[chosen], headers=headers)
+                    return route.fulfill(status=400, json={"error":"invalid_week"}, headers=headers)
                 if key == "script" and req.method == "GET":
                     return route.fulfill(body="// @version      1.18.323\n", headers=headers)
                 if key in replies and req.method == ("POST" if key == "site-stats" else "GET"):
@@ -87,10 +93,53 @@ class NavigationTest(unittest.TestCase):
                       [["Союзники", "Другому клану"]] * 4 + [["Резерв", "Офицерский фонд"]] * 66 +
                       [["A", "Офицерский фонд"], ["A", "Из резерва"]] +
                       [["Резерв", "Офицерский фонд"]] * 10)
+            # The current tournament and the week of gift delivery differ.
+            replies["weekly-gifts"]["now"] = next_cycle + 86400
+            tournaments[cycle] = dict(replies["weekly-gifts"], strict=False, priority=["A"])
+            tournaments[next_cycle] = dict(
+                replies["weekly-gifts"], cycle=next_cycle, at=next_cycle+72000, strict=True, preview=True,
+                rows=[
+                    dict(name="Игрок A", points=1000000, goal=1000000.1, minimum=300001, ksp=120),
+                    dict(name="Игрок B", points=0, goal=500000, minimum=150000, ksp=None),
+                    dict(name="Игрок C", points=1200000, goal=1000000, minimum=300000, ksp=119),
+                    dict(name="<b>Тест</b>", points=300000, goal=1000000, minimum=300000, ksp=120),
+                ])
             page.locator('[data-cab-tab="weekly-gifts"]').click()
             expect(page.locator(".wg-figures b")).to_have_text(["84", "4", "4"])
             page.locator('[data-day="6"]').click()
             expect(page.locator(".wg-list li").first).to_contain_text("За неделю — 3")
+            page.locator('[data-wg="goals"]').click()
+            goals = page.locator(".wg-goal")
+            period = page.locator("#wg-tournament")
+            expect(period).to_have_value(str(next_cycle))
+            expect(page.locator("#wg-cycle")).to_be_hidden()
+            expect(goals).to_have_count(4)
+            expect(page.locator("#wg-state")).to_contain_text("14.12 21:00 до 21.12 21:00")
+            expect(page.locator(".wg-figures b")).to_have_text(["4", "1", "2"])
+            expect(goals.first).to_contain_text("Осталось 1")
+            expect(goals.first).to_contain_text("99%")
+            expect(goals.nth(1)).to_contain_text("КСП — / 120")
+            expect(goals.nth(2)).to_contain_text("120%")
+            expect(goals.last.locator("strong b")).to_have_count(0)
+            for width in (320, 390, 1280):
+                page.set_viewport_size(dict(width=width, height=850))
+                self.assertTrue(page.locator("#wg-body").evaluate("el=>el.scrollWidth<=el.clientWidth+1"))
+            page.set_viewport_size(dict(width=390, height=844))
+            page.locator("#wg-goal-search").fill("игрок c")
+            expect(goals).to_have_count(1)
+            page.locator("#wg-goal-search").fill("")
+            page.locator("#wg-goal-filter").select_option("below")
+            expect(goals).to_have_count(2)
+            period.select_option(str(cycle))
+            expect(goals).to_have_count(2)
+            expect(page.locator("#wg-body")).to_contain_text("не применялись")
+            expect(page.locator(".wg-threshold")).to_have_count(0)
+            page.locator("#wg-refresh").click()
+            expect(period).to_have_value(str(cycle))
+            expect(goals).to_have_count(2)
+            page.locator('[data-wg="days"]').click()
+            expect(page.locator("#wg-cycle")).to_have_value(str(cycle))
+            expect(page.locator('[data-day="6"]')).to_have_attribute("aria-pressed","true")
             page.locator('[data-wg="scores"]').click()
             gifts = page.locator("#wg-members summary .wg-tag b")
             expect(gifts).to_have_text(["3 🎁", "1 🎁"])
@@ -102,9 +151,16 @@ class NavigationTest(unittest.TestCase):
                 cycle=next_cycle, preview=True,
                 queue=[["A", "За участие"], ["Резерв", "Офицерский фонд"],
                        ["Не распределено", "Нет допущенных"], ["Союзники", "Другому клану"]])
+            tournaments[next_cycle] = replies["weekly-gifts"]
             page.locator("#wg-cycle").select_option(str(next_cycle))
             expect(gifts).to_have_text(["1 🎁", "0 🎁"])
             expect(page.locator(".wg-figures b")).to_have_text(["4", "1", "1"])
             expect(page.locator("#wg-body")).to_contain_text("В резерве — 1 · Без назначения — 1")
+            self.assertEqual(errors, [])
+            del tournaments[next_cycle]
+            page.goto(SITE + "/cabinet/?tab=weekly-gifts&view=goals")
+            expect(page.locator("#wg-state")).to_contain_text("ещё нет данных")
+            expect(goals).to_have_count(0)
+            expect(period).to_have_value(str(next_cycle))
             self.assertEqual(errors, [])
             browser.close()
