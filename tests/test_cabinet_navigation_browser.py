@@ -41,6 +41,8 @@ class NavigationTest(unittest.TestCase):
                            "Access-Control-Allow-Headers": "content-type,authorization"}
                 if req.method == "OPTIONS":
                     return route.fulfill(status=204, headers=headers)
+                if key == "activity" and url.query and "players" in replies["activity"] and replies["activity"]["players"]:
+                    self.assertEqual(url.query, "week=2026-12-14")
                 if key == "weekly-gifts" and url.query:
                     chosen = int(url.query.split("=")[-1])
                     if chosen in tournaments:
@@ -113,6 +115,16 @@ class NavigationTest(unittest.TestCase):
                          rank=3, parts=[60, 20, 9.92], score=89.92, gifts=0, district=[900000, 300000]),
                     dict(name="<b>Тест</b>", points=300000, goal=1000000, minimum=300000, ksp=120),
                 ])
+            replies["activity"]["notice"] = "Последняя загрузка покупок за выбранную неделю — 17.12.2026 10:11 (Якутск)."
+            def purchases(amount):
+                return {"ksp": amount, "purchase_source": "game_api"}
+
+            def sync_activity():
+                replies["activity"]["players"] = [
+                    dict(nickname=r["name"], days={"2026-12-15": purchases(r["ksp"])})
+                    for r in tournaments[next_cycle]["rows"] if r.get("ksp") is not None
+                ]
+            sync_activity()
             page.locator('[data-cab-tab="weekly-gifts"]').click()
             expect(page.locator(".wg-figures b")).to_have_text(["84", "4", "4"])
             page.locator('[data-day="6"]').click()
@@ -125,6 +137,7 @@ class NavigationTest(unittest.TestCase):
             expect(goals).to_have_count(4)
             expect(page.locator("#wg-state")).to_contain_text("14.12 21:00 до 21.12 21:00")
             expect(page.locator(".wg-figures b")).to_have_text(["4", "1", "2"])
+            expect(page.locator("#wg-state")).to_contain_text("История покупок загружена 17.12.2026 10:11")
             expect(goals.first).to_contain_text("Осталось 1")
             expect(goals.first).to_contain_text("99%")
             expect(goals.nth(1)).to_contain_text("КСП — / 120")
@@ -155,6 +168,7 @@ class NavigationTest(unittest.TestCase):
             page.locator("#wg-goal-search").fill("игрок c")
             tournaments[next_cycle]["rows"][2].update(
                 rank=1, score=90, ksp=120, gifts=2, parts=[60, 20, 10])
+            sync_activity()
             page.evaluate("window.pollGoals()")
             expect(goals.first).to_contain_text("№ 1")
             expect(goals.first).to_contain_text("Допущен")
@@ -165,9 +179,36 @@ class NavigationTest(unittest.TestCase):
             tournaments[next_cycle]["rows"].extend(
                 dict(name="Player " + str(i), rank=i, goal=1000, points=900,
                      minimum=300, ksp=230) for i in range(5, 50))
+            sync_activity()
             page.evaluate("window.pollGoals()")
             expect(goals).to_have_count(49)
             expect(goals.last).to_contain_text("Player 49")
+            # Archived totals, adjacent weeks and manual entries must never
+            # replace the purchases for this tournament's Monday window.
+            player = tournaments[next_cycle]["rows"][0]
+            ledger = replies["activity"]["players"][0]
+            player["ksp"] = 360
+            ledger["days"] = {
+                "2026-12-09": purchases(90), "2026-12-13": purchases(90),
+                "2026-12-14": purchases(105), "2026-12-20": purchases(75),
+                "2026-12-16": {"ksp": 999, "purchase_source": "game_shop_history"},
+                "2026-12-17": {"ksp": 999, "source": "manual"},
+                "2026-12-21": purchases(360),
+            }
+            page.locator("#wg-refresh").click()
+            expect(goals.first).to_contain_text("КСП 180 / 120")
+            expect(goals.first).not_to_contain_text("360")
+            expect(goals.first).to_contain_text("За вклад ≈ —")
+            expect(page.locator(".wg-place")).to_have_count(0)
+            replies["activity"]["week"] = "2026-12-07"
+            page.locator("#wg-refresh").click()
+            expect(goals.first).to_contain_text("КСП — / 120")
+            expect(page.locator("#wg-state")).to_contain_text("Не удалось сверить")
+            replies["activity"]["week"] = "2026-12-14"
+            player["ksp"] = 180
+            page.locator("#wg-refresh").click()
+            expect(page.locator(".wg-place")).to_have_count(49)
+            expect(goals.first).to_contain_text("КСП 180 / 120")
             period.select_option(str(cycle))
             expect(goals).to_have_count(2)
             expect(page.locator("#wg-body")).to_contain_text("не применялись")
@@ -178,6 +219,11 @@ class NavigationTest(unittest.TestCase):
             page.locator('[data-wg="days"]').click()
             expect(page.locator("#wg-cycle")).to_have_value(str(cycle))
             expect(page.locator('[data-day="6"]')).to_have_attribute("aria-pressed","true")
+            page.locator('[data-wg="scores"]').click()
+            expect(page.locator("#wg-members").first).to_contain_text("за 9–15.12")
+            page.locator("#wg-live").click()
+            expect(period).to_have_value(str(next_cycle))
+            expect(goals.first).to_contain_text("КСП 180 / 120")
             page.locator('[data-wg="scores"]').click()
             gifts = page.locator("#wg-members summary .wg-tag b")
             expect(gifts).to_have_text(["3 🎁", "1 🎁"])
@@ -206,12 +252,18 @@ class NavigationTest(unittest.TestCase):
             expect(goals).to_have_count(49)
             expect(page.locator("#wg-body")).to_contain_text("В рейтинге 48 из 49")
             expect(goals.last).to_contain_text("Место ещё не определено")
+            expect(goals.last).to_contain_text("КСП 230 / 120")
             tournaments[next_cycle]["rows"].append(newcomer)
+            sync_activity()
             page.evaluate("window.pollGoals()")
             expect(goals.last).to_contain_text("№ 49")
             expect(goals).to_have_count(49)
             period.select_option(str(cycle))
             expect(goals).to_have_count(2)
+            tournaments[next_cycle] = tournaments[cycle]
+            page.goto(SITE + "/cabinet/?tab=weekly-gifts&view=goals")
+            expect(page.locator("#wg-state")).to_contain_text("Не удалось загрузить цели")
+            expect(goals).to_have_count(0)
             del tournaments[next_cycle]
             page.goto(SITE + "/cabinet/?tab=weekly-gifts&view=goals")
             expect(page.locator("#wg-state")).to_contain_text("ещё нет данных")
