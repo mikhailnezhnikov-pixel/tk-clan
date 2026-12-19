@@ -4,6 +4,11 @@ const $=id=>document.getElementById(id);
 const api='https://hk-api.tk-clan.ru/api/v1/public/lapland';
 const labels=[...document.querySelectorAll('[data-label]')].map(el=>[el,el.textContent]);
 const words={
+ 'Бизнесы в личных наградах':['Businesses in personal rewards','کسب‌وکارهای پاداش شخصی'],
+ 'Бизнес':['Business','کسب‌وکار'],
+ 'За место в рейтинге кланов':['For clan rank','برای رتبه قبیله'],
+ 'Личный рейтинг за событие':['Individual event ranking','رتبه‌بندی انفرادی رویداد'],
+ 'Личный турнир округа':['Individual district tournament','مسابقه انفرادی منطقه'],
  '/ч':['/h','/س'],
  'Клану':['Clan','قبیله'],'Игроку':['Player','بازیکن'],'На распределение':['Shared','سهم مشترک'],
  'Состав награды':['Reward details','جزئیات پاداش'],'Место':['Rank','رتبه'],
@@ -159,6 +164,8 @@ const art='https://cdn-prod-art.hwgame.cloud/';
 let catalog={cur_alliance:['Монеты Альянса','currencies/cur_alliance_icon.png']};
 const groups={clan:'Клану',personal:'Игроку',shared:'На распределение'};
 const amount=item=>num(item.count)+(item.chance!=null?' · '+Number((item.chance*100).toFixed(2))+'%':'');
+// The game catalog uses item_bsn_ for both business and special_business.
+const business=item=>/^item_(?:bsn_|lootbox_bsn_|bp_tooltip_random_business_|pack_(?:all|protected|recipe)_bsn$)/.test(item.id);
 function picture(item){
  const [name,path]=Object.hasOwn(catalog,item.id)?catalog[item.id]:[item.id,null];
  const wrap=el('span',null,'item');
@@ -191,12 +198,18 @@ function prizeCell(tiers){
  const btn=el('button',null,'prize-chip');
  btn.type='button';
  btn.setAttribute('aria-label',tr('Состав награды')+' · '+items.length);
- const preview=picture(items[0]);
+ const featured=items.find(business);
+ const preview=picture(featured||items[0]);
+ if(featured){
+  btn.classList.add('has-business');
+  btn.append(el('span',tr('Бизнес'),'business-tag'));
+  btn.setAttribute('aria-label',tr('Состав награды')+' · '+tr('Бизнес')+' · '+preview.title);
+ }
  btn.append(preview);
  if(items.length>1)btn.append(el('span','+'+(items.length-1),'extra'));
  btn.onclick=()=>{
   const dialog=$('prize-dialog');
-  $('contents').replaceChildren(...tiers.map(prizeGroups));
+  $('contents').replaceChildren(...tiers.flatMap(t=>[el('strong',tierLabel(t),'condition'),prizeGroups(t)]));
   dialog.showModal();
  };
  td.append(btn);
@@ -206,11 +219,30 @@ function tierLabel(tier){
  const range=tier.max==null?tier.min+'+':tier.max===tier.min?num(tier.min):num(tier.min)+'–'+num(tier.max);
  return tr(tier.basis==='rank'?'Место':tier.basis==='bonus'?'Бонус за очки':'Очки')+' '+range;
 }
+function businessGuide(tiers){
+ const list=$('business-list');
+ list.replaceChildren();
+ const section=$('businesses');
+ section.hidden=true;
+ for(const tier of tiers){
+  const items=tier.personal?.filter(business);
+  if(!items?.length)continue;
+  const row=el('div',null,'business-row');
+  row.append(el('strong',tierLabel(tier)),...items.map(picture));
+  list.append(row);
+ }
+ if(!list.childElementCount)return;
+ section.hidden=false;
+ const title=mode==='weekly'?tr('Личный турнир округа')+' · '+tr('Неделя')+' '+data.week:
+  mode==='players'?tr('Личный рейтинг за событие'):tr('За место в рейтинге кланов');
+ list.prepend(el('small',title));
+}
 function rewardGuide(board,item){
  const box=$('tier-list');
  box.replaceChildren();
  const isCombined=mode==='weekly'&&!area;
  const tiers=board.prizes?.tiers||[];
+ businessGuide(isCombined?[]:tiers);
  $('district-rewards').hidden=isCombined||(!area&&mode==='clans'&&!tiers.length);
  $('city-rewards').hidden=!!area||mode!=='clans';
  $('awaiting').hidden=$('district-rewards').hidden||!!tiers.length;
@@ -249,7 +281,7 @@ function draw(){
  const tiers=board.prizes?.tiers||[];
  const showAward=!!area||mode==='players'||rewards;
  const byRank=tiers.filter(t=>t.basis==='rank');
- const byScore=tiers.filter(t=>t.basis==='score');
+ const byScore=tiers.filter(t=>t.basis==='score').sort((a,b)=>b.min-a.min);
  const keys=['#',mode==='clans'?'Клан':'Игрок','Очки'];
  if(showAward)keys.push(!byRank.length&&byScore.length?'Награды за очки':'Награда');
  if(rewards)keys.push('В час ≈');
@@ -267,8 +299,10 @@ function draw(){
   line.append(rank,el('td',r.name),points);
   if(showAward){
    let matched=byRank.filter(t=>r.rank>=t.min&&(t.max==null||r.rank<=t.max));
-   if(!byRank.length&&byScore.length)matched=byScore.filter(t=>r.score>=t.min&&(t.max==null||r.score<=t.max));
-   if(rewards&&!byRank.length&&!matched.length)matched=[{clan:[{id:'cur_alliance',count:prize(r.rank)}]}];
+   // The game selects the highest reached score tier separately from placement.
+   const scoreTier=byScore.find(t=>r.score>=t.min&&(t.max==null||r.score<=t.max));
+   if(scoreTier)matched.push(scoreTier);
+   if(rewards&&!byRank.length)matched.unshift({basis:'rank',min:r.rank,max:r.rank,clan:[{id:'cur_alliance',count:prize(r.rank)}]});
    if(area&&mode==='clans'&&r.rank===1&&data.districts[area-1].gold>0&&!matched.length){
     const hourly=el('td',null,'prize-cell');
     hourly.append(picture({id:'cur_alliance',count:data.districts[area-1].gold}),el('small',tr('в час')));

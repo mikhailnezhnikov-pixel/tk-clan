@@ -11,7 +11,9 @@ def fixture(previous=False):
     def board(name,n=4):
         return dict(at=at,prizes=None if name=='Clan' else dict(at=at,tiers=[
             dict(basis='rank',min=1,max=2,personal=[dict(id='cur_prem',count=35)],clan=[dict(id='cur_alliance',count=250)] if name=='Rivals' else []),
-            dict(basis='score',min=100,max=None,personal=[dict(id='cur_cap',count=15)])]),rows=[dict(rank=i,name='Top King' if i==2 and name=='Clan' else name+' '+str(i),
+            dict(basis='score',min=100,max=None,personal=[dict(id='cur_cap',count=15)]),
+            *([dict(basis='score',min=500,max=None,personal=[dict(id='item_bsn_tier3_ss_plus_fix2_pitnrg_t5',count=2)]),
+               dict(basis='bonus',min=100,max=None,personal=[dict(id='item_lootbox_bsn_r1t2',count=1)])] if name=='Player' else [])]),rows=[dict(rank=i,name='Top King' if i==2 and name=='Clan' else name+' '+str(i),
                  score=1000000000-i*25000,change=2 if i==3 else None,gain=40,tk=i==2 and name=='Clan',count=1)
                  for i in range(1,n+1)])
     names=['Ёлочная площадь','Снежный лес','Деревня Санты','Берег фонарей','Оленьи тропы']
@@ -62,7 +64,7 @@ class LaplandBrowserTest(unittest.TestCase):
         p.locator('#query').fill('KING')
         expect(p.locator('tbody tr')).to_have_count(1)
         p.locator('[data-area="1"]').click()
-        expect(p.locator('tbody tr').first.locator('.prize-chip .extra')).to_have_text('+1')
+        expect(p.locator('tbody tr').first.locator('.prize-chip .extra')).to_have_text('+2')
         p.locator('tbody tr').first.locator('.prize-chip').click()
         expect(p.locator('#prize-dialog')).to_contain_text('Монеты Альянса')
         expect(p.locator('#prize-dialog')).to_contain_text('Кристаллы')
@@ -71,9 +73,24 @@ class LaplandBrowserTest(unittest.TestCase):
         expect(p.locator('#tier-list')).to_contain_text('Место 1–2')
         expect(p.locator('#tier-list')).to_contain_text('Очки 100+')
         p.locator('[data-mode=players]').click()
-        expect(p.locator('.prize-chip img').first).to_have_attribute('alt','Кристаллы')
+        expect(p.locator('#businesses')).to_contain_text('Синдикат Возможностей')
+        expect(p.locator('#businesses')).to_contain_text('Бонус за очки')
+        expect(p.locator('#businesses')).to_contain_text('A-Бизнес')
+        expect(p.locator('.prize-chip img').first).to_have_attribute('alt','Синдикат Возможностей 3⬟')
+        expect(p.locator('.has-business .extra').first).to_have_text('+1')
+        p.locator('.has-business').first.click()
+        expect(p.locator('#contents')).to_contain_text('Кристаллы')
+        expect(p.locator('#contents')).to_contain_text('Очки 500+')
+        expect(p.locator('#contents .item')).to_have_count(2)
+        expect(p.locator('#contents .item b').last).to_have_text('2')
+        p.keyboard.press('Escape')
+        for w in [320,390,1280]:
+            p.set_viewport_size(dict(width=w,height=880))
+            self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'),w)
+            self.assertLessEqual(p.locator('#results').evaluate('e=>e.scrollWidth-e.clientWidth'),1)
         p.locator('[data-area="0"]').click()
         p.locator('[data-mode=weekly]').click()
+        expect(p.locator('#businesses')).to_be_hidden()
         expect(p.locator('#metrics')).to_contain_text('4 / 5')
         p.locator('#week').select_option('1')
         expect(p.locator('tbody')).to_contain_text('Previous')

@@ -17,7 +17,7 @@ const code=script.slice(script.indexOf('function laplandPrizes('),script.indexOf
    assert.equal(payload.leaderboard_type,kind);
    return {id:kind+'_test',status:'ACTUAL',
     rewards:[{min_rank:1,max_rank:3,clan_reward_view:{clan_currencies:[{id:'cur_alliance',count:200}]},
-      reward_view:{items:[{id:'item_pit_token',count:2}]},partial_reward_view:{currencies:[{id:'cur_prem',count:10}]}}],
+      reward_view:{items:[{id:'item_pit_token',count:2},{id:'item_bsn_tier3_ss_plus_fix2_pitnrg_t5',count:1}]},partial_reward_view:{currencies:[{id:'cur_prem',count:10}]}}],
     score_rewards:[{min_score:20,max_score:0,reward_view:{currencies:[{id:'cur_cap',count:50,chance:0.5}]}}],
     bonus_score_rewards:[{min_score:100,is_available:'secret',reward_view:{items:[{id:'item_pit_token',count:1}]}}],
     top:[{id:7,name:'TK',score:23,rank:1,privateField:'secret'}],your_lb_slot:'secret'};
@@ -26,6 +26,8 @@ const code=script.slice(script.indexOf('function laplandPrizes('),script.indexOf
    if(kind!=='regions'){
     assert.equal(doc.prizes[0].clan[0].count,200);
     assert.equal(doc.prizes[0].personal[0].id,'item_pit_token');
+    assert.equal(doc.prizes[0].personal[1].id,'item_bsn_tier3_ss_plus_fix2_pitnrg_t5');
+    assert.equal(doc.prizes[0].personal[1].count,1);
     assert.equal(doc.prizes[0].shared[0].count,10);
     assert.equal(doc.prizes[1].personal[0].chance,0.5);
     assert.equal(doc.prizes[2].basis,'bonus');
