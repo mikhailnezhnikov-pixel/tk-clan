@@ -325,6 +325,13 @@
     .clanshop-request-label{display:inline-flex;align-items:center;gap:5px;color:#cbd2da;font-size:12px;font-weight:750;white-space:nowrap}
     .clanshop-request-add{display:inline-flex;align-items:center;justify-content:center;min-width:82px;padding:6px 8px;border:1px solid rgba(232,182,84,.38);border-radius:9px;background:rgba(232,182,84,.08);color:#ffe0a0;font-size:11px;font-weight:900;cursor:pointer}
     .clanshop-request-add:disabled{border-color:rgba(255,255,255,.09);background:rgba(255,255,255,.025);color:#68717c;cursor:default}
+    #clanshop-final-list .clanshop-table-wrap{max-height:70vh;max-height:70dvh}
+    .clanshop-booked{display:block;width:fit-content;margin:0 auto 5px;padding:4px 11px;border:1px solid #735831;border-radius:9px;background:#302618;color:#ffda8b;font-size:16px;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .clanshop-booked.is-full{background:#12352c;color:#a5f2c6;border-color:#356954}
+    #clanshop-save-state{display:block;font-weight:600;color:#a8e9bf;font-size:11px;min-height:1.3em}
+    #clanshop-save-state.bad{color:#ff9797}
+    #clanshop-save-state.busy{color:#ffe0a0}
+    #clanshop-body .is-pending{border-color:#e8b654}
     .clanshop-final-title{margin:18px 0 9px;color:#fff;font-size:18px}
     .clanshop-final-count{color:var(--muted);font-size:13px;font-weight:750}
     .clanshop-history{margin-top:20px;padding-top:18px;border-top:1px solid rgba(255,255,255,.08)}
@@ -358,6 +365,19 @@
       .hkmap-member>summary .hkmap-chevron,.hkmap-city>summary .hkmap-chevron{display:none}
       .hkmap-map-list{grid-template-columns:1fr 1fr}
       .clanshop-head{display:block}
+      #clanshop-final-list .clanshop-table{min-width:0;table-layout:fixed}
+      #clanshop-final-list :is(th,td){padding:9px 3px;overflow-wrap:anywhere}
+      #clanshop-final-list :is(th,td):first-child{width:24px;min-width:0;font-size:11px}
+      #clanshop-final-list th:nth-child(n+3){width:25%;font-size:11px;vertical-align:top}
+      #clanshop-final-list .clanshop-select{min-width:0;width:95%;max-width:76px;min-height:40px}
+      #clanshop-final-list .clanshop-booked{font-size:14px;padding:4px 6px}
+      #clanshop-final-list .clanshop-history-line{display:flex;gap:3px 6px;font-size:11px}
+      #clanshop-final-list .clanshop-history-stat{min-width:0}
+      #clanshop-final-list .clanshop-history-label{width:100%;min-width:0}
+      #clanshop-final-list .clanshop-history-label small{margin-left:0}
+      #clanshop-final-list .clanshop-extra{display:none}
+      #clanshop-final-list .clanshop-note{font-size:11px;line-height:1.55}
+      #clanshop-final-list .clanshop-player-head strong{font-size:13px}
       .clanshop-meta,.clanshop-limits{grid-template-columns:1fr}
       .clanshop-tools{align-items:stretch;flex-direction:column}
       .clanshop-tools input,.clanshop-sort{width:100%;min-width:0}
@@ -891,8 +911,8 @@
           </div>
 
           <div class="clanshop-limits">
-            <div id="clanshop-idol-box" class="clanshop-limit"><span>Шары идолов</span><b><span id="clanshop-idols">0</span> / 14</b></div>
-            <div id="clanshop-business-box" class="clanshop-limit"><span>Бизнесы S+</span><b><span id="clanshop-businesses">0</span> / 30</b></div>
+            <div id="clanshop-idol-box" class="clanshop-limit"><span>Шары идолов</span><b id="clanshop-idols">0 / 14</b></div>
+            <div id="clanshop-business-box" class="clanshop-limit"><span>Бизнесы S+</span><b id="clanshop-businesses">0 / 30</b></div>
           </div>
 
           <section id="clanshop-my-request" class="clanshop-request-card">
@@ -958,9 +978,9 @@
                 <thead>
                   <tr>
                     <th class="clanshop-rank-head">#</th>
-                    <th>Участник</th>
-                    <th>Шары идолов</th>
-                    <th>Бизнесы S+</th>
+                    <th scope="col">Участник<span id="clanshop-save-state" role="status"></span></th>
+                    <th scope="col"><span id="clanshop-booked-idols" class="clanshop-booked"></span>Шары идолов</th>
+                    <th scope="col"><span id="clanshop-booked-businesses" class="clanshop-booked"></span>Бизнесы S+</th>
                   </tr>
                 </thead>
                 <tbody id="clanshop-body"></tbody>
@@ -1280,7 +1300,7 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="miniapp.js?v=20261207-1"></script>
 <script>
-  const TK_CABINET_REV='20261215-public';
+  const TK_CABINET_REV='20261219-shop';
   if(!window.TKClanMiniApp?.active&&!new URLSearchParams(location.search).has('v')){
     const url=new URL(location.href);url.searchParams.set('v',TK_CABINET_REV);history.replaceState(null,'',url);
   }
@@ -1908,7 +1928,13 @@
     return weeks.length?weeks[weeks.length-1]:'';
   }
 
+  let clanShopNicknames=new Map();
   function clanShopNicknameKey(value){
+    if(!clanShopNicknames.has(value))clanShopNicknames.set(value,normalizeShopNickname(value));
+    return clanShopNicknames.get(value);
+  }
+
+  function normalizeShopNickname(value){
     return String(value||'')
       .normalize('NFKC')
       .replace(/[\u200B-\u200D\uFEFF]/g,'')
@@ -1933,7 +1959,7 @@
     return ids.size===1?key:'';
   }
 
-  function clanShopHistoryMatchesPlayer(row,item){
+  function clanShopHistoryMatchesPlayer(row,item,uniqueNickname){
     const playerId=String(row?.player_id||'').trim();
     const playerKey=String(row?.player_key||'').trim();
     const itemPlayerId=String(item?.player_id||'').trim();
@@ -1942,39 +1968,46 @@
     if(playerKey&&itemPlayerKey===playerKey)return 'key';
     if(itemPlayerId)return '';
     if(String(item?.identity_source||'')!=='purchase_history_nickname')return '';
-    const uniqueNickname=clanShopUniqueDisplayNickname(row);
     if(!uniqueNickname)return '';
     return clanShopNicknameKey(item?.nickname)===uniqueNickname?'display_nickname':'';
   }
 
+  // One pass through history per participant per render, including nickname-only purchases.
+  let clanShopStats=new WeakMap();
+  function clanShopWeeks(row){
+    if(clanShopStats.has(row))return clanShopStats.get(row);
+    const weeks=new Map(),uniqueNickname=clanShopUniqueDisplayNickname(row);
+    for(const item of clanShopHistory){
+      const week=String(item.week_start||'');
+      const match=clanShopHistoryMatchesPlayer(row,item,uniqueNickname);
+      if(!week||!match)continue;
+      if(!weeks.has(week))weeks.set(week,{exact:[0,0],display:[0,0]});
+      const pair=weeks.get(week);
+      const target=match==='display_nickname'?pair.display:pair.exact;
+      target[0]+=Number(item.idol_orbs||0);
+      target[1]+=Number(item.splus_businesses||0);
+    }
+    for(const [week,{exact,display}] of weeks){
+      const idol_orbs=Math.max(exact[0],display[0]);
+      const splus_businesses=Math.max(exact[1],display[1]);
+      weeks.set(week,{idol_orbs,splus_businesses,total:idol_orbs+splus_businesses});
+    }
+    clanShopStats.set(row,weeks);
+    return weeks;
+  }
+
   function clanShopPlayerActualTotals(row,weekStart=clanShopCurrentWeekStart()){
-    if(!weekStart)return {idol_orbs:0,splus_businesses:0,total:0,week_start:''};
-    const rows=Array.isArray(clanShopHistory)?clanShopHistory:[];
-    const exact={idol_orbs:0,splus_businesses:0};
-    const display={idol_orbs:0,splus_businesses:0};
-    rows.forEach(item=>{
-      if(String(item?.week_start||'')!==weekStart)return;
-      const match=clanShopHistoryMatchesPlayer(row,item);
-      if(!match)return;
-      const target=match==='display_nickname'?display:exact;
-      target.idol_orbs+=Number(item?.idol_orbs||0);
-      target.splus_businesses+=Number(item?.splus_businesses||0);
-    });
-    const totals={
-      idol_orbs:Math.max(exact.idol_orbs,display.idol_orbs),
-      splus_businesses:Math.max(exact.splus_businesses,display.splus_businesses),
-      week_start:weekStart
-    };
-    totals.total=totals.idol_orbs+totals.splus_businesses;
-    return totals;
+    return clanShopWeeks(row).get(weekStart)||{idol_orbs:0,splus_businesses:0,total:0};
+  }
+
+  function clanShopPastWeeks(row,beforeWeek=''){
+    const end=clanShopHistoryWindow().end;
+    return [...clanShopWeeks(row).keys()].filter(week=>
+      clanShopHistoryWeekMatches(week,{start:null,end})&&(!beforeWeek||week<beforeWeek));
   }
 
   function clanShopPlayerCumulativeTotals(row,beforeWeek=''){
-    const rows=Array.isArray(clanShopHistory)?clanShopHistory:[];
-    const weeks=[...new Set(rows.map(item=>String(item?.week_start||'')).filter(Boolean))]
-      .filter(week=>clanShopHistoryWeekMatches(week,{start:null,end:clanShopHistoryWindow().end})&&(!beforeWeek||week<beforeWeek))
-      .sort();
-    return weeks.reduce((result,week)=>{
+    return clanShopPastWeeks(row,beforeWeek).reduce((result,week)=>{
       const totals=clanShopPlayerActualTotals(row,week);
       result.idol_orbs+=totals.idol_orbs;
       result.splus_businesses+=totals.splus_businesses;
@@ -1996,20 +2029,9 @@
     return new Date(clanShopHistoryWindow().end).toISOString().slice(0,10);
   }
 
-  function clanShopPreviousWeekStart(){
-    const current=clanShopCurrentWeekStart();
-    if(!current)return '';
-    const date=new Date(current+'T00:00:00Z');
-    if(Number.isNaN(date.getTime()))return '';
-    date.setUTCDate(date.getUTCDate()-7);
-    return date.toISOString().slice(0,10);
-  }
-
   function clanShopPlayerHtml(row){
     const currentWeek=clanShopCurrentWeekStart();
-    const previousWeek=clanShopPreviousWeekStart();
     const current=clanShopPlayerActualTotals(row,currentWeek);
-    const previous=clanShopPlayerActualTotals(row,previousWeek);
     const beforeCurrent=clanShopPlayerCumulativeTotals(row,currentWeek);
     const cumulative={
       idol_orbs:beforeCurrent.idol_orbs+current.idol_orbs,
@@ -2021,9 +2043,7 @@
     const accessBadge=accessKnown
       ? '<span class="clanshop-access-badge'+(row.cabinet_access?'':' no-access')+'">'+(row.cabinet_access?'ЛК':'без ЛК')+'</span>'
       : '';
-    const pastWeeks=[...new Set((Array.isArray(clanShopHistory)?clanShopHistory:[])
-      .filter(item=>clanShopHistoryMatchesPlayer(row,item)&&clanShopHistoryWeekMatches(item.week_start,{start:null,end:clanShopHistoryWindow().end})&&String(item.week_start)<currentWeek)
-      .map(item=>String(item.week_start)))].sort().reverse();
+    const pastWeeks=clanShopPastWeeks(row,currentWeek).sort().reverse();
     const pastHtml=pastWeeks.map(week=>{
       const totals=clanShopPlayerActualTotals(row,week);
       return '<div class="clanshop-history-line"><span class="clanshop-history-label">'+safe(clanShopWeekLabel(week))+'</span>'+
@@ -2046,10 +2066,7 @@
     '</div>';
   }
 
-  function renderClanShop(){
-    const data=clanShopData;
-    const body=$('clanshop-body');
-    if(!data||!body)return;
+  function clanShopParticipants(data){
     const rawParticipants=Array.isArray(data.participants)?data.participants:[];
     // Один игрок = одна строка. Дедупликация только по точному player_id,
     // а если ID отсутствует — по стабильному player_key. По нику не связываем.
@@ -2074,43 +2091,173 @@
         request_splus_businesses:Math.max(Number(previous?.request_splus_businesses||0),Number(row?.request_splus_businesses||0))
       });
     });
-    const participants=[...participantMap.values()];
-    const limits=data.limits||{};
-    const totals=data.totals||{};
+    return [...participantMap.values()];
+  }
+
+  // The endpoint replaces both fields. Keep only the edited fields in the queue
+  // and merge them with the latest confirmed row immediately before sending.
+  const clanShopEdits=[];
+  let clanShopWriting=false,clanShopTimer=0,clanShopTableSignature='',clanShopSaveError='';
+  const shopFields=[
+    {field:'idol_orbs',id:'idols',box:'idol',limit:14,label:'Шары идолов'},
+    {field:'splus_businesses',id:'businesses',box:'business',limit:30,label:'Бизнесы S+'}
+  ];
+
+  function clanShopPlan(){
+    const participants=clanShopParticipants(clanShopData);
+    const byKey=new Map(participants.map(row=>[String(row.player_key),row]));
+    const pending=new Set();
+    for(const edit of clanShopEdits){
+      const row=byKey.get(edit.key);
+      if(!row)continue;
+      Object.assign(row,edit.changes);
+      pending.add(edit.key);
+    }
+    const totals={},limits={};
+    for(const {field,limit} of shopFields){
+      totals[field]=participants.reduce((sum,row)=>sum+Number(row[field]||0),0);
+      limits[field]=Number(clanShopData.limits?.[field]??limit);
+    }
+    return {participants,byKey,pending,totals,limits};
+  }
+
+  function updateClanShopCells({byKey,pending}){
+    for(const input of $('clanshop-body').querySelectorAll('[data-clanshop-field]')){
+      const key=input.dataset.playerKey,row=byKey.get(key);
+      if(!row)continue;
+      const quantity=Number(row[input.dataset.clanshopField]||0);
+      if(Number(input.value)!==quantity)input.value=String(quantity);
+      input.classList.toggle('is-pending',pending.has(key));
+      const left=input.parentElement.querySelector('[data-remaining]');
+      if(left){
+        const value=String(Math.max(0,quantity-Number(left.dataset.remaining)));
+        if(left.textContent!==value)left.textContent=value;
+      }
+    }
+  }
+
+  function showClanShopPlan(plan){
+    const {totals,limits}=plan;
+    for(const {field,id,box,label} of shopFields){
+      const text=totals[field]+' / '+limits[field];
+      const counter=$('clanshop-booked-'+id);
+      counter.textContent=text;
+      counter.title=label+' · в брони '+totals[field]+' из '+limits[field];
+      $('clanshop-'+id).textContent=text;
+      counter.classList.toggle('is-full',totals[field]===limits[field]);
+      $('clanshop-'+box+'-box').classList.toggle('is-full',totals[field]===limits[field]);
+    }
+    const busy=clanShopEdits.length>0;
+    const state=$('clanshop-save-state');
+    state.classList.toggle('busy',busy);
+    state.classList.toggle('bad',!!clanShopSaveError&&!busy);
+    state.textContent=busy?'Сохраняю… '+clanShopEdits.length:clanShopSaveError;
+    for(const id of ['clanshop-manager-actions','clanshop-requests-admin','clanshop-my-request','clanshop-report-preview']){
+      $(id).inert=busy;
+    }
+    if(busy)$('clanshop-publish').disabled=true;
+    updateClanShopCells(plan);
+  }
+
+  async function clanShopAction(path,options){
+    const table=$('clanshop-body');
+    table.inert=true;
+    try{return await request(path,options)}
+    finally{table.inert=false}
+  }
+
+  function queueClanShopEdit(input){
+    const key=input.dataset.playerKey,field=input.dataset.clanshopField;
+    const plan=clanShopPlan(),row=plan.byKey.get(key);
+    const item=shopFields.find(option=>option.field===field);
+    const value=Number(input.value);
+    if(!row||!item||Number(row[field]||0)===value)return;
+    if(!clanShopEdits.length)clanShopSaveError='';
+    if(plan.totals[field]+value-Number(row[field]||0)>plan.limits[field]){
+      input.value=String(row[field]||0);
+      const message=item.label+' · лимит '+plan.limits[field]+' на неделю';
+      setMessage('clanshop-message',message,'bad');
+      $('clanshop-save-state').textContent=message;
+      $('clanshop-save-state').className='bad';
+      return;
+    }
+    const last=clanShopEdits.at(-1);
+    if(last?.key===key&&!last.sent)last.changes[field]=value;
+    else clanShopEdits.push({key,changes:{[field]:value},week:clanShopData.window?.week_start});
+    showClanShopPlan(clanShopPlan());
+    setMessage('clanshop-message','Сохраняю бронь…');
+    if(!clanShopWriting&&!clanShopTimer)clanShopTimer=setTimeout(saveClanShopEdits,120);
+  }
+
+  async function saveClanShopEdits(){
+    clanShopTimer=0;
+    clanShopWriting=true;
+    try{
+      while(clanShopEdits.length){
+        const edit=clanShopEdits[0];
+        edit.sent=true;
+        const row=clanShopParticipants(clanShopData).find(item=>String(item.player_key)===edit.key);
+        if(!clanShopData.can_manage||edit.week!==clanShopData.window?.week_start){
+          clanShopSaveError='Сменились неделя или доступ. Проверьте бронь.';
+          clanShopEdits.length=0;
+          break;
+        }
+        try{
+          if(!row)throw new Error('member_missing');
+          const body={player_key:edit.key,idol_orbs:Number(row.idol_orbs||0),
+            splus_businesses:Number(row.splus_businesses||0),...edit.changes};
+          const saved=await request('/clan-shop/set',{method:'POST',body:JSON.stringify(body)});
+          if(!Array.isArray(saved.participants))throw new Error('invalid_plan');
+          clanShopData=saved;
+        }catch(error){
+          const reason=error.code==='clan_shop_idol_limit'?'лимит шаров':
+            error.code==='clan_shop_business_limit'?'лимит бизнесов S+':'проверьте бронь';
+          clanShopSaveError=(row?.nickname||'Игрок')+' · не сохранено, '+reason;
+          // A lost response can still mean a successful write. Re-read before
+          // applying any queued patch to the other field of the same player.
+          try{
+            const refreshed=await request('/clan-shop');
+            if(!Array.isArray(refreshed.participants))throw new Error('invalid_plan');
+            clanShopData=refreshed;
+          }
+          catch{
+            clanShopEdits.length=0;
+            clanShopLoaded=false;
+            clanShopSaveError='Нет связи. Изменения не подтверждены. Обновите список.';
+            break;
+          }
+        }
+        clanShopEdits.shift();
+        showClanShopPlan(clanShopPlan());
+      }
+    }finally{
+      clanShopWriting=false;
+      renderClanShop(true);
+      const state=$('clanshop-save-state');
+      if(!clanShopSaveError)state.textContent='Сохранено';
+      setMessage('clanshop-message',clanShopSaveError||'Бронь сохранена.',clanShopSaveError?'bad':'good');
+    }
+  }
+
+  window.addEventListener('beforeunload',event=>{
+    if(clanShopEdits.length){event.preventDefault();event.returnValue=''}
+  });
+
+  function renderClanShop(patchOnly=false){
+    const data=clanShopData;
+    const body=$('clanshop-body');
+    if(!data||!body)return;
+    clanShopStats=new WeakMap();
+    clanShopNicknames=new Map();
+    const plan=clanShopPlan();
+    const {participants,totals}=plan;
+    showClanShopPlan(plan);
     if($('clanshop-final-count'))$('clanshop-final-count').textContent='· '+participants.length;
     const query=String($('clanshop-search')?.value||'').trim().toLowerCase();
     const sortMode=String($('clanshop-sort')?.value||clanShopSort||'total_asc');
     clanShopSort=sortMode;
-    const filtered=participants
-      .filter(row=>!query||String(row.nickname||'').toLowerCase().includes(query))
-      .sort((a,b)=>{
-        if(sortMode==='name_asc'){
-          return String(a.nickname||'').localeCompare(String(b.nickname||''),'ru',{numeric:true,sensitivity:'base'});
-        }
-        const week=clanShopCurrentWeekStart();
-        const aCurrent=clanShopPlayerActualTotals(a,week);
-        const bCurrent=clanShopPlayerActualTotals(b,week);
-        const aTotal=clanShopPlayerCumulativeTotals(a);
-        const bTotal=clanShopPlayerCumulativeTotals(b);
-        const metric=sortMode==='idols_asc'?'idol_orbs':sortMode==='businesses_asc'?'splus_businesses':'total';
-        const valueA=sortMode==='current_asc'?aCurrent.total:aTotal[metric];
-        const valueB=sortMode==='current_asc'?bCurrent.total:bTotal[metric];
-        const direction=sortMode==='total_desc'?-1:1;
-        return (valueA-valueB)*direction
-          || (aTotal.splus_businesses-bTotal.splus_businesses)*direction
-          || (aTotal.idol_orbs-bTotal.idol_orbs)*direction
-          || String(a.nickname||'').localeCompare(String(b.nickname||''),'ru',{numeric:true,sensitivity:'base'});
-      });
-
     $('clanshop-week').textContent=data.window?.week_label||'—';
     $('clanshop-deadline').textContent=data.window?.deadline_label||'—';
-    $('clanshop-idols').textContent=Number(totals.idol_orbs||0);
-    $('clanshop-businesses').textContent=Number(totals.splus_businesses||0);
-
-    const idolBox=$('clanshop-idol-box'),businessBox=$('clanshop-business-box');
-    idolBox?.classList.toggle('is-full',Number(totals.idol_orbs||0)===Number(limits.idol_orbs||14));
-    businessBox?.classList.toggle('is-full',Number(totals.splus_businesses||0)===Number(limits.splus_businesses||30));
-
     const actions=$('clanshop-manager-actions');
     actions?.classList.toggle('hidden',!data.can_manage);
     if($('clanshop-published'))$('clanshop-published').textContent=clanShopPublishedLabel(data.published_at);
@@ -2127,7 +2274,7 @@
     const publish=$('clanshop-publish');
     if(publish){
       const total=Number(totals.idol_orbs||0)+Number(totals.splus_businesses||0);
-      publish.disabled=!data.can_manage||!data.topic_configured||total===0;
+      publish.disabled=clanShopEdits.length>0||!data.can_manage||!data.topic_configured||total===0;
       publish.textContent=data.published_at?'Опубликовать обновление':'Опубликовать';
     }
 
@@ -2188,6 +2335,32 @@
       }
     }
 
+    const signature=JSON.stringify([data.can_manage,data.window?.week_start,query,sortMode,participants.map(row=>
+      [row.player_key,row.player_id,row.nickname,row.cabinet_access])]);
+    if(patchOnly===true&&signature===clanShopTableSignature)return;
+    clanShopTableSignature=signature;
+    const names=new Intl.Collator('ru',{numeric:true,sensitivity:'base'});
+    const week=clanShopCurrentWeekStart();
+    const metric=sortMode==='idols_asc'?'idol_orbs':sortMode==='businesses_asc'?'splus_businesses':'total';
+    const direction=sortMode==='total_desc'?-1:1;
+    const filtered=participants.filter(row=>!query||String(row.nickname||'').toLowerCase().includes(query));
+    const ranks=new Map();
+    if(sortMode!=='name_asc'){
+      for(const row of filtered){
+        const totals=clanShopPlayerCumulativeTotals(row);
+        const value=sortMode==='current_asc'?clanShopPlayerActualTotals(row,week).total:totals[metric];
+        ranks.set(row,{value,...totals});
+      }
+    }
+    filtered.sort((a,b)=>{
+      const x=ranks.get(a),y=ranks.get(b);
+      if(x&&y){
+        const difference=x.value-y.value||x.splus_businesses-y.splus_businesses||x.idol_orbs-y.idol_orbs;
+        if(difference)return direction*difference;
+      }
+      return names.compare(a.nickname||'',b.nickname||'');
+    });
+
     body.innerHTML=filtered.map((row,index)=>{
       const player=clanShopPlayerHtml(row);
       const rank='<td class="clanshop-rank">'+(index+1)+'</td>';
@@ -2202,6 +2375,7 @@
         '<td><span class="clanshop-qty">'+Number(row.idol_orbs||0)+'</span>'+clanShopPlanFactHtml(row,'idol_orbs')+'</td>'+
         '<td><span class="clanshop-qty">'+Number(row.splus_businesses||0)+'</span>'+clanShopPlanFactHtml(row,'splus_businesses')+'</td></tr>';
     }).join('')||'<tr><td colspan="4" class="muted">Участники клана пока не загружены.</td></tr>';
+    updateClanShopCells(plan);
   }
 
   function clanShopPlanFactHtml(row,kind){
@@ -2210,7 +2384,7 @@
     if(!clanShopHistoryLoaded)return '<div class="clanshop-note">История ещё не загружена</div>';
     const actual=clanShopPlayerActualTotals(row,week)[kind];
     const remaining=Math.max(0,Number(row[kind]||0)-actual);
-    return '<div class="clanshop-note">Факт за неделю плана: <b>'+actual+'</b> · Осталось подтвердить: <b>'+remaining+'</b><br>Всего куплено: <b>'+total+'</b></div>';
+    return '<div class="clanshop-note">Факт<span class="clanshop-extra"> за неделю плана</span>: <b>'+actual+'</b><br>Осталось<span class="clanshop-extra"> подтвердить</span>: <b data-remaining="'+actual+'">'+remaining+'</b><br>Всего<span class="clanshop-extra"> куплено</span>: <b>'+total+'</b></div>';
   }
 
   function clanShopHistoryWindow(now=Date.now()){
@@ -2235,12 +2409,12 @@
     return rows.filter(row=>clanShopHistoryWeekMatches(row.week_start,window));
   }
 
+  const clanShopDateFormat=new Intl.DateTimeFormat('ru-RU',{timeZone:'UTC',day:'2-digit',month:'2-digit',year:'2-digit'});
   function clanShopWeekLabel(weekStart){
     const start=new Date(String(weekStart||'')+'T00:00:00Z');
     if(Number.isNaN(start.getTime()))return String(weekStart||'—');
     const end=new Date(start);end.setUTCDate(end.getUTCDate()+6);
-    const fmt=date=>date.toLocaleDateString('ru-RU',{timeZone:'UTC',day:'2-digit',month:'2-digit',year:'2-digit'});
-    return fmt(start)+'–'+fmt(end);
+    return clanShopDateFormat.format(start)+'–'+clanShopDateFormat.format(end);
   }
 
   function clanShopHistoryIdentity(row){
@@ -2385,6 +2559,7 @@
     setMessage('clanshop-message','Загружаю Clan Shop…');
     try{
       clanShopData=await request('/clan-shop');
+      clanShopSaveError='';
       clanShopLoaded=true;
       renderClanShop();
       await loadClanShopHistory(force);
@@ -2407,12 +2582,12 @@
       return;
     }
     const requestInput=event.target.closest('[data-clanshop-request-field]');
-    if(requestInput&&clanShopData){
+    if(requestInput&&clanShopData&&!clanShopEdits.length){
       const myBusinesses=$('clanshop-my-businesses');
       requestInput.disabled=true;
       setMessage('clanshop-message','Сохраняю вашу заявку…');
       try{
-        clanShopData=await request('/clan-shop/request',{method:'POST',body:JSON.stringify({
+        clanShopData=await clanShopAction('/clan-shop/request',{method:'POST',body:JSON.stringify({
           splus_businesses:Number(myBusinesses?.value||0),
           nickname_claim:!$('clanshop-my-nickname-label')?.classList.contains('hidden'),
           player_key:$('clanshop-my-nickname')?.value||''
@@ -2434,42 +2609,17 @@
 
     const input=event.target.closest('[data-clanshop-field]');
     if(!input||!clanShopData?.can_manage)return;
-    const playerKey=String(input.dataset.playerKey||'');
-    const row=(clanShopData.participants||[]).find(item=>String(item.player_key)===playerKey);
-    if(!row)return;
-    const field=input.dataset.clanshopField;
-    const idol=field==='idol_orbs'?Number(input.value):Number(row.idol_orbs||0);
-    const business=field==='splus_businesses'?Number(input.value):Number(row.splus_businesses||0);
-    input.disabled=true;
-    setMessage('clanshop-message','Сохраняю…');
-    try{
-      clanShopData=await request('/clan-shop/set',{method:'POST',body:JSON.stringify({
-        player_key:playerKey,
-        idol_orbs:idol,
-        splus_businesses:business
-      })});
-      clanShopLoaded=true;
-      renderClanShop();
-      setMessage('clanshop-message','Сохранено.','good');
-    }catch(error){
-      await loadClanShop(true);
-      const msg=error.code==='clan_shop_idol_limit'
-        ?'Лимит шаров идолов — максимум 14 на неделю.'
-        :error.code==='clan_shop_business_limit'
-          ?'Лимит бизнесов S+ — максимум 30 на неделю.'
-          :'Не удалось сохранить изменение.';
-      setMessage('clanshop-message',msg,'bad');
-    }
+    queueClanShopEdit(input);
   });
 
   document.addEventListener('click',async event=>{
     const button=event.target.closest('[data-clanshop-accept]');
-    if(!button||!clanShopData?.can_manage)return;
+    if(!button||!clanShopData?.can_manage||clanShopEdits.length)return;
     if(String(button.dataset.playerKey||'').startsWith('claim:')&&!confirm('Ник выбран игроком вручную. Вы проверили, кто отправил заявку? Подтвердить и установить это количество в итоговом списке?'))return;
     button.disabled=true;
     setMessage('clanshop-message','Добавляю заявку в итоговый список…');
     try{
-      clanShopData=await request('/clan-shop/accept-request',{method:'POST',body:JSON.stringify({
+      clanShopData=await clanShopAction('/clan-shop/accept-request',{method:'POST',body:JSON.stringify({
         player_key:button.dataset.playerKey,
         item:button.dataset.clanshopAccept
       })});
@@ -2489,11 +2639,11 @@
 
   $('clanshop-publish')?.addEventListener('click',async()=>{
     const button=$('clanshop-publish');
-    if(!button||!clanShopData?.can_manage)return;
+    if(!button||!clanShopData?.can_manage||clanShopEdits.length)return;
     button.disabled=true;
     setMessage('clanshop-message','Публикую список в Telegram…');
     try{
-      clanShopData=await request('/clan-shop/publish',{method:'POST',body:'{}'});
+      clanShopData=await clanShopAction('/clan-shop/publish',{method:'POST',body:'{}'});
       clanShopLoaded=true;
       renderClanShop();
       await loadClanShopHistory(true);
