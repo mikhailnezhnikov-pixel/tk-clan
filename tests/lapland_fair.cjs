@@ -91,7 +91,22 @@ assert.equal(count.priced,9);
 assert.throws(()=>total(eventBoard,eventShop,false),/Разные валюты/);
 const active=structuredClone(eventBoard);
 active.fair_slots[1].shop_lot_id='lot4';
-assert.equal(total(active,eventShop,true),910000);
+assert.equal(total(active,eventShop,true),885000);
+const expanded=structuredClone(active);
+expanded.fair_slots.unshift({id:12,shop_lot_id:'mf_fairlot_event_business_tier3_1_locked'},
+  {id:13,shop_lot_id:'missing'},{id:14,shop_lot_id:'lot1'});
+assert.equal(total(expanded,eventShop,true),885000);
+for(const row of expanded.fair_slots)if(row.id>=9)row.shop_lot_id='lot1';
+for(const purchased of [0,3,6,9]){
+  for(const row of expanded.fair_slots)row.is_bought=row.id<purchased;
+  const left=eventRows.slice(purchased).reduce((a,b)=>a+b,0);
+  if(purchased===9)assert.throws(()=>total(expanded,eventShop,true),/нет товаров/);
+  else assert.equal(total(expanded,eventShop,true),left);
+}
+const withGap=structuredClone(active);
+withGap.fair_slots=withGap.fair_slots.filter(s=>s.id!==1);
+const config={...eventShop,fairs:[{id:active.id,fair_slots:active.fair_slots}]};
+assert.equal(total(withGap,config,true),635000);
 const partial={shop_lots:eventShop.shop_lots.filter(lot=>lot.id!=='lot1')};
 assert.throws(()=>total(eventBoard,partial,true),/слота № 2 · lot1/);
 const costNode={textContent:'250\u202f000'};
@@ -109,10 +124,10 @@ card.dataset.lotId=card.props.lot.id='stale';
 assert.throws(()=>screenTotal(eventBoard,partial,true),/слота № 2/);
 async function scenario(prices,change=false){
   const lot=(id,q)=>({id,cost:{items:[{id:'item_price',quantity:q}]}});
-  const shop={shop_lots:[lot('cheap',10000),lot('regular',20000),lot('expensive',30000)]};
-  const board=id=>({fair:[{id:'f',fair_slots:Array.from({length:10},(_,i)=>({id:i,shop_lot_id:i===9?id:'regular'})),fair_reroll_cost:{items:[]}}]});
+  const shop={shop_lots:[lot('cheap',10000),lot('regular',20000),lot('expensive',50000),lot('end',40000)]};
+  const board=id=>({fair:[{id:'f',fair_slots:Array.from({length:15},(_,i)=>({id:i,shop_lot_id:i===8?id:i>=9?'unknown':'regular'})),fair_reroll_cost:{items:[]}}]});
   let calls=0,done=false,partial=false,error=null;
-  const fields={sum:{value:200000},'sum-mixed':{},'premium-reroll':{},'sum-now':{}};
+  const fields={only:{checked:change!=='off'},sum:{value:200000},'sum-mixed':{},'premium-reroll':{},'sum-now':{}};
   const ctx={...context,root:{querySelector:s=>fields[s.slice(9)]},shopHiddenScope:()=>1,selectedFairId:'f',
     hkRunner:{running:false,start(){},waitIfPaused:async()=>{},setStep(){},finish(){done=true},finishPartial(){partial=true},fail(e){error=e},reset(){}},
     fairPreparing:false,fairRunning:false,fairStop:false,hkFullyClosed:false,licenseState:{allowed:true},fairStartBlockedUntil:0,
@@ -125,7 +140,8 @@ async function scenario(prices,change=false){
       if(path==='/shop/view')return shop;
       if(path==='/player/me')return board(prices[calls]);
       assert.equal(path,'/fair/reroll');
-      if(change)fields.sum.value=1;
+      if(change==='mode')fields.only.checked=false;
+      else if(change)fields.sum.value=1;
       await guard();
       return board(prices[++calls]);
     }};
@@ -135,10 +151,12 @@ async function scenario(prices,change=false){
 }
 (async()=>{
   assert.deepEqual(await scenario(['regular']),{calls:0,done:true,partial:false,error:null});
-  assert.deepEqual(await scenario(['expensive','regular']),{calls:1,done:true,partial:false,error:null});
+  assert.deepEqual(await scenario(['expensive','end']),{calls:1,done:true,partial:false,error:null});
   assert.deepEqual(await scenario([...Array(14).fill('expensive'),'cheap']),{calls:14,done:true,partial:false,error:null});
   const bad=await scenario(['expensive','unknown']);
   assert.equal(bad.calls,1);assert.match(bad.error.message,/слота/);
   assert.equal((await scenario(['expensive'],true)).calls,0);
+  assert.equal((await scenario(['expensive'],'mode')).calls,0);
+  assert.equal((await scenario(['expensive'],'off')).calls,0);
   console.log('Lapland and fair checks passed');
 })().catch(err=>{console.error(err);process.exitCode=1});
