@@ -753,7 +753,7 @@
           <label>Неделя <select id="activity-week" aria-label="Номер недели"></select></label>
           <button type="button" id="activity-refresh">Обновить</button>
           <label>Минимум купленных очков клана за неделю <input id="activity-min" type="number" min="0" placeholder="Например, 120"></label>
-          <p class="muted">HK собирает КСП и прокачку навыков отдельно, каждый день с 20:00 по Якутску. Если игра закрыта, сбор начнётся при следующем запуске HK в игре. С 14 декабря неделя КСП начинается в понедельник в 21:00 по Якутску. HK 1.18.346 передаёт исходное время покупки для проверки повторов.</p>
+          <p class="muted">HK собирает КСП и прокачку навыков отдельно, каждый день с 20:00 по Якутску. Если игра закрыта, сбор начнётся при следующем запуске HK в игре. С 14 декабря неделя КСП начинается в понедельник в 21:00 по Якутску. HK 1.18.347 передаёт исходное время покупки для проверки повторов.</p>
           <div style="overflow:auto"><table><thead id="activity-head"></thead><tbody id="activity-body"></tbody></table></div>
           <fieldset id="activity-editor" hidden><legend>Ручной ввод за день (не накопительный итог)</legend>
             <select id="activity-player" aria-label="Участник"></select>
@@ -3232,7 +3232,7 @@
     if(event.target.closest('[data-open-player-stats]'))setCabTab('players');
   });
 
-  const siteScriptVersion='1.18.346';
+  const siteScriptVersion='1.18.347';
   function siteScriptNewer(version){
     if(!/^\d+\.\d+\.\d+$/.test(version||''))return false;
     const remote=version.split('.').map(Number),local=siteScriptVersion.split('.').map(Number);

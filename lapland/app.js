@@ -4,6 +4,7 @@ const $=id=>document.getElementById(id);
 const api='https://hk-api.tk-clan.ru/api/v1/public/lapland';
 const labels=[...document.querySelectorAll('[data-label]')].map(el=>[el,el.textContent]);
 const words={
+ 'Не удалось прочитать список призов.':['Could not read the prize list.','خواندن فهرست پاداش‌ها ممکن نشد.'],
  'Бизнесы в личных наградах':['Businesses in personal rewards','کسب‌وکارهای پاداش شخصی'],
  'Бизнес':['Business','کسب‌وکار'],
  'За место в рейтинге кланов':['For clan rank','برای رتبه قبیله'],
@@ -15,7 +16,7 @@ const words={
  'Бонус за очки':['Score bonus','پاداش امتیاز'],'Награды по местам и очкам':['Rank and score rewards','جوایز رتبه و امتیاز'],
  'Победителю за владение округом':['District ownership income','درآمد مالکیت منطقه'],'в час':['per hour','در ساعت'],
  'Ждём список наград из игры.':['Waiting for the reward list from the game.','در انتظار فهرست پاداش‌ها از بازی.'],
- 'Игра пока не указала призы для этого рейтинга.':['No prizes listed by the game yet.','هنوز جایزه‌ای اعلام نشده است.'],
+ 'В последнем обновлении нет списка призов.':['No prizes listed by the game yet.','هنوز جایزه‌ای اعلام نشده است.'],
  'Награды за очки':['Score rewards','جوایز امتیاز'],
  'Захват города':['City conquest','فتح شهر'],'Лапландия':['Lapland','لاپلند'],
  'Турнир':['Tournament','مسابقه'],'Клан-лидер города':['Leading clan','قبیله پیشتاز شهر'],'Очки лидера':['Leader’s points','امتیاز صدرنشین'],
@@ -246,7 +247,7 @@ function rewardGuide(board,item){
  $('district-rewards').hidden=isCombined||(!area&&mode==='clans'&&!tiers.length);
  $('city-rewards').hidden=!!area||mode!=='clans';
  $('awaiting').hidden=$('district-rewards').hidden||!!tiers.length;
- $('awaiting').textContent=tr(board.prizes?'Игра пока не указала призы для этого рейтинга.':'Ждём список наград из игры.');
+ $('awaiting').textContent=tr(board.prizes?.incomplete?'Не удалось прочитать список призов.':board.prizes?'В последнем обновлении нет списка призов.':'Ждём список наград из игры.');
  if(!tiers.length&&!(item&&mode==='clans'&&item.gold!=null))$('district-rewards').hidden=true;
  if(isCombined)return;
  if(item&&mode==='clans'&&item.gold!=null){
