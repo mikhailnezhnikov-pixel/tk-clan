@@ -39,52 +39,61 @@ class DistrictBrowserTest(unittest.TestCase):
             fixture.m.ingest(db,a);fixture.m.ingest(db,b)
             newer={**a,"captured_at":t+60,"ranking_complete":False,"ranking":[]}
             fixture.m.ingest(db,newer)
-            payload=fixture.m.snapshot(db)
+            rows=fixture.m.snapshot(db)['districts']
+            for row in rows:
+                row['extra']=row['ranking'][3:]
+                row['ranking']=row['ranking'][:3]
+                row['complete']=row['ranking_complete']
+            def snapshot(districts):
+                return dict(schema_version=1,districts=districts,archive=False,starts_at=t,ends_at=t+604800,
+                    generated_at=t+120,aggregate=dict(ranking=[],stale_count=int(bool(districts)),complete=False,
+                    covered_districts=len(districts),total_districts=len(districts)))
             with sync_playwright() as pw:
                 browser=pw.chromium.launch(headless=True,executable_path=shutil.which("chromium") or None,args=["--no-sandbox"])
-                page=browser.new_page(viewport={"width":320,"height":780})
+                page=browser.new_page(locale="ru-RU",viewport={"width":320,"height":780})
                 page.clock.install()
                 errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
                 state={"fail":False,"empty":False}
                 def intercept(route):
                     url=route.request.url
-                    if url.endswith("/api/v1/public/district-rankings"):
+                    if url.endswith("/api/v1/public/district-standings?week=current"):
                         if state["fail"]:route.fulfill(status=503,body="unavailable",headers={"Access-Control-Allow-Origin":"*"})
-                        else:route.fulfill(status=200,json=({"schema_version":1,"districts":[]} if state["empty"] else payload),headers={"Access-Control-Allow-Origin":"*"})
+                        else:route.fulfill(status=200,json=snapshot([] if state["empty"] else rows),headers={"Access-Control-Allow-Origin":"*"})
                     elif url.startswith("http://127.0.0.1:"):route.continue_()
                     else:route.abort()
                 page.route("**/*",intercept)
                 page.goto(self.url,wait_until="domcontentloaded")
-                page.wait_for_function("document.querySelector('#district-total').textContent==='2'")
-                expect(page.locator("#district-status")).to_contain_text("Снимков старше 2 ч — 1")
-                self.assertEqual(page.locator(".district-card").count(),2)
-                self.assertEqual(page.locator(".district-card tbody tr").count(),10)
-                self.assertEqual(page.locator(".district-card .clan").filter(has_text="<img src=x onerror=alert(1)>").count(),1)
-                self.assertEqual(page.locator(".district-card .clan img").count(),0)
-                self.assertIn("неполный",page.locator(".district-stale").first.inner_text())
-                self.assertIn("Тестовый округ Б",page.locator(".district-card").first.inner_text())
-                scores=page.locator(".district-card").filter(has_text="Тестовый округ А").locator(".score")
-                self.assertEqual(scores.nth(1).inner_text(),"0")
-                self.assertEqual(scores.nth(2).inner_text(),"—")
+                expect(page.locator('#status')).to_contain_text('Старше двух часов — 1')
+                expect(page.locator('.district')).to_have_count(2)
+                expect(page.locator('.district li')).to_have_count(6)
+                page.locator('#five').check()
+                expect(page.locator('.district li')).to_have_count(10)
+                self.assertEqual(page.locator('.district li').filter(has_text='<img src=x onerror=alert(1)>').count(),1)
+                self.assertEqual(page.locator('.district li img').count(),0)
+                expect(page.locator('.district p.warning')).to_contain_text('последний полный')
+                self.assertIn("Тестовый округ Б",page.locator(".district").first.inner_text())
+                scores=page.locator(".district").filter(has_text="Тестовый округ А").locator("li b")
+                self.assertEqual(scores.nth(0).inner_text(),"0")
+                self.assertEqual(scores.nth(1).inner_text(),"—")
                 self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),320)
                 page.locator("#district-city").select_option("Тестовый город Б")
-                self.assertEqual(page.locator(".district-card").count(),1)
+                self.assertEqual(page.locator(".district").count(),1)
                 page.locator("#district-city").select_option("")
                 page.locator("#district-owner").select_option("unowned")
-                self.assertEqual(page.locator(".district-card").count(),1)
+                self.assertEqual(page.locator(".district").count(),1)
                 page.locator("#district-owner").select_option("")
-                page.locator("#district-clan").fill("Клан 2")
-                self.assertEqual(page.locator(".district-card .matched").count(),2)
-                page.locator("#district-clan").fill("нет такого клана")
-                self.assertEqual(page.locator(".district-card").count(),0)
-                page.locator("#district-clan").fill("")
+                page.locator("#query").fill("Клан 2")
+                self.assertEqual(page.locator(".district .matched").count(),2)
+                page.locator("#query").fill("нет такого клана")
+                self.assertEqual(page.locator(".district").count(),0)
+                page.locator("#query").fill("")
                 state["fail"]=True;page.locator("#district-refresh").click()
-                page.wait_for_function("document.querySelector('#district-status').dataset.state==='error'")
-                self.assertEqual(page.locator(".district-card").count(),2)
+                expect(page.locator('#status')).to_contain_text('Обновление не удалось')
+                self.assertEqual(page.locator(".district").count(),2)
                 state["fail"]=False;state["empty"]=True # next automatic refresh, no manual click
                 page.clock.fast_forward(3600000)
-                page.wait_for_function("document.querySelector('#district-total').textContent==='0'")
-                self.assertEqual(page.locator(".district-card").count(),0)
+                expect(page.locator('#status')).to_contain_text('Показано 0')
+                self.assertEqual(page.locator(".district").count(),0)
                 self.assertFalse(errors,errors)
                 browser.close()
 

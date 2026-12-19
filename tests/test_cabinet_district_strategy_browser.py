@@ -36,7 +36,7 @@ class DistrictStrategyBrowserTest(unittest.TestCase):
                         graph:graph('a1',[node(1,0,5),node(2,1,8),node(3,2,3)],[[1,3],[1,2]])};
                       const b = {...base,id:'b',city:'Токио',name:'Кошачий неон',
                         graph:graph('b1',[node(11,0,5),node(12,1,4),node(13,2,2)],[[11,13],[11,12]])};
-                      const c = {...base,id:'c',city:'Окленд',name:'Без снимка',fresh:false,gap:null,graph:null,top:[]};
+                      const c = {...base,id:'c',income:[{currency_id:'cur_alliance',quantity:250}],city:'Окленд',name:'Без снимка',fresh:false,gap:null,graph:null,top:[]};
                       const players=[
                         {key:'boris',nickname:'Борис',district:'a',points:13000,finished:[1,2],exact:true},
                         {key:'irina',nickname:'Ирина',district:'a',points:8000,finished:[1,3],exact:true},
@@ -53,6 +53,9 @@ class DistrictStrategyBrowserTest(unittest.TestCase):
                     page.wait_for_function("document.querySelectorAll('#dc-strategy-list article').length === 3")
                     self.assertTrue(page.locator('[data-dc-panel=strategy]').is_visible())
                     self.assertEqual(page.locator('[data-dc-tab=regions], [data-dc-panel=regions]').count(),0)
+                    page.locator('#dc-strategy-gold').select_option('625')
+                    self.assertEqual(page.locator('#dc-strategy-list article').count(),2)
+                    page.locator('#dc-strategy-gold').select_option('')
                     card = page.locator('#dc-strategy-list article').filter(has_text='Кошачий неон')
                     self.assertEqual(card.locator('.dc-strategy-podium li').count(), 3)
                     self.assertIn('8 999',card.locator('.dc-close-label').inner_text().replace(chr(160),' '))

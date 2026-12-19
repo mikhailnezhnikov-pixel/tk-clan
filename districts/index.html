@@ -1,49 +1,61 @@
 <!doctype html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101319">
-<title>Округа — ТОП-5 кланов | Top King</title>
-<link rel="stylesheet" href="../assets/public.css">
-<link rel="stylesheet" href="styles.css?v=20261215-4">
-  <link rel="icon" type="image/png" href="../assets/brand/topking-clan-crest.png">
-  <link rel="apple-touch-icon" href="../assets/brand/topking-clan-crest.png">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080b11">
+  <title>Округа · Клановые войны — Top King</title>
+  <link rel="icon" href="../assets/brand/topking-clan-crest-canon.jpg">
+  <link rel="stylesheet" href="../assets/public.css">
+  <link rel="stylesheet" href="../wars/tabs.css?v=20261219-3">
+  <link rel="stylesheet" href="styles.css?v=20261219-3">
+  <script defer src="../assets/site-i18n.js?v=20260924-backdrop4"></script>
+  <script defer src="../assets/site-nav.js?v=20261215-1"></script>
+  <script defer src="../assets/district-freshness.js?v=20261215-8"></script>
+  <script defer src="app.js?v=20261219-3"></script>
 </head>
 <body>
-<header class="topbar">
-  <div class="shell topbar-inner">
-    <a class="brand" href="../" aria-label="Top King"><img class="tk-clan-crest" src="../assets/brand/topking-clan-crest.png" alt="Top King"></a>
-    <nav class="nav" aria-label="Навигация"><a href="../">Главная</a><a href="../ratings/">Рейтинг</a><a href="../wars/">Клановые войны</a><a href="./" class="active">Округа</a></nav>
-    <a class="nav-login" href="../cabinet/">Личный кабинет</a>
-  </div>
-</header>
-<main>
-  <header class="shell page-head">
-    <p class="eyebrow">Клановая статистика</p>
-    <h1>Округа · ТОП-5</h1>
-    <p class="lead">Владение округами, пятёрка лидеров и изменения рейтинга по последним подтверждённым снимкам.</p>
-  </header>
-  <section class="shell district-content" aria-label="Статистика округов">
-    <div class="district-stats" aria-label="Сводка">
-      <div><span>Округов в базе</span><strong id="district-total">—</strong></div>
-      <div><span>Полных рейтингов</span><strong id="district-complete">—</strong></div>
-      <div><span>Без владельца</span><strong id="district-unowned">—</strong></div>
+<main class="standings">
+  <h1 data-rank-label>Рейтинг округов</h1>
+  <nav class="war-tabs shell" aria-label="Клановые войны">
+    <a href="../wars/" data-rank-label>Текущий бой</a>
+    <a href="./" id="district-view" data-rank-label>По округам</a>
+    <a href="?view=overall" id="overall-view" data-rank-label>Общий топ кланов</a>
+  </nav>
+  <section class="shell" aria-label="Рейтинг кланов">
+    <div class="tools">
+      <div class="period" role="group" aria-label="Неделя турнира">
+        <button id="current" type="button" data-rank-label>Эта неделя</button>
+        <button id="previous" type="button" data-rank-label>Прошлая неделя</button>
+      </div>
+      <input id="query" type="search" aria-label="Поиск" placeholder="Город, округ или клан" autocomplete="off">
+      <select id="gold" aria-label="Золото альянса в час"><option value="">Золото альянса · все</option></select>
+      <select id="sort" aria-label="Сортировка округов">
+        <option value="gap" data-rank-label>По разрыву 1–2</option>
+        <option value="city" data-rank-label>По городу</option>
+        <option value="points" data-rank-label>По очкам лидера</option>
+        <option value="gold" data-rank-label>По добыче золота</option>
+      </select>
     </div>
-    <div class="district-controls">
-      <label>Город<select id="district-city"><option value="">Все города</option></select></label>
-      <label>Клан в ТОП-5<input id="district-clan" type="search" placeholder="Название клана" autocomplete="off"></label>
-      <label>Округ<input id="district-name" type="search" placeholder="Название округа" autocomplete="off"></label>
-      <label>Владелец<select id="district-owner"><option value="">Все</option><option value="owned">Захваченные</option><option value="unowned">Свободные</option><option value="unknown">Неизвестно</option></select></label>
-      <button id="district-refresh" type="button">Обновить</button>
+    <div class="tools filters" id="district-filters">
+      <select id="district-city" aria-label="Город"></select>
+      <select id="district-owner" aria-label="Владелец">
+        <option value="" data-rank-label>Все владельцы</option>
+        <option value="owned" data-rank-label>Захваченные</option>
+        <option value="unowned" data-rank-label>Свободные</option>
+        <option value="unknown" data-rank-label>Владелец неизвестен</option>
+      </select>
+      <label><input id="five" type="checkbox"> <span data-rank-label>Показать топ-5</span></label>
     </div>
-    <div class="district-status" id="district-status" role="status" aria-live="polite">Загрузка статистики…</div>
-    <div class="district-results" id="district-results" aria-label="Округа и рейтинги"></div>
-    <p class="district-note">Очки, прогресс и время отображаются только когда они подтверждены наблюдением. «—» означает, что данных нет, а не нулевое значение. Места берутся из игры, не вычисляются по владельцу.</p>
+    <div class="summary">
+      <strong id="dates"></strong>
+      <span id="status" role="status" data-rank-label>Загружаем рейтинги…</span>
+      <button id="district-refresh" type="button" data-rank-label>Обновить</button>
+      <button id="retry" hidden data-rank-label>Повторить</button>
+    </div>
+    <p id="legend"></p>
+    <div id="results"></div>
   </section>
 </main>
-<script src="../assets/district-freshness.js?v=20261215-8" defer></script>
-<script src="app.js?v=20261215-8" defer></script>
-<script src="../assets/site-nav.js?v=20261204-districts" defer></script>
 </body>
 </html>

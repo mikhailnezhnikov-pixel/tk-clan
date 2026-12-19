@@ -231,7 +231,12 @@
     const players = data.team_players.filter(player=>selected.has(player.key));
     const routesById = new Map(data.districts.filter(row=>row.graph).map(row=>[row.id,branchesFor(row)]));
     const q = lower($('dc-strategy-search').value).trim();
-    const rows = data.districts.filter(row => !q || lower([row.city,row.name,...row.top.map(clan=>clan.name)].join(' ')).includes(q));
+    const gold = $('dc-strategy-gold'), selectedGold = gold.value;
+    const rates = [...new Set(data.districts.map(income).filter(Number.isSafeInteger))].sort((a,b)=>b-a);
+    gold.replaceChildren(new Option('Золото альянса · все',''),...rates.map(r=>new Option(score(r)+' золота в час',r)));
+    if (rates.some(r=>String(r)===selectedGold)) gold.value=selectedGold;
+    const rows = data.districts.filter(row => (!gold.value||String(income(row))===gold.value) &&
+      (!q || lower([row.city,row.name,...row.top.map(clan=>clan.name)].join(' ')).includes(q)));
     const results = new Map(rows.map(row=>[row.id,scenario(row,players,routesById)]));
     const selectedSort = $('dc-strategy-sort').value;
     if (selectedSort === 'leaders' && window.tkCompareDistrictGaps) rows.sort(window.tkCompareDistrictGaps);
@@ -258,7 +263,10 @@
         card.classList.add('dc-close-race');
         card.append(el('div','Разрыв 1–2 · '+score(lead)+' очков','dc-close-label'));
       }
-      card.append(ranking(row));
+      const competitors=el('details');
+      competitors.open=!!q;
+      competitors.append(el('summary','Соперники в округе'),ranking(row));
+      card.append(competitors);
       const info = el('div', undefined, 'dc-strategy-info');
       if (row.gap !== null) info.append(el('b', row.gap ? 'До обгона ' + score(row.gap) + ' очков' : 'ТК впереди'));
       else info.append(el('span', row.fresh ? 'Очки для обгона уточняются' : 'Ожидаем свежий рейтинг'));
@@ -336,6 +344,7 @@
   }
 
   $('dc-strategy-search').oninput = render;
+  $('dc-strategy-gold').onchange = render;
   $('dc-strategy-sort').onchange = render;
   $('dc-strategy-player').onchange=()=>{$('dc-strategy-add').disabled=!$('dc-strategy-player').value;};
   $('dc-strategy-add').onclick=()=>{

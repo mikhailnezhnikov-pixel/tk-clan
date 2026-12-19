@@ -672,7 +672,7 @@
     #gifts .wg-figures b{font-size:20px;color:#f2d290}
     @media(max-width:680px){#gifts .wg-head{gap:4px}#gifts button,#gifts select{padding:8px;font-size:12px}#gifts h2{width:100%;font-size:21px}#gifts .wg-list li,#gifts summary{font-size:14px;grid-template-columns:20px 1fr auto;gap:5px}#gifts .wg-tag{font-size:12px}#gifts .wg-figures{gap:5px}#gifts .wg-figures div{padding:7px}#gifts .wg-day b{font-size:13px}}
 </style>
-<link rel="stylesheet" href="districts.css?v=20261215-4">
+<link rel="stylesheet" href="districts.css?v=20261219-3">
 <link rel="stylesheet" href="miniapp.css?v=20261207-1">
   <link rel="icon" type="image/png" href="../assets/brand/topking-clan-crest.png">
   <link rel="apple-touch-icon" href="../assets/brand/topking-clan-crest.png">
@@ -1083,8 +1083,8 @@
           <nav class="dc-tabs" aria-label="Подразделы округов">
             <button type="button" data-dc-tab="plan" aria-pressed="true">План по дням</button>
             <button type="button" data-dc-tab="team" aria-pressed="false">Результаты ТК</button>
-            <button type="button" data-dc-tab="strategy" aria-pressed="false">Топ-3 и цели</button>
-            <button type="button" data-dc-tab="ranking" aria-pressed="false">Общий топ</button>
+            <button type="button" data-dc-tab="strategy" aria-pressed="false">План перехода</button>
+            <a id="dc-public-ranks" href="../districts/">Рейтинг округов ↗</a>
             <button type="button" data-dc-tab="rats" aria-pressed="false">Крысы</button>
             <button type="button" data-dc-tab="limits" aria-pressed="false" hidden>Лимиты Ям</button>
           </nav>
@@ -1092,22 +1092,9 @@
             <div class="dc-tabs" role="group" aria-label="Неделя турнира">
               <button type="button" data-dc-week="current" aria-pressed="true">Эта неделя</button>
               <button type="button" data-dc-week="previous" aria-pressed="false">Прошлая неделя</button>
-              <a id="dc-public-ranks" href="../wars/standings/" style="color:var(--gold,#efc574);align-self:center;padding:6px">Открыть без входа ↗</a>
+
             </div>
           </div>
-          <section id="dc-past-strategy" hidden>
-            <h3>Топ-3 кланов за прошлую неделю</h3>
-            <div class="dc-controls"><input type="search" id="dc-past-query" placeholder="Город, округ или клан" aria-label="Поиск по прошлой неделе"></div>
-            <div id="dc-past-list" class="dc-strategy-list"></div>
-          </section>
-          <section class="dc-clan" data-dc-panel="ranking" aria-label="Общий топ кланов" hidden>
-            <h3>Общий топ кланов по округам</h3>
-            <p class="dc-note">Сумма очков клана во всех полученных рейтингах выбранного турнира, включая места ниже третьего.</p>
-            <p id="dc-overall-coverage" class="dc-note" role="status">Загрузка…</p>
-            <p id="dc-overall-tk" hidden></p>
-            <div class="dc-controls"><input type="search" id="dc-overall-search" placeholder="Найти клан" aria-label="Найти клан"></div>
-            <div id="dc-overall-list" class="dc-scroll"></div>
-          </section>
           <section class="dc-clan" id="dc-plan" data-dc-panel="plan" aria-label="План проходов по дням">
             <h3>План округов · по дням</h3>
             <p class="dc-note" id="dc-plan-status" role="status">Загрузка…</p>
@@ -1133,9 +1120,10 @@
             <div class="dc-list" id="dc-tk-list"></div>
           </section>
           <section data-dc-panel="strategy" aria-labelledby="dc-strategy-title" hidden>
-            <h3 id="dc-strategy-title">Топ-3 кланов по округам</h3>
+            <h3 id="dc-strategy-title">Расчёт перехода в другой округ</h3>
             <div class="dc-controls dc-strategy-filters">
               <input id="dc-strategy-search" type="search" aria-label="Поиск округа или клана" placeholder="Город, округ или клан">
+              <select id="dc-strategy-gold" aria-label="Золото альянса в час"><option value="">Золото альянса · все</option></select>
               <select id="dc-strategy-sort" aria-label="Сортировка округов">
                 <option value="leaders">По разрыву 1–2</option>
                 <option value="city">По городу</option>
@@ -1272,9 +1260,9 @@
   </div>
 </footer>
 
-<script src="district-strategy.js?v=20261215-8"></script>
+<script src="district-strategy.js?v=20261219-3"></script>
 <script src="../assets/district-freshness.js?v=20261215-8"></script>
-<script src="districts.js?v=20261219-2"></script>
+<script src="districts.js?v=20261219-3"></script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="miniapp.js?v=20261207-1"></script>
 <script>

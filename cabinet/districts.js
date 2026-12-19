@@ -126,40 +126,6 @@
       d.append(body);el.append(d);
     }
   }
-  function renderOverall(){
-    const stats=data?.aggregate, box=$('dc-overall-list'), note=$('dc-overall-coverage'), tk=$('dc-overall-tk');
-    if(!box||!note||!tk)return;
-    box.replaceChildren();tk.hidden=true;tk.textContent='';
-    if(!Array.isArray(stats?.ranking)){
-      note.textContent='Общий рейтинг пока недоступен.';return;
-    }
-    const rows=stats.ranking, query=lower($('dc-overall-search').value).trim();
-    note.textContent='Учтено округов — '+score(stats.covered_districts)+' из '+score(stats.total_districts)+' · Кланов — '+score(rows.length)
-      +(stats.complete?'':' · Итоги предварительные, часть округов ещё не обновилась.');
-    note.classList.toggle('dc-roster-warning',!stats.complete);
-    const ours=data.top_king.clan_id, home=ours&&rows.find(r=>r.clan_id===ours);
-    if(home){
-      tk.textContent='ТК · '+score(home.rank)+' место · '+score(home.points)+' очков · Округов — '+score(home.regions);
-      tk.hidden=false;
-    }
-    const filtered=query?rows.filter(r=>lower(r.name).includes(query)):rows;
-    if(!filtered.length){
-      box.append(text('p',rows.length?'По запросу нет кланов.':'Пока нет результатов текущего турнира.','dc-empty'));return;
-    }
-    const table=text('table','','dc-table dc-overall'), head=document.createElement('thead'), tr=document.createElement('tr');
-    for(const [label,cls] of [['#','rank'],['Клан',''],['Округа','regions'],['Очки','score']]){
-      const cell=text('th',label,cls);cell.scope='col';tr.append(cell);
-    }
-    head.append(tr);table.append(head);
-    const body=document.createElement('tbody');
-    for(const r of filtered){
-      const line=document.createElement('tr');
-      if(ours&&r.clan_id===ours)line.className='dc-ours';
-      line.append(text('td',score(r.rank),'rank'),text('td',r.name),text('td',score(r.regions),'regions'),text('td',score(r.points),'score'));
-      body.append(line);
-    }
-    table.append(body);box.append(table);
-  }
   function validate(d){
     if(!d||Boolean(d.archive)!==archived||d.schema_version!==1||!Array.isArray(d.districts)||!Array.isArray(d.top_king?.districts))throw Error('invalid data');
     return d;
@@ -189,61 +155,25 @@
     label.title='Получено из игры '+planHour(row.captured_at)+' (Якутск)';
     return label;
   }
-  function renderPast(){
-    const scope=$('dc-past-list');scope.replaceChildren();
-    if(!data?.archive)return;
-    const q=lower($('dc-past-query').value).trim();
-    const rows=data.districts.slice();
-    if(window.tkCompareDistrictGaps)rows.sort(window.tkCompareDistrictGaps);
-    for(const row of rows){
-      const top=row.ranking.slice(0,3);
-      if(q&&!lower([row.city,row.name,...top.map(c=>c.name)].join(' ')).includes(q))continue;
-      const card=text('article','','dc-strategy-card'),heading=text('div','','dc-strategy-heading');
-      heading.append(text('h4',row.city+' — '+row.name));card.append(heading);
-      const lead=window.tkCloseDistrictGap?.(top);
-      if(lead!=null){
-        card.classList.add('dc-close-race');
-        card.append(text('div','Разрыв 1–2 · '+score(lead)+' очков','dc-close-label'));
-      }
-      const list=text('ol','','dc-strategy-podium');
-      for(const r of top){
-        const li=text('li','',r.clan_id===data.top_king.clan_id?'dc-strategy-ours':'');
-        li.append(text('span',score(r.rank),'dc-strategy-rank'),text('span',r.name,'dc-strategy-clanname'),text('b',score(r.points)));
-        list.append(li);
-      }
-      card.append(top.length?list:text('p','Рейтинг пуст.','dc-note'),archiveStamp(row));
-      scope.append(card);
-    }
-    if(!scope.childElementCount)scope.append(text('p',q?'Нет совпадений.':'Нет замеров за прошлую неделю.','dc-empty'));
-  }
   function selectDistrictTab(name){
     if(name==='regions')name='strategy';
     const buttons=[...document.querySelectorAll('[data-dc-tab]')];
     selectedTab=buttons.some(button=>button.dataset.dcTab===name&&!button.hidden)?name:'plan';
     buttons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.dcTab===selectedTab)));
     document.querySelectorAll('[data-dc-panel]').forEach(panel=>{panel.hidden=panel.dataset.dcPanel!==selectedTab;});
-    const showPeriod=['ranking','team','strategy'].includes(selectedTab);
+    const showPeriod=selectedTab==='team';
     $('dc-period').hidden=!showPeriod;
     document.querySelectorAll('[data-dc-week]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.dcWeek===period)));
     const prior=showPeriod&&period==='previous',changed=prior!==archived;
     const publicLink=$('dc-public-ranks');
-    if(publicLink){
-      publicLink.hidden=selectedTab==='team';
-      const params=new URLSearchParams();
-      if(selectedTab==='ranking')params.set('view','overall');
-      if(prior)params.set('week','previous');
-      publicLink.href='../wars/standings/'+(params.size?'?'+params:'');
-    }
-    const strategySelected=selectedTab==='strategy'&&!prior;
-    $('dc-past-strategy').hidden=!(prior&&selectedTab==='strategy');
-    document.querySelector('[data-dc-panel=strategy]').hidden=!strategySelected;
+    if(publicLink)publicLink.href='../districts/'+(prior?'?week=previous':'');
+    const strategySelected=selectedTab==='strategy';
     $('dc-message').hidden=strategySelected;
     window.hkDistrictStrategy?.select(active&&strategySelected,request);
     if(changed){
       archived=prior;generation++;clearTeams();status('Загружаю округа…');
       if(active){scheduleRefresh();void refresh();}
     }
-    if(archived&&selectedTab==='strategy')renderPast();
   }
   function renderPlanSummary(){
     const box=$('dc-plan-summary');box.replaceChildren();if(!weekPlan)return;
@@ -379,12 +309,10 @@
       const next=validate(response);
       const changed=!data||JSON.stringify(data.top_king)!==JSON.stringify(next.top_king)||
         JSON.stringify(data.districts)!==JSON.stringify(next.districts);
-      const overallChanged=!data||data.top_king.clan_id!==next.top_king.clan_id||JSON.stringify(data.aggregate)!==JSON.stringify(next.aggregate);
       rememberTeams(next);
-      data=next;if(overallChanged)renderOverall();if(changed||Date.now()/1000>=nextStatusChange)renderClan();
+      data=next;if(changed||Date.now()/1000>=nextStatusChange)renderClan();
       if(archived){
         scheduleRefresh();
-        if(changed)renderPast();
         status('Прошлая неделя · '+planHour(data.starts_at)+' — '+planHour(data.ends_at)+' (Якутск) · Итоги из игры — '+score(data.aggregate.final_districts??0)+' из '+score(data.aggregate.total_districts),!data.aggregate.complete);
         return;
       }
@@ -415,26 +343,28 @@
   }
   function open(fn,manage=false){
     if(request!==fn)clearTeams();
-    period=new URLSearchParams(location.search).get('week')==='previous'?'previous':'current';
-    generation++;window.hkDistrictStrategy?.select(false,null);window.hkDistrictStrategy?.clear();request=fn;canCapacity=!!manage;clearCapacity();clearWeekPlan();document.querySelector('[data-dc-tab=limits]').hidden=!canCapacity;active=true;selectDistrictTab(new URLSearchParams(location.search).get('section')||'plan');clearTimeout(timer);void refresh();
+    const params=new URLSearchParams(location.search);
+    period=params.get('week')==='previous'?'previous':'current';
+    const section=params.get('section');
+    if(section==='ranking'||(section==='strategy'&&period==='previous')){
+      const url=new URL('../districts/',location.href);
+      if(section==='ranking')url.searchParams.set('view','overall');
+      if(period==='previous')url.searchParams.set('week','previous');
+      location.replace(url.href);
+      return;
+    }
+    generation++;window.hkDistrictStrategy?.select(false,null);window.hkDistrictStrategy?.clear();request=fn;canCapacity=!!manage;clearCapacity();clearWeekPlan();document.querySelector('[data-dc-tab=limits]').hidden=!canCapacity;active=true;selectDistrictTab(section||'plan');clearTimeout(timer);void refresh();
     scheduleRefresh();
   }
   function clearCapacity(){ $('dc-capacity-list')?.replaceChildren();if($('dc-capacity-status'))$('dc-capacity-status').textContent='Загрузка…'; }
   function clearTeams(){
-    $('dc-past-list')?.replaceChildren();
-    if($('dc-past-query'))$('dc-past-query').value='';
     data=null;lastTeams.clear();openClanIds.clear();
-    if($('dc-overall-search'))$('dc-overall-search').value='';
-    if($('dc-overall-tk'))$('dc-overall-tk').hidden=true;
-    for(const id of ['dc-overall-list','dc-overall-tk','dc-overall-coverage'])$(id)?.replaceChildren();
     for(const id of ['dc-tk-list','dc-tk-stats','dc-tk-note'])$(id)?.replaceChildren();
   }
   function close(){generation++;active=false;clearTeams();canCapacity=false;clearCapacity();clearWeekPlan();document.querySelector('[data-dc-tab=limits]').hidden=true;selectDistrictTab('plan');window.hkDistrictStrategy?.clear();clearTimeout(timer);}
-  if($('dc-overall-search'))$('dc-overall-search').oninput=renderOverall;
   $('dc-plan-day').onchange=renderWeekPlan;
   $('dc-plan-player').onchange=renderWeekPlan;
   $('dc-rat-search').oninput=()=>renderRatStatus(lower($('dc-rat-search').value).trim());
-  if($('dc-past-query'))$('dc-past-query').oninput=renderPast;
   document.querySelectorAll('[data-dc-tab],[data-dc-week]').forEach(button=>{button.onclick=()=>{
     if(button.dataset.dcWeek)period=button.dataset.dcWeek;
     selectDistrictTab(button.dataset.dcTab||selectedTab);

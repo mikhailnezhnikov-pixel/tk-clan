@@ -1,38 +1,102 @@
-.district-content{padding-bottom:54px}
-.district-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:20px}
-.district-stats>div{min-width:0;background:rgba(17,22,30,.93);border:1px solid #303845;border-radius:14px;padding:15px 17px;display:grid;gap:5px}
-.district-stats span{color:#aab5c2;font-size:13px}.district-stats strong{font-size:27px;color:#f5cc7b;font-variant-numeric:tabular-nums}
-.district-controls{display:grid;grid-template-columns:1fr 1fr 1.15fr 1fr auto;align-items:end;gap:10px;margin:14px 0}
-.district-controls label{display:grid;gap:6px;color:#c4ccd6;font-size:13px;font-weight:650;min-width:0}
-.district-controls input,.district-controls select,.district-controls button{width:100%;border:1px solid #404b5d;border-radius:9px;background:#151c26;color:#f4f5f8;min-height:42px;padding:9px 10px;font:inherit;min-width:0}
-.district-controls button{background:#e4b565;color:#1a1510;font-weight:800;cursor:pointer;padding-inline:18px}
-.district-controls button:disabled{opacity:.6;cursor:wait}
-.district-controls input:focus-visible,.district-controls select:focus-visible,.district-controls button:focus-visible{outline:2px solid #ffe3a0;outline-offset:2px}
-.district-status{color:#c0cbd7;font-size:14px;margin:16px 0;padding:12px 14px;background:#101722;border:1px solid #35465d;border-radius:10px}
-.district-status[data-state="error"]{color:#ffd4a2;border-color:#8a5837}.district-status[data-state="ok"]{color:#a5e5bb}
-.district-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.district-card{min-width:0;border:1px solid #394353;background:#101720;border-radius:15px;overflow:hidden}
-.district-card-head{padding:14px 15px 12px;border-bottom:1px solid #2b3543}
-.district-city{font-size:12px;letter-spacing:.025em;color:#a3b6d0;font-weight:700}
-.district-title{font-size:18px;line-height:1.25;margin:5px 0;overflow-wrap:anywhere}
-.district-meta{display:flex;flex-wrap:wrap;gap:5px 14px;color:#bdc9d9;font-size:12px}
-.district-owner{font-weight:700;color:#edce8f;overflow-wrap:anywhere}
-.district-owner.free{color:#91d5b2}.district-owner.unknown{color:#b1bdcc}
-.district-card table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;color:#ecf0f6;font-variant-numeric:tabular-nums}
-.district-card th,.district-card td{padding:8px 9px;text-align:left;vertical-align:middle;overflow-wrap:anywhere}
-.district-card th{color:#aebdd1;font-size:11px;font-weight:650;background:#192330}
-.district-card tr+tr td{border-top:1px solid #273240}
-.district-card .place{width:46px;text-align:center}.district-card .clan{width:43%}.district-card .score{width:22%;text-align:right}.district-card .progress{text-align:right}
-.district-card .place-num{font-weight:850;color:#e9c276}
-.district-card .delta{display:block;font-size:10px;white-space:normal;color:#9aacc1;line-height:1.25}
-.district-card .positive{color:#83d8a5}.district-card .negative{color:#ffa2a5}
-.district-card .matched td{background:#26382e}
-.district-stale,.district-time,.district-empty{padding:9px 14px;font-size:12px;color:#adc0d2;overflow-wrap:anywhere}
-.district-stale{color:#e7bf78;background:#292215}.district-empty{padding-block:20px;text-align:center}
-.district-note{color:#a3afbf;font-size:13px;line-height:1.65;margin-top:20px}
-@media(max-width:920px){.district-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.district-results{grid-template-columns:1fr}}
-@media(max-width:460px){.district-stats{gap:7px}.district-stats>div{padding:9px 8px}.district-stats span{font-size:11px}.district-stats strong{font-size:22px}.district-controls{gap:8px}.district-card th,.district-card td{padding:7px 6px}.district-card .place{width:34px}.district-card .score{width:23%}.district-card .clan{width:41%}.district-card table{font-size:12px}}
-
-.district-card.district-close-race{border-color:#f35e65;background:#2c161e;box-shadow:inset 3px 0 #f35e65}
-.district-close-race .district-title{color:#ffb6b9}
-.district-close-label{width:fit-content;margin-top:8px;padding:4px 8px;border-radius:6px;color:#ffe4e5;background:#872933;font-size:12px;font-weight:750}
+.standings{padding:calc(var(--header) + 32px) 0 70px;font-variant-numeric:tabular-nums}
+.standings h1{margin:0 auto 24px;text-align:center;font:700 clamp(38px,5vw,58px)/1.12 Georgia,serif;letter-spacing:-.03em}
+.standings [hidden]{display:none}
+.tools,.period,.summary{display:flex;align-items:center;gap:12px}
+.tools,.summary,#legend{background:#0d1017ed;padding:16px 18px 0}
+.tools{border-radius:18px 18px 0 0}
+.tools button,.tools input,.tools select,#retry{min-width:0;min-height:44px;background:#161c25;border:1px solid #38404d;border-radius:10px;padding:8px 14px;color:#faf8f3;font-size:15px}
+.tools input{flex:1}
+.tools input::placeholder{color:#a7afbb}
+.tools select,.tools button,#retry{cursor:pointer}
+.period{gap:4px;padding:3px;border:1px solid #353d49;border-radius:11px}
+.period button{background:transparent;border:none;min-height:38px;color:#b9c1cb;font-weight:650}
+.period button[aria-pressed=true]{color:var(--gold-light);background:#382c1e;box-shadow:inset 0 0 0 1px #8f6938}
+.summary{flex-wrap:wrap;font-size:14px;color:#c2cad5;gap:4px 14px}
+#dates{color:var(--gold-light)}
+#legend{margin:0 0 16px;padding:5px 18px 15px;border-radius:0 0 18px 18px;color:#b2bcca;font-size:14px}
+#legend.gaps:before{content:'';display:inline-block;width:9px;height:9px;background:#ff636e;border-radius:3px;margin-right:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:14px}
+.district,.board,.empty{background:#101620f7;border:1px solid #364051;border-radius:16px;box-shadow:0 6px 22px #0003}
+.district{padding:17px 18px 13px;display:flex;flex-direction:column;min-width:0}
+.district.close{background:linear-gradient(120deg,#30191fee,#161419fa 75%);border-color:#9c404a;box-shadow:inset 3px 0 #f55c67,0 6px 22px #0003}
+.district header,.district li{display:flex;align-items:center;gap:9px}
+.district header{justify-content:space-between;flex-wrap:wrap}
+.city{color:#eac67e;letter-spacing:.07em;text-transform:uppercase;font-size:12px;font-weight:800}
+.lead-gap{border-radius:7px;padding:4px 8px;background:#242d3b;color:#d9e0eb;font-size:13px;font-weight:700}
+.close .lead-gap{background:#802d3b;color:#ffe1e3}
+.district h2{font:750 19px/1.26 system-ui,sans-serif;letter-spacing:-.015em;margin:10px 0 12px;color:#fff}
+.district ol{padding:0;margin:0 0 8px;list-style:none}
+.district li{border-top:1px solid #ffffff17;padding:7px 0;font-size:15px}
+.district li b,.board td:last-child{white-space:nowrap;font-weight:750}
+.district li span{flex:1;min-width:0;overflow-wrap:anywhere}
+.place{width:21px;text-align:center;color:#b4bdcb}
+li:first-child .place,tr:first-child td:first-child{color:var(--gold)}
+.district footer,.district p,.empty{font-size:13px;color:#aab5c5}
+.district footer{margin-top:auto;padding-top:5px}
+.district .warning,#status.warning{color:#ffd392}
+.board{width:100%;border-spacing:0;text-align:right;font-size:16px;background:#101620fc}
+.board td,.board th{padding:12px 20px}
+.board th{color:#bac5d3;font-size:14px}
+.board td{border-top:1px solid #ffffff12}
+.board tbody tr:nth-child(even){background:#ffffff05}
+.board td:first-child,.board th:first-child{text-align:center;width:6%;color:#aab4c1}
+.board :is(th,td):nth-child(2){text-align:left;overflow-wrap:anywhere}
+.board tbody tr.tk{background:#edb14c22}
+.tk,.board .tk td{color:#ffe09a;font-weight:750}
+.empty{padding:24px;text-align:center;grid-column:1/-1}
+@media(max-width:820px){
+  .tools{flex-wrap:wrap;gap:9px}
+  .period{flex-basis:100%}.period button{flex:1}
+}
+@media(max-width:560px){
+  .standings{padding-top:calc(var(--header) + 22px)}
+  .standings .shell{width:calc(100% - 24px)}
+  .standings h1{margin-bottom:18px}
+  .tools,.summary,#legend{padding-inline:11px}
+  .tools{padding-top:11px}
+  .tools input,.tools select{flex-basis:100%;width:100%;font-size:16px}
+  .tools button{padding-inline:4px;font-size:14px}
+  #legend,.summary{font-size:13px}
+  .summary{padding-top:10px}
+  .grid{gap:10px}.district{padding:13px 14px}
+  .board td,.board th{padding:10px 5px;font-size:13px}
+  .board td:last-child,.board th:last-child{padding-right:10px}
+}
+.standings .tools{flex-wrap:wrap;gap:10px}
+.tools #query{min-width:min(100%,190px)}
+.tools.filters{padding-top:10px;border-radius:0}
+.filters select{flex:1}
+.filters label{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:15px;color:#ddd}
+.filters input[type=checkbox]{width:18px;height:18px;min-height:0;accent-color:#f4c572;cursor:pointer}
+#gold{border-color:#9c7945;color:#ffda8b;font-weight:650}
+#district-refresh{color:var(--gold-light);background:none;border:0;cursor:pointer;padding:7px;margin-inline-start:auto}
+.district .meta{display:flex;gap:5px 12px;flex-wrap:wrap;align-items:center;margin-bottom:10px;font-size:13px;color:#c3cdd9;overflow-wrap:anywhere}
+.district .gold{color:#ffdc91;font-weight:750}
+.district small{display:block;color:#bbc4d0;font-weight:400;font-size:12px}
+.district li.matched{background:#ffcf6a14}
+.district h2{overflow-wrap:anywhere}
+.district details{font-size:13px;color:#bdc6d3;margin-bottom:8px}
+.district summary{cursor:pointer}
+.district details div{margin-top:5px}
+@media(max-width:560px){
+  .tools.filters{gap:7px}
+  .filters select{flex:1 1 43%;padding-inline:6px;font-size:14px}
+  .filters label{flex-basis:100%}
+}
+.standings .war-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+.filters input[type=checkbox]{flex:0 0 18px;margin:0}
+@media(max-width:560px){
+  .standings h1{font-size:30px;margin-bottom:12px}
+  .standings{padding-top:calc(var(--header) + 15px)}
+  .standings .war-tabs{margin-bottom:12px}
+  .standings .tools{gap:7px}
+  .tools input,.tools select{min-height:40px}
+  .filters input[type=checkbox]{min-height:0}
+  .tools.filters{padding-top:7px}
+  .filters label{flex:1}
+  #district-refresh{padding:3px 0;order:1}
+  #status{flex-basis:100%;order:2}
+  .summary{padding-top:7px;font-size:12px}
+  .tools #gold{font-size:15px}
+  #legend{margin-bottom:10px;padding-bottom:10px}
+}

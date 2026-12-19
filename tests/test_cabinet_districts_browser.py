@@ -70,7 +70,7 @@ class CabinetDistrictBrowserTest(unittest.TestCase):
 if __name__=="__main__":unittest.main()
 
 class OverallDistrictBrowserTest(unittest.TestCase):
-    def test_aggregate_and_search(self):
+    def test_legacy_ranking_goes_to_public_view(self):
         with sync_playwright() as pw:
             b=pw.chromium.launch(headless=True,executable_path=shutil.which("chromium") or None,args=["--no-sandbox"])
             p=b.new_page(viewport={"width":320,"height":760})
@@ -84,49 +84,10 @@ class OverallDistrictBrowserTest(unittest.TestCase):
             p.add_style_tag(path=str(ROOT/"cabinet/districts.css"))
             p.add_script_tag(path=str(ROOT/"assets/district-freshness.js"))
             p.add_script_tag(path=str(ROOT/"cabinet/districts.js"))
-            p.evaluate("""() => {
-              window.fixture={schema_version:1,districts:[],top_king:{clan_id:'tk',districts:[]},
-                aggregate:{covered_districts:29,total_districts:30,complete:false,ranking:[
-                 {rank:1,clan_id:'rival',name:'<b>Other</b>',regions:5,points:'9007199254740993'},
-                 {rank:2,clan_id:'tk',name:'Top King',regions:2,points:53905390}]}};
-              hkDistrictCabinet.open(async path=>{
-                if(path==='/district-rankings')return structuredClone(fixture);
-                if(path!=='/district-rankings?week=previous')throw Error();
-                const d=structuredClone(fixture);
-                d.archive=true;d.starts_at=1796731200;d.ends_at=1797336000;
-                d.districts=[{city:'Москва',name:'Округ',captured_at:1797335990,ranking:[
-                  {rank:1,name:'Один',points:5050505},{rank:2,name:'Два',points:5050504}]}];
-                d.aggregate.ranking[1].points=123;
-                return d;
-              });
-            }""")
-            p.locator('.dc-overall .dc-ours').wait_for()
-            self.assertIn('29 из 30',p.locator('#dc-overall-coverage').inner_text())
-            self.assertIn('53 905 390',p.locator('#dc-overall-tk').inner_text().replace(chr(160),' '))
-            self.assertIn('9 007 199 254 740 993',p.locator('.dc-overall').inner_text().replace(chr(160),' '))
-            self.assertEqual(p.locator('.dc-overall b').count(),0)
-            self.assertLessEqual(p.evaluate("document.documentElement.scrollWidth"),320)
-            p.locator('#dc-overall-search').fill('KING')
-            self.assertEqual(p.locator('.dc-overall tbody tr').count(),1)
-            self.assertEqual(p.locator('.dc-overall tbody .rank').inner_text(),'2')
-            p.evaluate("fixture.aggregate.ranking[1].points=54600000")
-            p.locator('#dc-refresh').click()
-            self.assertIn('54 600 000',p.locator('#dc-overall-tk').inner_text().replace(chr(160),' '))
-            p.locator('[data-dc-tab=team]').click()
-            p.locator('[data-dc-tab=ranking]').click()
-            self.assertIn('section=ranking',p.url)
-            p.locator('[data-dc-week=previous]').click()
-            self.assertIn('123 очков',p.locator('#dc-overall-tk').inner_text())
-            self.assertIn('week=previous',p.url)
-            p.locator('[data-dc-tab=strategy]').click()
-            self.assertIn('Разрыв 1–2 · 1',p.locator('#dc-past-list').inner_text())
-            p.locator('[data-dc-tab=ranking]').click()
-            p.locator('[data-dc-week=current]').click()
-            self.assertIn('54 600 000',p.locator('#dc-overall-tk').inner_text().replace(chr(160),' '))
-            self.assertNotIn('week=previous',p.url)
-            self.assertEqual(p.locator('#dc-past-list article').count(),0)
-            p.evaluate("hkDistrictCabinet.close()")
-            self.assertEqual(p.locator('#dc-overall-list').text_content(),'')
+            self.assertEqual(p.locator('[data-dc-panel=ranking],#dc-past-list').count(),0)
+            self.assertEqual(p.locator('#dc-public-ranks').get_attribute('href'),'../districts/')
+            p.evaluate("hkDistrictCabinet.open(async () => {throw Error()})")
+            p.wait_for_url('https://cabinet.test/districts/?view=overall')
             b.close()
 
     def test_previous_week_freezes_at_2115_yakutsk(self):
@@ -136,7 +97,7 @@ class OverallDistrictBrowserTest(unittest.TestCase):
             p.clock.install(time="2026-12-15T12:14:00Z")
             p.clock.pause_at("2026-12-15T12:14:45Z")
             p.route('https://cabinet.test/**',lambda r:r.fulfill(body='<title>TK</title>',content_type='text/html'))
-            p.goto('https://cabinet.test/?section=strategy&week=previous')
+            p.goto('https://cabinet.test/?section=team&week=previous')
             html=(ROOT/"cabinet/index.html").read_text()
             start=html.index('<section class="cab-panel" data-cab-panel="districts"')
             end=html.index('<section class="cab-panel" data-cab-panel="site-stats"',start)
@@ -149,12 +110,14 @@ class OverallDistrictBrowserTest(unittest.TestCase):
                 reads++;
                 const final=reads>=3;
                 return {archive:true,schema_version:1,starts_at:1796731200,ends_at:1797336000,
-                    generated_at:Math.floor(Date.now()/1000),top_king:{clan_id:'tk',districts:[]},
-                    districts:[{city:'Бостон',name:'Гавань',final,captured_at:final?1797338371:1797335990,ranking:[]}],
+                    generated_at:Math.floor(Date.now()/1000),top_king:{clan_id:'tk',districts:[{district_id:'a',city:'Бостон',name:'Гавань',rank:1,points:10}]},
+                    districts:[{district_id:'a',city:'Бостон',name:'Гавань',final,captured_at:final?1797338371:1797335990,ranking:[]}],
                     aggregate:{total_districts:1,covered_districts:1,complete:final,final_districts:+final,ranking:[]}};
               });
             }""")
-            cards=p.locator('#dc-past-list')
+            cards=p.locator('#dc-tk-list')
+            cards.locator('summary').click()
+            self.assertEqual(p.locator('#dc-public-ranks').get_attribute('href'),'../districts/?week=previous')
             self.assertIn('Замер до сброса',cards.inner_text())
             self.assertEqual(p.evaluate("reads"),1)
             p.clock.fast_forward(15000)
