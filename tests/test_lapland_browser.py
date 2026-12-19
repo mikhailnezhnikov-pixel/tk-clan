@@ -1,0 +1,70 @@
+"""Public Lapland page, fully offline fixtures."""
+import os
+import shutil
+import unittest
+from pathlib import Path
+from urllib.parse import urlsplit
+from playwright.sync_api import sync_playwright,expect
+ROOT=Path(__file__).resolve().parents[1]
+def fixture(previous=False):
+    at=1798200100
+    def board(name,n=4):
+        return dict(at=at,rows=[dict(rank=i,name='Top King' if i==2 and name=='Clan' else name+' '+str(i),
+                 score=1000000000-i*25000,change=2 if i==3 else None,gain=40,tk=i==2 and name=='Clan',count=1)
+                 for i in range(1,n+1)])
+    names=['Ёлочная площадь','Снежный лес','Деревня Санты','Берег фонарей','Оленьи тропы']
+    return dict(schema_version=1,starts_at=1797507000,ends_at=1799926200,generated_at=at+60,
+      metadata_at=at,current_week=2,week=1 if previous else 2,week_end=at+50000,
+      clans=board('Clan',80),players=board('Player'),weekly=dict(covered=4,rows=board('Previous' if previous else 'Weekly')['rows']),
+      districts=[dict(index=i+1,name=name,clans=board('Rivals'),players=board('Player'),weekly=board('District'),
+          gold=250,owner='Clan') for i,name in enumerate(names)])
+class LaplandBrowserTest(unittest.TestCase):
+ def test_tabs_filters_and_week(self):
+    errors=[];fail=False
+    def handle(route):
+        u=urlsplit(route.request.url)
+        if u.hostname=='tk.test':
+            p=ROOT/u.path.lstrip('/')
+            if p.is_dir():p=p/'index.html'
+            if p.is_file():return route.fulfill(path=p)
+        if u.path=='/api/v1/public/lapland':
+            return route.fulfill(headers={'Access-Control-Allow-Origin':'*'},status=503 if fail else 200,json=fixture(u.query=='week=1'))
+        return route.abort()
+    with sync_playwright() as pw:
+        b=pw.chromium.launch(headless=True,executable_path=shutil.which("chromium") or None,args=['--no-sandbox'])
+        p=b.new_page(locale='ru-RU',viewport={'width':360,'height':820})
+        p.set_default_timeout(3800)
+        p.route('**/*',handle)
+        p.on('pageerror',lambda e:errors.append(str(e)))
+        p.goto('https://tk.test/')
+        if os.getenv('SHOT'):p.screenshot(path=os.environ['SHOT']+'/home.png')
+        p.locator('.winter-tab').click()
+        expect(p.locator('#position')).to_have_text('№ 2')
+        expect(p.locator('.places button')).to_have_count(6)
+        expect(p.locator('tbody tr')).to_have_count(50)
+        expect(p.locator('#income')).to_have_text('584')
+        if os.getenv('SHOT'):p.screenshot(path=os.environ['SHOT']+'/mobile.png')
+        for w in [320,390,980,1280]:
+            p.set_viewport_size(dict(width=w,height=880))
+            if w==1280 and os.getenv('SHOT'):p.screenshot(path=os.environ['SHOT']+'/wide.png')
+            self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'),w)
+            self.assertLessEqual(p.locator('#results').evaluate('e=>e.scrollWidth-e.clientWidth'),1)
+        p.locator('#more').click()
+        expect(p.locator('tbody tr')).to_have_count(80)
+        p.locator('#query').fill('KING')
+        expect(p.locator('tbody tr')).to_have_count(1)
+        p.locator('[data-mode=weekly]').click()
+        expect(p.locator('#metrics')).to_contain_text('4 / 5')
+        p.locator('#week').select_option('1')
+        expect(p.locator('tbody')).to_contain_text('Previous')
+        p.locator('[data-area="2"]').click()
+        expect(p.locator('#heading')).to_have_text('Снежный лес')
+        expect(p.locator('tbody')).to_contain_text('District')
+        p.locator('[data-mode=players]').click()
+        expect(p.locator('tbody')).to_contain_text('Player')
+        fail=True
+        p.locator('#refresh').click()
+        expect(p.locator('#status')).to_contain_text('Обновление не удалось')
+        expect(p.locator('tbody')).to_contain_text('Player')
+        self.assertEqual(errors,[])
+        b.close()

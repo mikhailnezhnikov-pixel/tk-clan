@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#10172c">
+  <title>Лапландия · Захват города — Top King</title>
+  <link rel="icon" href="../assets/brand/topking-clan-crest-canon.jpg">
+  <link rel="stylesheet" href="../assets/public.css">
+  <link rel="stylesheet" href="style.css?v=345">
+  <script defer src="../assets/site-i18n.js?v=20260924-backdrop4"></script>
+  <script defer src="../assets/site-nav.js?v=20261219-lap"></script>
+  <script defer src="app.js?v=345"></script>
+</head>
+<body class="winter">
+<main class="shell snow">
+  <header class="sky">
+    <div class="horizon" aria-hidden="true"><div class="aurora"></div><div class="mountains"></div><div class="forest"></div></div>
+    <div class="season"><span aria-hidden="true">❄</span> <span data-label>Захват города</span></div>
+    <h1 data-label>Лапландия</h1>
+    <div class="dates" id="dates"></div>
+  </header>
+  <div class="strip">
+    <div><small data-label>Турнир</small><strong id="stage">—</strong></div>
+    <div><small data-label>Место ТК в городе</small><strong id="position">—</strong></div>
+    <div><small data-label>Очки ТК</small><strong id="points">—</strong></div>
+    <div><small data-label>Доход ТК в час ≈</small><strong id="income">—</strong></div>
+  </div>
+  <section aria-labelledby="areas">
+    <div class="heading"><h2 id="areas" data-label>Округа</h2><button id="refresh" data-label>Обновить</button></div>
+    <div id="places" class="places" role="group" aria-labelledby="areas"></div>
+    <div id="meta"></div>
+  </section>
+  <section class="lap-board" aria-labelledby="heading">
+    <div class="section-top">
+      <h2 id="heading" data-label>Рейтинг города</h2>
+      <span role="status" id="status" data-label>Загрузка…</span>
+    </div>
+    <div class="controls">
+      <div id="modes" role="group" aria-labelledby="heading">
+        <button data-mode="clans" data-label>Кланы</button>
+        <button data-mode="players" data-label>Игроки</button>
+        <button data-mode="weekly" data-label>Недельный</button>
+      </div>
+      <select id="week" aria-label="Неделя" hidden></select>
+      <input id="query" type="search" autocomplete="off" placeholder="Поиск" aria-label="Поиск">
+    </div>
+    <p id="note"></p>
+    <div id="metrics"></div>
+    <div id="results"></div>
+    <button id="more" hidden data-label>Показать ещё</button>
+  </section>
+  <details class="rules">
+    <summary data-label>Награды за захват города</summary>
+    <p data-label>Топ-30 кланов разделит 17 500 монет Альянса в час пропорционально очкам. Доход рассчитан по текущим местам и действует до следующего зимнего события.</p>
+    <p data-label>Клан-победитель получит три дополнительных места и по одному бизнес-центру для каждого участника.</p>
+    <div id="prizes"></div>
+  </details>
+  <p class="foot" data-label>Время по Якутску. Рейтинги обновляются через HK, когда участники клана открывают игру. Прочерк означает, что данных пока нет.</p>
+</main>
+</body>
+</html>
