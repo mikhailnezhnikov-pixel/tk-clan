@@ -4,23 +4,31 @@ const $=id=>document.getElementById(id);
 const api='https://hk-api.tk-clan.ru/api/v1/public/lapland';
 const labels=[...document.querySelectorAll('[data-label]')].map(el=>[el,el.textContent]);
 const words={
+ '/ч':['/h','/س'],
+ 'Клану':['Clan','قبیله'],'Игроку':['Player','بازیکن'],'На распределение':['Shared','سهم مشترک'],
+ 'Состав награды':['Reward details','جزئیات پاداش'],'Место':['Rank','رتبه'],
+ 'Бонус за очки':['Score bonus','پاداش امتیاز'],'Награды по местам и очкам':['Rank and score rewards','جوایز رتبه و امتیاز'],
+ 'Победителю за владение округом':['District ownership income','درآمد مالکیت منطقه'],'в час':['per hour','در ساعت'],
+ 'Ждём список наград из игры.':['Waiting for the reward list from the game.','در انتظار فهرست پاداش‌ها از بازی.'],
+ 'Игра пока не указала призы для этого рейтинга.':['No prizes listed by the game yet.','هنوز جایزه‌ای اعلام نشده است.'],
+ 'Награды за очки':['Score rewards','جوایز امتیاز'],
  'Захват города':['City conquest','فتح شهر'],'Лапландия':['Lapland','لاپلند'],
- 'Турнир':['Tournament','مسابقه'],'Место ТК в городе':['TK city rank','رتبه TK در شهر'],'Очки ТК':['TK points','امتیاز TK'],
- 'Доход ТК в час ≈':['TK per hour ≈','درآمد ساعتی TK ≈'],'Округа':['Districts','مناطق'],'Обновить':['Refresh','به‌روزرسانی'],
+ 'Турнир':['Tournament','مسابقه'],'Клан-лидер города':['Leading clan','قبیله پیشتاز شهر'],'Очки лидера':['Leader’s points','امتیاز صدرنشین'],
+ 'Округа':['Districts','مناطق'],'Обновить':['Refresh','به‌روزرسانی'],
  'Рейтинг города':['City leaderboard','رتبه‌بندی شهر'],'Загрузка…':['Loading…','در حال بارگیری…'],
  'Кланы':['Clans','قبیله‌ها'],'Игроки':['Players','بازیکنان'],'Недельный':['Weekly','هفتگی'],
  'Показать ещё':['Show more','بیشتر'],'Награды за захват города':['City conquest rewards','جوایز فتح شهر'],
  'Топ-30 кланов разделит 17 500 монет Альянса в час пропорционально очкам. Доход рассчитан по текущим местам и действует до следующего зимнего события.':['The top 30 share 17,500 Alliance coins per hour in proportion to points until the next winter event. Estimates use current ranks.','۳۰ قبیله برتر تا رویداد زمستانی بعدی هر ساعت ۱۷۵۰۰ سکه اتحاد به نسبت امتیاز می‌گیرند. تخمین بر پایه رتبه فعلی است.'],
  'Клан-победитель получит три дополнительных места и по одному бизнес-центру для каждого участника.':['The winner gets three extra slots and one additional business centre per member.','قبیله برنده سه جای اضافی و هر عضو یک مرکز تجاری اضافه می‌گیرد.'],
- 'Время по Якутску. Рейтинги обновляются через HK, когда участники клана открывают игру. Прочерк означает, что данных пока нет.':['Yakutsk time. HK refreshes the standings when clan members open the game. A dash means no data yet.','زمان یاکوتسک. با باز شدن بازی توسط اعضای قبیله، HK اطلاعات را به‌روز می‌کند. خط تیره یعنی هنوز داده‌ای نیست.'],
+ 'Время по Якутску. Время последнего замера указано у каждого рейтинга. Прочерк означает, что данных пока нет.':['Yakutsk time. Each leaderboard shows the time of its latest sample. A dash means no data yet.','زمان یاکوتسک. زمان آخرین به‌روزرسانی کنار جدول نشان داده شده است. خط تیره یعنی هنوز داده‌ای نیست.'],
  'Город':['City','شهر'],'Весь город':['All districts','تمام شهر'],'Поиск клана':['Find a clan','جستجوی قبیله'],'Поиск игрока':['Find a player','جستجوی بازیکن'],
  'Клан':['Clan','قبیله'],'Игрок':['Player','بازیکن'],'Очки':['Points','امتیاز'],'Награда':['Reward','جایزه'],'В час ≈':['Hourly ≈','ساعتی ≈'],
  'По местам на данный момент. Повторные прохождения учитываются.':['Current standings. Repeat runs count.','بر اساس رتبه فعلی. تکرارها نیز محاسبه می‌شوند.'],
  'Общий зачёт игроков за событие, включая повторные прохождения.':['Event scores include repeat runs.','امتیاز رویداد شامل تکرارهاست.'],
- 'Сводка ТК по доступным местам личных турниров. Лучшие результаты по активностям, без повторного начисления за тот же результат.':['TK summary of the available personal tournament ranks. Only best results per activity count.','خلاصه TK از رتبه‌های در دسترس مسابقات شخصی. فقط بهترین نتیجه هر فعالیت حساب می‌شود.'],
+ 'Сумма очков игроков по доступным местам недельных турниров округов.':['Player totals from available weekly district standings.','مجموع امتیاز بازیکنان از رتبه‌بندی‌های هفتگی در دسترس.'],
  'Личный турнир округа. Учитывается лучший результат по каждой активности.':['Personal district tournament. Best result per activity.','مسابقه شخصی منطقه. بهترین نتیجه هر فعالیت.'],
  'Рейтинг округа за событие.':['District event standings.','رتبه‌بندی منطقه در رویداد.'],
- 'Разрыв 1–2':['Gap 1–2','فاصله ۱ و ۲'],'До обгона':['To overtake','برای پیشی گرفتن'],
+ 'Разрыв 1–2':['Gap 1–2','فاصله ۱ و ۲'],
  'Топ-30':['Top 30','۳۰ برتر'],'Мест':['ranks','رتبه'],'Неделя':['Week','هفته'],'из':['of','از'],
  'Владелец':['Owner','مالک'],'Свободен':['Unclaimed','آزاد'],'Монет Альянса в час':['Alliance coins per hour','سکه اتحاد در ساعت'],
  'Ждём данные игры':['Awaiting game data','در انتظار داده‌های بازی'],'Нет участников':['No entries','بدون شرکت‌کننده'],
@@ -29,7 +37,6 @@ const words={
  'Обновление не удалось':['Refresh failed','به‌روزرسانی ناموفق'],'В этой категории ещё нет снимка из игры.':['No game sample for this category yet.','هنوز داده‌ای برای این بخش دریافت نشده است.'],
  'Ёлочная площадь':['Christmas Square','میدان کاج'],'Снежный лес':['Snowy Forest','جنگل برفی'],'Деревня Санты':['Santa’s Village','دهکده بابانوئل'],'Берег фонарей':['Lantern Shore','ساحل فانوس‌ها'],'Оленьи тропы':['Reindeer Trails','مسیرهای گوزن'],
  'Лидеры по выбранному рейтингу':['Leaders in the selected standings','صدرنشینان رتبه‌بندی انتخابی'],
- 'Для первой загрузки участнику ТК нужно открыть HK 1.18.345 или новее в игре. Данные появятся автоматически.':['A TK member must open HK 1.18.345 or later in the game to start the first sync. Results will appear automatically.','برای دریافت داده‌ها، یک عضو TK باید HK 1.18.345 یا جدیدتر را در بازی باز کند.'],
 
  'Снимки округов':['District samples','داده‌های مناطق'],'Очки в таблице':['Points shown','مجموع امتیازها']
 };
@@ -69,16 +76,16 @@ function status(text,warn=false){
 }
 function translate(){
  for(const [n,key] of labels)n.textContent=tr(key);
- document.title=tr('Лапландия')+' · '+tr('Захват города')+' — Top King';
+ document.title=tr('Лапландия')+' · '+tr('Захват города')+'';
  $('week').setAttribute('aria-label',tr('Неделя'));
 }
 function summary(){
- const ours=data.clans.rows.find(r=>r.tk);
+ const [first,second]=data.clans.rows;
  $('dates').textContent=date(data.starts_at)+' — '+date(data.ends_at,true);
  $('stage').textContent=data.generated_at>=data.ends_at?tr('Завершён'):data.current_week+' '+tr('из')+' 4';
- $('position').textContent=ours?'№ '+ours.rank:'—';
- $('points').textContent=num(ours?.score);
- $('income').textContent=num(income(ours));
+ $('leader').textContent=first?.name??'—';
+ $('points').textContent=num(first?.score);
+ $('gap').textContent=first&&second?num(BigInt(first.score)-BigInt(second.score)):'—';
  const places=$('places');
  places.replaceChildren();
  for(const item of [data,...data.districts]){
@@ -86,11 +93,24 @@ function summary(){
   const btn=el('button');
   btn.dataset.area=index;
   btn.setAttribute('aria-pressed',String(area===index));
-  btn.append(el('span',index?'0'+index:tr('Город'),'id'),el('strong',index?tr(item.name):tr('Весь город')));
+  const badge=el('span',index?'0'+index:tr('Город'),'id');
+  btn.append(badge,el('strong',index?tr(item.name):tr('Весь город')));
+  if(index&&item.gold!=null){
+   const rate=el('span',null,'rate');
+   rate.title=tr('Монет Альянса в час');
+   rate.setAttribute('aria-label',rate.title+' '+item.gold);
+   const img=el('img');img.alt='';img.width=14;img.height=14;
+   img.referrerPolicy='no-referrer';
+   img.src=art+'currencies/cur_alliance_icon.png';
+   img.onerror=()=>img.remove();
+   rate.append(img,String(item.gold)+tr('/ч'));
+   btn.append(rate);
+  }
   const board=item[mode],lead=board.rows[0];
-  const name=el('span',lead?.name||(board.at?tr('Нет участников'):'—'));
+  const name=el('span',lead?.name);
   if(lead)name.title=lead.name;
-  btn.append(name,el('b',num(lead?.score)));
+  if(lead)btn.append(name,el('b',num(lead.score)));
+  else btn.append(el('span',board.at?tr('Нет участников'):'—'));
   btn.onclick=()=>{area=index;reset();};
   places.append(btn);
  }
@@ -118,7 +138,7 @@ function summary(){
  const stamp=stamps.length?Math.min(...stamps):null;
  const stale=stamp&&data.generated_at-stamp>7200&&data.generated_at<(weekly?data.week_end:data.ends_at);
  status(failed?tr('Обновление не удалось'):stamp?(stale?tr('Старше двух часов'):tr('Последний снимок'))+' · '+date(stamp,true):tr('Ждём данные игры'),failed||stale);
- $('note').textContent=weekly?tr(combined?'Сводка ТК по доступным местам личных турниров. Лучшие результаты по активностям, без повторного начисления за тот же результат.':'Личный турнир округа. Учитывается лучший результат по каждой активности.'):
+ $('note').textContent=weekly?tr(combined?'Сумма очков игроков по доступным местам недельных турниров округов.':'Личный турнир округа. Учитывается лучший результат по каждой активности.'):
   item?tr('Рейтинг округа за событие.'):mode==='clans'?tr('По местам на данный момент. Повторные прохождения учитываются.'):tr('Общий зачёт игроков за событие, включая повторные прохождения.');
  const info=$('metrics');info.replaceChildren();
  const metric=(label,value,cls)=>info.append(el('span',label+' · '+value,cls));
@@ -127,22 +147,93 @@ function summary(){
   const rows=board.rows;
   metric(tr('Мест'),num(rows.length));
   if(rows.length)metric(tr('Очки в таблице'),num(sum(rows)));
-  if(rows.length>1){
+  if(rows.length>1&&(area||mode!=='clans')){
    const gap=BigInt(rows[0].score)-BigInt(rows[1].score);
    metric(tr('Разрыв 1–2'),num(gap),mode==='clans'&&gap<3000000n?'close':'');
-  }
-  const tk=rows.find(r=>r.tk);
-  if(tk){
-   metric('TK · № '+tk.rank,num(tk.score));
-   if(tk.rank>1)metric(tr('До обгона')+' № 1',num(BigInt(rows[0].score)-BigInt(tk.score)+1n));
   }
   if(!area&&mode==='clans'&&rows[29])metric(tr('Топ-30'),num(rows[29].score));
  }
  draw();
 }
+const art='https://cdn-prod-art.hwgame.cloud/';
+let catalog={cur_alliance:['Монеты Альянса','currencies/cur_alliance_icon.png']};
+const groups={clan:'Клану',personal:'Игроку',shared:'На распределение'};
+const amount=item=>num(item.count)+(item.chance!=null?' · '+Number((item.chance*100).toFixed(2))+'%':'');
+function picture(item){
+ const [name,path]=Object.hasOwn(catalog,item.id)?catalog[item.id]:[item.id,null];
+ const wrap=el('span',null,'item');
+ const label=el('span',name,'item-name');
+ if(path&&/^(items|currencies|quests|shop_lots|minigames)\/[\w./-]+\.(png|webp|jpg)$/i.test(path)&&!path.includes('..')){
+  const img=el('img');img.width=26;img.height=26;img.alt=name;img.loading='lazy';
+  img.referrerPolicy='no-referrer';
+  img.onerror=()=>{img.remove();wrap.classList.add('fallback')};
+  img.src=art+path;
+  wrap.append(img);
+ }else wrap.classList.add('fallback');
+ wrap.title=name+' × '+amount(item);
+ wrap.append(label,el('b',amount(item)));
+ return wrap;
+}
+function prizeGroups(tier){
+ const box=el('div',null,'breakdown');
+ for(const [key,title] of Object.entries(groups)){
+  if(!tier[key]?.length)continue;
+  const row=el('div',null,'prize-group');
+  row.append(el('strong',tr(title)),...tier[key].map(picture));
+  box.append(row);
+ }
+ return box;
+}
+function prizeCell(tiers){
+ const td=el('td',null,'prize-cell');
+ if(!tiers.length){td.textContent='—';return td;}
+ const items=tiers.flatMap(t=>Object.keys(groups).flatMap(k=>t[k]||[]));
+ const btn=el('button',null,'prize-chip');
+ btn.type='button';
+ btn.setAttribute('aria-label',tr('Состав награды')+' · '+items.length);
+ const preview=picture(items[0]);
+ btn.append(preview);
+ if(items.length>1)btn.append(el('span','+'+(items.length-1),'extra'));
+ btn.onclick=()=>{
+  const dialog=$('prize-dialog');
+  $('contents').replaceChildren(...tiers.map(prizeGroups));
+  dialog.showModal();
+ };
+ td.append(btn);
+ return td;
+}
+function tierLabel(tier){
+ const range=tier.max==null?tier.min+'+':tier.max===tier.min?num(tier.min):num(tier.min)+'–'+num(tier.max);
+ return tr(tier.basis==='rank'?'Место':tier.basis==='bonus'?'Бонус за очки':'Очки')+' '+range;
+}
+function rewardGuide(board,item){
+ const box=$('tier-list');
+ box.replaceChildren();
+ const isCombined=mode==='weekly'&&!area;
+ const tiers=board.prizes?.tiers||[];
+ $('district-rewards').hidden=isCombined||(!area&&mode==='clans'&&!tiers.length);
+ $('city-rewards').hidden=!!area||mode!=='clans';
+ $('awaiting').hidden=$('district-rewards').hidden||!!tiers.length;
+ $('awaiting').textContent=tr(board.prizes?'Игра пока не указала призы для этого рейтинга.':'Ждём список наград из игры.');
+ if(!tiers.length&&!(item&&mode==='clans'&&item.gold!=null))$('district-rewards').hidden=true;
+ if(isCombined)return;
+ if(item&&mode==='clans'&&item.gold!=null){
+  const first=el('div',null,'ownership');
+  first.append(el('span',tr('Победителю за владение округом')),picture({id:'cur_alliance',count:item.gold}),el('span',tr('в час')));
+  box.append(first);
+ }
+ if(!tiers.length)return;
+ for(const tier of tiers){
+  const row=el('div',null,'tier');
+  row.append(el('b',tierLabel(tier)),prizeGroups(tier));
+  box.append(row);
+ }
+}
+
 function draw(){
  if(!data)return;
  const board=(data.districts[area-1]||data)[mode];
+ rewardGuide(board,data.districts[area-1]);
  const q=lower($('query').value.trim());
  const rows=board.rows.filter(r=>lower(r.name).includes(q));
  const out=$('results');
@@ -150,25 +241,41 @@ function draw(){
  $('more').hidden=rows.length<=limit;
  if(!rows.length){
   out.append(el('p',tr(board.rows.length?'Совпадений нет':board.at||board.covered?'Нет участников':
-   !data.clans.at&&!data.players.at&&!data.weekly.covered&&data.generated_at<data.ends_at?
-   'Для первой загрузки участнику ТК нужно открыть HK 1.18.345 или новее в игре. Данные появятся автоматически.':
    'В этой категории ещё нет снимка из игры.'),'empty'));
   return;
  }
  const rewards=mode==='clans'&&!area,combined=mode==='weekly'&&!area;
  const table=el('table'),head=table.createTHead().insertRow(),body=table.createTBody();
+ const tiers=board.prizes?.tiers||[];
+ const showAward=!!area||mode==='players'||rewards;
+ const byRank=tiers.filter(t=>t.basis==='rank');
+ const byScore=tiers.filter(t=>t.basis==='score');
  const keys=['#',mode==='clans'?'Клан':'Игрок','Очки'];
- if(rewards)keys.push('Награда','В час ≈');
+ if(showAward)keys.push(!byRank.length&&byScore.length?'Награды за очки':'Награда');
+ if(rewards)keys.push('В час ≈');
  if(combined)keys.push('Округа');
  for(const k of keys){const h=el('th',tr(k));h.scope='col';head.append(h);}
  for(const r of rows.slice(0,limit)){
   const line=body.insertRow();
-  if(r.tk)line.className='ours';
-  const rank=el('td',r.rank),points=el('td',num(r.score));
+  const rank=el('td'),points=el('td',num(r.score));
+  if(r.rank<=3){
+   line.dataset.podium=r.rank;
+   rank.append(el('span',r.rank,'medal'));
+  }else rank.textContent=r.rank;
   if(r.change)rank.append(el('small',(r.change>0?'↑':'↓')+Math.abs(r.change),r.change>0?'up':'down'));
   if(r.gain)points.append(el('small',(r.gain>0?'+':'')+num(r.gain),r.gain>0?'up':'down'));
   line.append(rank,el('td',r.name),points);
-  if(rewards)line.append(el('td',num(prize(r.rank))),el('td',num(income(r))));
+  if(showAward){
+   let matched=byRank.filter(t=>r.rank>=t.min&&(t.max==null||r.rank<=t.max));
+   if(!byRank.length&&byScore.length)matched=byScore.filter(t=>r.score>=t.min&&(t.max==null||r.score<=t.max));
+   if(rewards&&!byRank.length&&!matched.length)matched=[{clan:[{id:'cur_alliance',count:prize(r.rank)}]}];
+   if(area&&mode==='clans'&&r.rank===1&&data.districts[area-1].gold>0&&!matched.length){
+    const hourly=el('td',null,'prize-cell');
+    hourly.append(picture({id:'cur_alliance',count:data.districts[area-1].gold}),el('small',tr('в час')));
+    line.append(hourly);
+   }else line.append(prizeCell(matched));
+  }
+  if(rewards)line.append(el('td',num(income(r))));
   if(combined)line.append(el('td',r.count));
  }
  out.append(table);
@@ -222,5 +329,10 @@ for(const [max,amount] of prizes){
  line.append(el('span',max===Infinity?'501+':min===max?min:min+'–'+max),el('b',num(amount*1000)));
  $('prizes').append(line);min=max+1;
 }
+$('prize-dialog').onclick=e=>{if(e.target===$('prize-dialog'))e.target.close()};
+fetch('reward-catalog.json?v=346',{credentials:'omit'}).then(r=>r.json()).then(items=>{
+ catalog={...items,...catalog};
+ if(data)draw();
+}).catch(()=>{});
 translate();load();
 })();

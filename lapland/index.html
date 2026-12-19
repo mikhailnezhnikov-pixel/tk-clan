@@ -4,28 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#10172c">
-  <title>Лапландия · Захват города — Top King</title>
+  <title>Лапландия · Захват города</title>
   <link rel="stylesheet" href="../assets/public.css">
-  <link rel="stylesheet" href="style.css?v=345">
+  <link rel="stylesheet" href="style.css?v=346">
   <script defer src="../assets/site-i18n.js?v=20260924-backdrop4"></script>
   <script defer src="../assets/site-nav.js?v=20261219-lap"></script>
-  <script defer src="app.js?v=345"></script>
+  <script defer src="app.js?v=346"></script>
   <link rel="icon" type="image/png" href="../assets/brand/topking-clan-crest.png">
   <link rel="apple-touch-icon" href="../assets/brand/topking-clan-crest.png">
 </head>
 <body class="winter">
 <main class="shell snow">
   <header class="sky">
-    <div class="horizon" aria-hidden="true"><div class="aurora"></div><div class="mountains"></div><div class="forest"></div></div>
+    <div class="lights" aria-hidden="true"></div>
     <div class="season"><span aria-hidden="true">❄</span> <span data-label>Захват города</span></div>
     <h1 data-label>Лапландия</h1>
     <div class="dates" id="dates"></div>
   </header>
   <div class="strip">
     <div><small data-label>Турнир</small><strong id="stage">—</strong></div>
-    <div><small data-label>Место ТК в городе</small><strong id="position">—</strong></div>
-    <div><small data-label>Очки ТК</small><strong id="points">—</strong></div>
-    <div><small data-label>Доход ТК в час ≈</small><strong id="income">—</strong></div>
+    <div><small data-label>Клан-лидер города</small><strong id="leader">—</strong></div>
+    <div><small data-label>Очки лидера</small><strong id="points">—</strong></div>
+    <div><small data-label>Разрыв 1–2</small><strong id="gap">—</strong></div>
   </div>
   <section aria-labelledby="areas">
     <div class="heading"><h2 id="areas" data-label>Округа</h2><button id="refresh" data-label>Обновить</button></div>
@@ -48,16 +48,25 @@
     </div>
     <p id="note"></p>
     <div id="metrics"></div>
+    <p id="awaiting" hidden></p>
+    <details id="district-rewards" class="tier-guide" hidden>
+      <summary data-label>Награды по местам и очкам</summary>
+      <div id="tier-list"></div>
+    </details>
     <div id="results"></div>
     <button id="more" hidden data-label>Показать ещё</button>
   </section>
-  <details class="rules">
+  <details class="rules" id="city-rewards">
     <summary data-label>Награды за захват города</summary>
     <p data-label>Топ-30 кланов разделит 17 500 монет Альянса в час пропорционально очкам. Доход рассчитан по текущим местам и действует до следующего зимнего события.</p>
     <p data-label>Клан-победитель получит три дополнительных места и по одному бизнес-центру для каждого участника.</p>
     <div id="prizes"></div>
   </details>
-  <p class="foot" data-label>Время по Якутску. Рейтинги обновляются через HK, когда участники клана открывают игру. Прочерк означает, что данных пока нет.</p>
+  <p class="foot" data-label>Время по Якутску. Время последнего замера указано у каждого рейтинга. Прочерк означает, что данных пока нет.</p>
+  <dialog id="prize-dialog" aria-labelledby="prize-title">
+    <form method="dialog"><h2 id="prize-title" data-label>Состав награды</h2><button aria-label="Закрыть">×</button></form>
+    <div id="contents"></div>
+  </dialog>
 </main>
 </body>
 </html>

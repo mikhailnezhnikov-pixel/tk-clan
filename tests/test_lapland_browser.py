@@ -9,7 +9,9 @@ ROOT=Path(__file__).resolve().parents[1]
 def fixture(previous=False):
     at=1798200100
     def board(name,n=4):
-        return dict(at=at,rows=[dict(rank=i,name='Top King' if i==2 and name=='Clan' else name+' '+str(i),
+        return dict(at=at,prizes=None if name=='Clan' else dict(at=at,tiers=[
+            dict(basis='rank',min=1,max=2,personal=[dict(id='cur_prem',count=35)],clan=[dict(id='cur_alliance',count=250)] if name=='Rivals' else []),
+            dict(basis='score',min=100,max=None,personal=[dict(id='cur_cap',count=15)])]),rows=[dict(rank=i,name='Top King' if i==2 and name=='Clan' else name+' '+str(i),
                  score=1000000000-i*25000,change=2 if i==3 else None,gain=40,tk=i==2 and name=='Clan',count=1)
                  for i in range(1,n+1)])
     names=['Ёлочная площадь','Снежный лес','Деревня Санты','Берег фонарей','Оленьи тропы']
@@ -23,6 +25,8 @@ class LaplandBrowserTest(unittest.TestCase):
     errors=[];fail=False
     def handle(route):
         u=urlsplit(route.request.url)
+        if u.hostname=='cdn-prod-art.hwgame.cloud':
+            return route.fulfill(path=ROOT/'assets/game-rewards/cur_prem_icon.png')
         if u.hostname=='tk.test':
             p=ROOT/u.path.lstrip('/')
             if p.is_dir():p=p/'index.html'
@@ -39,10 +43,14 @@ class LaplandBrowserTest(unittest.TestCase):
         p.goto('https://tk.test/')
         if os.getenv('SHOT'):p.screenshot(path=os.environ['SHOT']+'/home.png')
         p.locator('.winter-tab').click()
-        expect(p.locator('#position')).to_have_text('№ 2')
+        expect(p.locator('#leader')).to_have_text('Clan 1')
+        expect(p.locator('#gap')).to_have_text('25 000')
+        self.assertNotIn('ТК',p.locator('main').inner_text())
+        self.assertEqual(p.locator('.ours').count(),0)
         expect(p.locator('.places button')).to_have_count(6)
+        expect(p.locator('.places .rate')).to_have_count(5)
         expect(p.locator('tbody tr')).to_have_count(50)
-        expect(p.locator('#income')).to_have_text('584')
+        expect(p.locator('tbody tr:nth-child(2) td:last-child')).to_have_text('584')
         if os.getenv('SHOT'):p.screenshot(path=os.environ['SHOT']+'/mobile.png')
         for w in [320,390,980,1280]:
             p.set_viewport_size(dict(width=w,height=880))
@@ -53,6 +61,18 @@ class LaplandBrowserTest(unittest.TestCase):
         expect(p.locator('tbody tr')).to_have_count(80)
         p.locator('#query').fill('KING')
         expect(p.locator('tbody tr')).to_have_count(1)
+        p.locator('[data-area="1"]').click()
+        expect(p.locator('tbody tr').first.locator('.prize-chip .extra')).to_have_text('+1')
+        p.locator('tbody tr').first.locator('.prize-chip').click()
+        expect(p.locator('#prize-dialog')).to_contain_text('Монеты Альянса')
+        expect(p.locator('#prize-dialog')).to_contain_text('Кристаллы')
+        p.keyboard.press('Escape')
+        p.locator('#district-rewards summary').click()
+        expect(p.locator('#tier-list')).to_contain_text('Место 1–2')
+        expect(p.locator('#tier-list')).to_contain_text('Очки 100+')
+        p.locator('[data-mode=players]').click()
+        expect(p.locator('.prize-chip img').first).to_have_attribute('alt','Кристаллы')
+        p.locator('[data-area="0"]').click()
         p.locator('[data-mode=weekly]').click()
         expect(p.locator('#metrics')).to_contain_text('4 / 5')
         p.locator('#week').select_option('1')
