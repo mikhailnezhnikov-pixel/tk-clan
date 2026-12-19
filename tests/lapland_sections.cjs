@@ -19,7 +19,7 @@ config:{nodes:[[{node_index:1,battle_type:'PIT',conditions,finished:false,unlock
 [{node_index:3,battle_type:'PIT_GENERALS',conditions,finished:false,unlock_state:done?'OPENED':'LOCKED'}]]}}}
 const businesses=[0,1,2,3,5,8].map(t=>'item_bsn_r1t'+t+'_test')
 const profile=()=>({business_building:[{id:'house',num_slots:7,active_business:businesses.map((business_id,slot)=>({business_id,slot,status:'ACTIVE'}))}],
- items:businesses.map(item_id=>({item_id,quantity:3})),type:'success',player:{id:123,nickname:"Fixture"},pit2:round,pit:{is_finish:true,level:10},pit_pve:{is_finish:true,level:15},
+ items:businesses.map(item_id=>({item_id,quantity:3})),type:'success',playerFactions:[{id:'lap',power:600000},{id:'lap_helper',power:132225}],player:{id:123,nickname:"Fixture"},pit2:round,pit:{is_finish:true,level:10},pit_pve:{is_finish:true,level:15},
  currencies:['cur_pit_pass','cur_pit_2_pass','cur_pit_3_pass'].map((currency_id,i)=>({currency_id,quantity:i===1?passes:i===2?3:25,max_value:25})),inventory:{items:[]}});
 p.setDefaultTimeout(7500)
 p.on('dialog',d=>d.accept())
@@ -71,7 +71,15 @@ const checkGraph=async()=>{
     const wrapper=document.createElement('div')
     wrapper.className='war-plan-page__content'
     wrapper.innerHTML='<div class="war-plan-page__fringe"></div>'
-    wrapper.append(graph)
+    const settings=document.createElement('div')
+    settings.className='war-plan-settings-page__pits'
+    for(const titleKey of ['ui_pit_title','ui_boss_pit_title','ui_pve_pit_title','ui_generals_pit_title']){
+      const el=document.createElement('div')
+      el.className=titleKey==='ui_generals_pit_title'?'war-plan-settings-page__boss':'war-plan-settings-page__pit'
+      el.__reactFiber$test={memoizedProps:{titleKey,max:160}}
+      settings.append(el)
+    }
+    wrapper.append(graph,settings)
     document.body.append(wrapper)
   })
   await p.waitForFunction(()=>document.querySelector('[data-node-index="2"][data-hk-lap-route=next]'))
@@ -79,19 +87,37 @@ const checkGraph=async()=>{
   assert.equal(await graph.locator('[data-node-index="3"]').getAttribute('data-hk-lap-route'),'path')
   assert.equal(await graph.locator('[data-node-index="1"]').getAttribute('data-hk-lap-route'),null)
   assert.equal(await graph.locator('[data-node-index="2"]').evaluate(e=>getComputedStyle(e,'::after').pointerEvents),'none')
+  assert.equal(await graph.locator('[data-hk-lap-points]').count(),3)
+  assert.equal(await graph.locator('[data-hk-lap-levels]').count(),2)
+  const chips=await graph.locator('[data-hk-lap-levels]').evaluateAll(els=>els.map(e=>e.dataset.hkLapLevels))
+  for(const chip of chips)assert.match(chip,/^\d+–\d+–\d+$/)
+  assert.notEqual(chips[0],chips[1])
+  const hints=await p.locator('[data-hk-lap-settings]').evaluateAll(els=>els.map(e=>e.dataset.hkLapSettings))
+  assert.deepEqual(hints,['❄ Lap · '+chips[0],'❄ Lap · '+chips[1],'❄ Lap · 132K'])
+  assert.equal(await graph.locator('[data-node-index="2"] .war-plan-node').evaluate(e=>getComputedStyle(e).outlineColor),'rgb(255, 202, 56)')
   const fringe=p.locator('.war-plan-page__fringe')
   if(!done){
-    assert((await fringe.getAttribute('data-hk-lap-score')).includes('нет замеров'))
-    assert((await graph.locator('[data-node-index="2"]').getAttribute('data-hk-lap-score')).includes('нет замеров'))
+    assert((await fringe.getAttribute('data-hk-lap-score')).includes('Часть ветки ≈'))
+    await graph.evaluate(e=>{
+      const v=e.__reactFiber$test.memoizedProps
+      v.settings={pitStartRound:40,bossPitStartRound:26}
+      for(const n of v.warPlan.nodes[0])n.conditions.multiplier=75
+    })
+    await p.waitForFunction(()=>document.querySelector('[data-node-index="2"]').dataset.hkLapPoints==='≈24K')
+    assert.equal(await graph.locator('[data-node-index="1"]').getAttribute('data-hk-lap-points'),'≈42K')
+    assert.deepEqual(await graph.locator('[data-hk-lap-levels]').evaluateAll(els=>els.map(e=>e.dataset.hkLapLevels)),chips)
+    await graph.evaluate(e=>{e.__reactFiber$test.memoizedProps.warPlan.nodes[0][1].conditions.minStartRound=32})
+    await p.waitForFunction(()=>document.querySelector('[data-node-index="2"]').dataset.hkLapPoints==='0')
     return
   }
   const label=await graph.locator('[data-node-index="2"]').getAttribute('data-hk-lap-score')
   assert(label.replaceAll(/\s/g,'').includes('7570'),label)
   assert((await fringe.getAttribute('data-hk-lap-score')).replace(/\s/g,'').includes('Итог≈8070'))
   await graph.evaluate(e=>{e.__reactFiber$test.memoizedProps.settings.bossPitStartRound=80})
-  await p.waitForFunction(()=>document.querySelector('.war-plan-graph__slot[data-hk-lap-score]')?.dataset.hkLapScore.includes('нет замеров'))
+  await p.waitForFunction(()=>document.querySelector('[data-node-index=\"2\"]').dataset.hkLapScore.includes('Ур. 80'))
   await graph.evaluate(e=>{e.__reactFiber$test.memoizedProps.warPlan.slotId='regional_war_plan_slot'})
   await p.waitForFunction(()=>!document.querySelector('[data-hk-lap-route]'))
+  assert.equal(await graph.locator('[data-hk-lap-points],[data-hk-lap-levels]').count(),0)
   await graph.evaluate(e=>e.remove())
   await p.evaluate(()=>{
     const page=document.createElement('div')

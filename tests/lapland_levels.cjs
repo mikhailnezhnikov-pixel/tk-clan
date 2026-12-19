@@ -1,0 +1,71 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const script=fs.readFileSync(require('node:path').join(__dirname,'../baseline/topking/HamsterKingMobile.current.user.js'),'utf8');
+function part(a,b){
+  const i=script.indexOf(a),j=script.indexOf(b,i+1);
+  assert(i>=0&&j>i,a);return script.slice(i,j)
+}
+const m=vm.runInNewContext(
+  part('const hkAdvisor_SCALE_KNOTS=', 'function hkAdvisor_validPitPreview')+
+  part('function hkPitPawEquivalent','function hkPitPawInputs')+
+  part('  const lapBasePoints=', '  function rateAt(')+
+  '\n({lapBasePoints,lapStarts,lapChance,lapEnemies,lapTriple,hkPitPawEquivalent})',
+  {validAward:Number.isSafeInteger,validRound:v=>Number.isSafeInteger(v)&&v>0});
+const v='3.3.0.423-prod.r.c';
+for(const [p,e,shown] of [[732225,1507978,25],[732225,1900000,10],[732225,1700000,17],[732225,2100000,4],
+  [1497225,2908147,23],[1497225,2372602,30],[1497225,1928981,38],[1497225,1562181,47],[1497225,3553573,6]]){
+  assert(Math.abs(Math.floor(m.lapChance(p,e,v))-shown)<=1)
+}
+for(const type of ['normal','boss'])for(const power of [732225,1497225,19000000]){
+  const levels=m.lapStarts(type,power,160,{cap:5},v);
+  assert(levels[0]<=levels[1]&&levels[1]<=levels[2])
+  for(const [i,level] of levels.entries()){
+    const cost=l=>m.hkPitPawEquivalent(m.lapChance(power,m.lapEnemies[type][l-1],v),5)
+    assert(cost(level)<=[.5,5,50][i])
+    assert(level===160||cost(level+1)>[.5,5,50][i])
+  }
+  assert(m.lapStarts(type,power,20,{cap:5},v).every(l=>l<=20))
+}
+assert.equal(m.lapBasePoints[26]*75,23625)
+assert.equal(m.lapBasePoints[40]*75,41625)
+assert.equal(m.lapBasePoints[40]*50,27750)
+const upgrade=part('  const lapNut=', '  const def = node =>');
+const helpers=part('function growthCartelFirst(', 'function growthBestGeneral(');
+async function test(general,percent=100,mode='ok'){
+  const key=general?'player_hamster_generals':'playerHamsters',wallet={item_event_nyear_cur_lapnut:100,item_event_nyear_cur_laptoken:20}
+  function row(id,level,delta,nuts,tokens){
+    const costs={items:[{id:'item_event_nyear_cur_lapnut',quantity:nuts}]}
+    if(general)costs.items.push({id:'item_event_nyear_cur_laptoken',quantity:tokens})
+    return {hamster_id:id,faction_id:id==='other'?'blue':'lap',level,nextLevelUp:{costs,diff:1},
+      levelUpOptions:[{level_multiple:10,targetLevel:level+10,diff:delta,costs}]}
+  }
+  const rows=[row('other',10,50000,1,1),row('A',20,90,90,18),row('B',54,80,40,4)]
+  if(mode==='small')for(const r of rows)r.levelUpOptions=[]
+  if(mode==='foreign')for(const r of rows)r.nextLevelUp.costs.items.push({id:'cur_prem',quantity:1})
+  const state={[key]:rows},writes=[],errors=[];
+  const ctx={lapland:true,busy:false,growthBusy:false,requireLicense:()=>true,moduleMutationBusy:()=>false,render(){},panel:()=>null,
+    growthArray:(k,s)=>s[k]||[],growthCartel:r=>r.faction_id,growthResource:k=>wallet[k],growthCheckpoint:async()=>{},
+    session:()=>({key:'fixture',verify(){}}),account:'fixture',now:()=>1,eventStart:0,eventEnd:2,growthState:state,
+    GROWTH_ACTION_SAFETY:10,need:b=>assert(b),growthDisplayName:String,window:{confirm:()=>true},growthLoadLive:async()=>state,
+    growthRefreshEntity:async id=>rows.find(r=>r.hamster_id===id),growthCostSnapshot:()=>({}),growthApplyCostFallback(){},
+    hkRunner:{running:true,start(){},finish(){},fail(msg){errors.push(msg)},setStep(){}},
+    growthFindNamed:(d,k)=>d[k][0],growthMergeMutation:()=>state,apiJson:async(url,verb,body,safe,retry,ms,reason,verify)=>{
+      if(mode==='drain')wallet.item_event_nyear_cur_lapnut=0
+      await verify();assert.equal(url,'/player/hamster/lvlUp');assert.equal(retry,0)
+      writes.push([body.hamster_id,body.level_multiple])
+      const r=rows.find(x=>x.hamster_id===body.hamster_id)
+      r.level+=mode==='wrong'?1:10;r.levelUpOptions=[];r.nextLevelUp=null
+      return {[key]:[r]}
+    }}
+  const run=vm.runInNewContext(helpers+upgrade+'\nlapUpgrade',ctx)
+  await run(general,percent)
+  assert.equal(!!errors.length,['drain','wrong'].includes(mode),errors.join())
+  assert.deepEqual(writes,percent<40||['small','foreign','drain'].includes(mode)?[]:[['B',10]])
+}
+;(async()=>{
+  for(const g of [false,true]){
+    for(const mode of ['ok','small','drain','wrong','foreign'])await test(g,100,mode)
+    await test(g,39)
+  }
+  console.log('Lapland thresholds, score table, x10 efficiency, balances and receipt guards OK')
+})().catch(err=>{console.error(err);process.exitCode=1})
