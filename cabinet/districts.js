@@ -277,6 +277,10 @@
     const divergent=confirmed&&route.length>0&&progress.finished.some(node=>!completedPrefix.has(node));
     const [state,kind]=weekPlanStatus(player,group.id,day);
     box.append(text('h4',player.name+' · '+group.title),text('div','Очки в игре: '+score(progress.points),'dc-plan-actual'),text('p',progress.day_activity==='active'&&!confirmed?'Есть прирост очков за игровой день.':state,'dc-plan-state '+kind));
+    if(player.stages===0){
+      box.append(text('p','Округ определён по очкам в игре. Для маршрута нужны данные о проходках.','dc-note'));
+      return;
+    }
     if(divergent)box.append(text('p','В игре выбрана другая ветка. Плановые шаги ниже требуют сверки с открытыми узлами в игре.','dc-plan-state warn'));
     if(progress.fresh&&progress.region&&progress.region!==group.id)box.append(text('p','В игре открыт другой округ. Сверьте своё назначение.','dc-plan-state warn'));
     if(confirmed&&!divergent){

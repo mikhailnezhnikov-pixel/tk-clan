@@ -15,6 +15,8 @@
   }
   const labels=[...document.querySelectorAll('[data-rank-label]')].map(el=>[el,el.textContent]);
   const translations={
+    " · Старше двух часов — ":[" · Over two hours old — "," · قدیمی‌تر از دو ساعت — "],
+    " · Самый ранний замер ":[" · Oldest sample "," · قدیمی‌ترین نمونه "],
     "Клановые войны":["Clan wars", "جنگ‌های قبیله‌ای"],
     "Текущий бой":["Current battle", "نبرد فعلی"],
     "Топ-3 округов":["District top 3", "سه تیم برتر مناطق"],
@@ -109,6 +111,11 @@
     $('status').classList.toggle('warning',!a.complete);
     $('status').textContent=(previous?t('Итоги из игры — ')+a.final_districts:t('Учтено округов — ')+a.covered_districts)+
       t(' из ')+a.total_districts+t(' · Кланов — ')+a.ranking.length;
+    if(!previous&&a.stale_count){
+      $('status').classList.add('warning');
+      $('status').textContent+=t(' · Старше двух часов — ')+a.stale_count+
+        (a.oldest_stale_at?t(' · Самый ранний замер ')+time.format(a.oldest_stale_at*1000)+t(' (Якутск)'):'');
+    }
     $('legend').classList.toggle('gaps',!overall);
     $('legend').textContent=overall?t('Сумма очков клана во всех учтённых округах, включая места ниже третьего.'):
       t('Красный цвет — разрыв между 1-м и 2-м местами меньше 3 млн очков.');
@@ -127,7 +134,10 @@
   }
   function nextDelay(){
     const now=data.generated_at*1000;
-    if(!previous)return window.tkDistrictRefreshDelay(now);
+    if(!previous){
+      const delay=window.tkDistrictRefreshDelay(now);
+      return data.aggregate.stale_count||!data.aggregate.complete?Math.min(delay,60000):delay;
+    }
     const cutoff=(data.ends_at+900)*1000;
     if(data.aggregate.complete||now>=cutoff)return (data.ends_at+604800)*1000-now;
     return Math.min(cutoff-now,60000);

@@ -36,7 +36,7 @@ class PublicStandingsTest(unittest.TestCase):
             return route.fulfill(headers={'Access-Control-Allow-Origin':'*'},json=dict(
                 schema_version=1,archive=past,starts_at=1796731200,ends_at=1797336000,
                 generated_at=1797338900,districts=districts,aggregate=dict(covered_districts=4,
-                total_districts=4,complete=True,final_districts=4 if past else 0,ranking=leaders)))
+                total_districts=4,complete=past,stale_count=0 if past else 1,oldest_stale_at=None if past else 1797320000,final_districts=4 if past else 0,ranking=leaders)))
         with sync_playwright() as pw:
             b=pw.chromium.launch(headless=True,executable_path=shutil.which("chromium") or None,args=['--no-sandbox'])
             p=b.new_page(locale='ru-RU',viewport={'width':320,'height':750})
@@ -46,7 +46,9 @@ class PublicStandingsTest(unittest.TestCase):
             expect(p.locator('.district h2')).to_have_text(['Ничья','Близко','Порог','Один'])
             expect(p.locator('.district.close')).to_have_count(2)
             self.assertEqual(p.locator('.district li span b').count(),0)
+            expect(p.locator('#status')).to_contain_text('Старше двух часов — 1')
             p.locator('#previous').click()
+            expect(p.locator('#status')).not_to_contain_text('Старше двух часов')
             expect(p.locator('.district footer').first).to_have_text('Итог из игры')
             p.locator('#overall-view').click()
             self.assertIn('week=previous',p.url)

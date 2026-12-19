@@ -753,7 +753,7 @@
           <label>Неделя <select id="activity-week" aria-label="Номер недели"></select></label>
           <button type="button" id="activity-refresh">Обновить</button>
           <label>Минимум купленных очков клана за неделю <input id="activity-min" type="number" min="0" placeholder="Например, 120"></label>
-          <p class="muted">HK собирает КСП и прокачку навыков отдельно, каждый день с 20:00 по Якутску. Если игра закрыта, сбор начнётся при следующем запуске HK в игре. С 14 декабря неделя КСП начинается в понедельник в 21:00 по Якутску. HK 1.18.343 передаёт исходное время покупки для проверки повторов.</p>
+          <p class="muted">HK собирает КСП и прокачку навыков отдельно, каждый день с 20:00 по Якутску. Если игра закрыта, сбор начнётся при следующем запуске HK в игре. С 14 декабря неделя КСП начинается в понедельник в 21:00 по Якутску. HK 1.18.344 передаёт исходное время покупки для проверки повторов.</p>
           <div style="overflow:auto"><table><thead id="activity-head"></thead><tbody id="activity-body"></tbody></table></div>
           <fieldset id="activity-editor" hidden><legend>Ручной ввод за день (не накопительный итог)</legend>
             <select id="activity-player" aria-label="Участник"></select>
@@ -1274,7 +1274,7 @@
 
 <script src="district-strategy.js?v=20261215-8"></script>
 <script src="../assets/district-freshness.js?v=20261215-8"></script>
-<script src="districts.js?v=20261219-1"></script>
+<script src="districts.js?v=20261219-2"></script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="miniapp.js?v=20261207-1"></script>
 <script>
@@ -2763,6 +2763,7 @@
           const q=p.progress;
           x.otherDistrict=!!(q?.fresh&&q.region&&q.region!==group.id);
           x.openDistrict=x.otherDistrict?plan.groups.find(g=>g.id===q.region)?.title:null;
+          x.routePending=p.stages===0;
           const estimate=p.pool_score;
           if(Number.isSafeInteger(estimate)&&estimate>0&&estimate<x.goal){
             x.goal=estimate;
@@ -2864,6 +2865,7 @@
           '<div class="wg-pair"><strong>'+(pending||p.needsReview?'':'<span class="wg-place">№ '+fmt(p.rank)+'</span> ')+safe(p.name)+'</strong><b class="wg-score">'+fmt(p.mismatch||p.needsReview?null:p.score,2)+' / 100</b></div>'+
           (baseGift?'<div class="wg-target">'+(p.destination?'План ТК · '+safe(p.destination):'Нет назначения на эту неделю')+
             (p.otherDistrict?'<div class="wg-no">В игре открыт другой округ'+(p.openDistrict?' · '+safe(p.openDistrict):'')+'</div>':'')+
+            (p.routePending?'<small>Ждём данные о проходках для расчёта ветки.</small>':'')+
             '<small>'+safe(p.goalSource||'Оценка по силе')+'</small></div>':'')+
           '<div class="wg-pair wg-numbers"><span>Очки <b>'+fmt(p.points)+'</b></span><span>Цель <b>'+fmt(p.goal)+'</b></span></div>'+
           '<div class="wg-track" aria-hidden="true"><div style="width:'+Math.min(100,p.pct||0)+'%"></div></div>'+
@@ -2988,7 +2990,8 @@
           '<b>За неделю — '+x.awards.length+' 🎁</b>'+(x.awards.length?'<br>'+breakdown(x.awards):'')+'</p><p>'+
           'Сила '+fmt(x.power)+' · цель '+fmt(goalPoints(x))+' · выполнено '+fmt(Math.floor(1000*x.points/goalPoints(x))/10,1)+'%<br>Гаражный кооператив '+fmt(x.district[0])+' · Тихие дворы '+fmt(x.district[1])+
           '<br>За цель '+fmt(x.parts[0],2)+' / 60 · за очки '+fmt(x.parts[1],2)+' / 20 · за КСП '+fmt(x.parts[2],2)+' / 20'+
-          (data.strict?'<br>Минимум '+fmt(x.minimum)+' очков и 120 КСП. Осталось '+fmt(Math.max(0,x.minimum-x.points))+' очков и '+(x.ksp==null?'уточнить КСП':fmt(Math.max(0,120-x.ksp))+' КСП'):'')+
+          (data.strict&&data.award_rules===2?'<br>Один подарок за 120 КСП. Для дополнительных нужно '+fmt(x.minimum)+' очков. Осталось до порога КСП — '+(x.ksp==null?'нет данных':fmt(Math.max(0,120-x.ksp)))+' · до порога очков — '+fmt(Math.max(0,x.minimum-x.points)):
+          data.strict?'<br>Минимум '+fmt(x.minimum)+' очков и 120 КСП. Осталось '+fmt(Math.max(0,x.minimum-x.points))+' очков и '+(x.ksp==null?'уточнить КСП':fmt(Math.max(0,120-x.ksp))+' КСП'):'')+
           (x.circle?'<br>Первый круг · '+x.circle+' · дополнительный подарок':'')+
           (x.reason.length?'<br><b class="wg-no">'+safe(x.reason.join(' · '))+'</b>':'')+'</p></details>').join('')||'<p>Совпадений нет.</p>'
       }
@@ -3241,7 +3244,7 @@
     if(event.target.closest('[data-open-player-stats]'))setCabTab('players');
   });
 
-  const siteScriptVersion='1.18.343';
+  const siteScriptVersion='1.18.344';
   function siteScriptNewer(version){
     if(!/^\d+\.\d+\.\d+$/.test(version||''))return false;
     const remote=version.split('.').map(Number),local=siteScriptVersion.split('.').map(Number);
