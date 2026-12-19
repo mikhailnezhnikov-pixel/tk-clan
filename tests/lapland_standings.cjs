@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const script=fs.readFileSync(require('node:path').join(__dirname,'../baseline/topking/HamsterKingMobile.current.user.js'),'utf8');
-const code=script.slice(script.indexOf('async function sampleLapland('),script.indexOf('function scheduleTkCut('));
+const code=script.slice(script.indexOf('function laplandPrizes('),script.indexOf('function scheduleTkCut('));
 (async()=>{
  const areas=Array.from({length:5},(_,i)=>'city_name_lapland_0'+(i+1));
  const tests=['city_name_lapland_clan_lb','city_name_lapland_player_lb','regions',
@@ -15,9 +15,21 @@ const code=script.slice(script.indexOf('async function sampleLapland('),script.i
    }
    assert.equal(path,'/leaderboard');assert.equal(method,'POST');
    assert.equal(payload.leaderboard_type,kind);
-   return {id:kind+'_test',status:'ACTUAL',top:[{id:7,name:'TK',score:23,rank:1,privateField:'secret'}],your_lb_slot:'secret'};
+   return {id:kind+'_test',status:'ACTUAL',
+    rewards:[{min_rank:1,max_rank:3,clan_reward_view:{clan_currencies:[{id:'cur_alliance',count:200}]},
+      reward_view:{items:[{id:'item_pit_token',count:2}]},partial_reward_view:{currencies:[{id:'cur_prem',count:10}]}}],
+    score_rewards:[{min_score:20,max_score:0,reward_view:{currencies:[{id:'cur_cap',count:50,chance:0.5}]}}],
+    bonus_score_rewards:[{min_score:100,is_available:'secret',reward_view:{items:[{id:'item_pit_token',count:1}]}}],
+    top:[{id:7,name:'TK',score:23,rank:1,privateField:'secret'}],your_lb_slot:'secret'};
   }});
   for(const same of [true,false])await f({lapland:kind,lease:'test'},()=>same,doc=>{
+   if(kind!=='regions'){
+    assert.equal(doc.prizes[0].clan[0].count,200);
+    assert.equal(doc.prizes[0].personal[0].id,'item_pit_token');
+    assert.equal(doc.prizes[0].shared[0].count,10);
+    assert.equal(doc.prizes[1].personal[0].chance,0.5);
+    assert.equal(doc.prizes[2].basis,'bonus');
+   }
    assert.equal(doc.kind,kind);assert.ok(!JSON.stringify(doc).includes('secret'));
    assert.equal(kind==='regions'?doc.rows[4].gold:doc.rows[0].score,kind==='regions'?123:23);sent++;
   });
