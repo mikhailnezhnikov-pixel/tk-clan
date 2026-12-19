@@ -1,0 +1,27 @@
+/* Winter city: the landscape continues behind the tournament panels. */
+body.winter.tk-main-theme{
+ background-color:#0a1422!important;
+ background-image:linear-gradient(180deg,#09101b55 0%,transparent 20%,#0a142238 52%,#0a1422 100%),linear-gradient(90deg,#091421eb 0%,#0914218a 37%,transparent 78%),url("/lapland/lapland-night-v1.webp")!important;
+ background-position:center top,center top,right top!important;
+ background-size:100% 755px,100% 630px,max(1880px,100vw) auto!important;
+ background-repeat:no-repeat!important;
+ background-attachment:scroll!important
+}
+.snow .sky{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;min-height:320px;padding:35px 22px 44px;background:transparent;border:0;border-radius:0}
+.snow .sky .lights{display:none}
+.snow .sky .season{padding:7px 10px;border:1px solid #a6e9db55;border-radius:7px;background:#0b1c2bbf;letter-spacing:.13em}
+.snow .sky h1{text-shadow:0 3px 28px #070d18ce}
+.snow .sky .dates{margin-top:16px;text-shadow:0 2px 8px #03070e}
+.snow .strip{border:1px solid #4d71839c;border-radius:16px;background:linear-gradient(140deg,#12273beF,#101d32eb);box-shadow:0 12px 30px #030c1854}
+.snow .heading{margin-top:23px}
+.snow .places button{background:linear-gradient(150deg,#142c40f5,#101e32ed)}
+.snow .places button[aria-pressed=true]{background:linear-gradient(135deg,#16494dfc,#132d43fa)}
+.snow .lap-board,.snow .rules{background:#0d192bf7;border-color:#36556d}
+@media(min-width:701px) and (max-width:1080px){.snow .sky{min-height:275px}}
+@media(max-width:700px){
+ body.winter.tk-main-theme{background-position:center top,center top,72% 45px!important;background-size:100% 540px,100% 410px,max(990px,100vw) auto!important}
+ .snow .sky{min-height:208px;padding:22px 8px 26px}
+ .snow .sky .season{padding:5px 8px}
+ .snow .sky .dates{margin-top:9px}
+ .snow .strip{border-radius:13px}
+}
