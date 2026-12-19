@@ -6,8 +6,8 @@
     {name:'pages',url:'https://tk-clan.ru/baseline/topking/HamsterKingMobile.current.user.js'}
   ];
   const LOCK_KEY='__HK_BOOKMARKLET_RUNTIME__';
-  const LOADER_REV='loader-20261219-r62-region-route';
-  const PAGES_VERSION='1.18.359';
+  const LOADER_REV='loader-20261219-r63-region-budget';
+  const PAGES_VERSION='1.18.360';
   const MIN_CORE_VERSION='1.18.242';
   let expectedVersion=MIN_CORE_VERSION,updateVerified=false;
   const EXPECTED_CORE_REV='core-20260921-r27-businesses-runner-canon';

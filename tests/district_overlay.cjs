@@ -36,7 +36,7 @@ const path=require('node:path');
     if(route==='/api/v1/check')return ok({allowed:true,token:'fixture',pit_capacity_sync:true});
     if(route==='/api/v1/district-route'){assignments++;return ok({ok:true,route:{region:area,starts_at:1797336000,ends_at:1797940800,days:[[2],[3],[],[],[],[],[]]}});}
     if(url.hostname==='hk-api.tk-clan.ru')return ok({ok:true,wait:600});
-    if(req.method()==='POST'&&/\/(battle|start|finish)$/.test(route))actions.push(route);
+    if(req.method()==='POST'&&url.hostname==='hk-game-api.hwgame.cloud'&&route!=='/leaderboard')actions.push(route);
     return r.fulfill({status:403,headers,json:{error:'fixture-only'}});
   });
   await p.goto(game+'/app_2189.html');
@@ -78,6 +78,25 @@ const path=require('node:path');
     document.querySelector('.war-plan-page__graph').__reactFiber$test.memoizedProps.settings.pvePitStartRound=26;
   });
   await p.waitForFunction(()=>document.querySelector('[data-node-index="3"]').dataset.hkLapPoints==='≈16K');
+  const card=p.locator('#hk-route .hk-entry-plan');
+  assert.match(await card.textContent(),/22.12 · 21:00 Якутск/);
+  assert.match(await card.textContent(),/Хватит бесплатных входов/);
+  assert.match(await card.textContent(),/2 × 100/);
+  assert.ok(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  plan.config.nodes[1][0].conditions.multiplier=150;
+  await p.evaluate(()=>{
+    document.querySelector('.war-plan-page__graph').__reactFiber$test.memoizedProps.warPlan.nodes[1][0].conditions.multiplier=150;
+    document.querySelector('#hk-route [data-refresh]').click();
+  });
+  await p.waitForFunction(()=>document.querySelector('[data-node-index="3"]').dataset.hkLapRoute==='short');
+  await p.waitForFunction(()=>document.querySelector('#hk-route .hk-entry-plan')?.textContent.includes('Не хватает 50 входов'),null,{timeout:30000}).catch(async e=>{console.error((await p.locator('#hk-route').textContent()).slice(0,600));throw e});
+  assert.match(await card.textContent(),/Первая остановка · №3/);
+  assert.match(await p.locator('.war-plan-page__fringe').getAttribute('data-hk-lap-score'),/Не хватает 50/);
+  assert.equal(await card.locator('tbody tr:last-child td:last-child').textContent(),'50');
+  assert.equal(await card.locator('tbody tr:last-child td:nth-child(3) b').textContent(),'+0');
+  assert.ok(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  plan.config.nodes[1][0].conditions.multiplier=50;
+  await p.evaluate(()=>{document.querySelector('.war-plan-page__graph').__reactFiber$test.memoizedProps.warPlan.nodes[1][0].conditions.multiplier=50});
   await p.clock.setSystemTime(new Date('2027-02-01T10:00:00Z'));
   await p.evaluate(()=>{
     document.querySelector('.war-plan-page__graph').__reactFiber$test.memoizedProps.settings.pitStartRound=1;
