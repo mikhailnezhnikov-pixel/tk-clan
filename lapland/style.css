@@ -3,7 +3,7 @@ body.winter.tk-main-theme{background:radial-gradient(ellipse 75% 570px at 75% 5%
 .snow h1,.snow h2,.snow p{margin:0}
 .sky{position:relative;isolation:isolate;overflow:hidden;padding:clamp(35px,4.7vw,58px) 4% 48px;
  border-radius:24px 24px 0 0;border:1px solid #45668f;border-bottom:0;
- background:linear-gradient(95deg,#071835e6,#0920429c 31%,transparent 66%),url(solstice.svg) right bottom/cover no-repeat,#16335b}
+ background:linear-gradient(95deg,#071835e6,#0920429c 31%,transparent 66%),url(lapland-night-v1.webp) right center/cover no-repeat,#16335b}
 .sky h1{font:830 clamp(44px,6.1vw,76px)/1.08 system-ui,sans-serif;letter-spacing:-.06em;text-shadow:0 3px 20px #02102a55;color:#fff}
 .season{display:inline-flex;align-items:center;gap:7px;line-height:1;text-transform:uppercase;letter-spacing:.15em;font-weight:770;font-size:12px;color:#90f4e3;margin-bottom:8px}
 .season span:first-child{font-size:20px;letter-spacing:0}
@@ -66,7 +66,7 @@ body.winter.tk-main-theme{background:radial-gradient(ellipse 75% 570px at 75% 5%
 @media(max-width:1000px){.places{grid-template-columns:repeat(3,minmax(0,1fr))}.strip div{padding-inline:13px}}
 @media(max-width:700px){
  .snow{width:calc(100% - 24px);padding-top:calc(var(--header) + 12px)}
- .sky{padding:24px 15px 40px;background-image:linear-gradient(92deg,#071635ed,#0b255494 46%,transparent 73%),url(solstice.svg);border-radius:18px 18px 0 0}
+ .sky{padding:24px 15px 40px;background-image:linear-gradient(92deg,#071635ed,#0b255494 46%,transparent 73%),url(lapland-night-v1.webp);border-radius:18px 18px 0 0}
  .season{font-size:10px;margin-bottom:4px}.dates{font-size:13px;margin-top:9px}
  body.winter .snow .sky h1{font-size:clamp(31px,9vw,46px)!important;letter-spacing:-.055em!important}
  .places button[data-area="0"]:after{inset-inline-end:8px;top:4px;font-size:14px}
