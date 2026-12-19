@@ -122,28 +122,33 @@ assert.throws(()=>screenTotal(eventBoard,partial,true),/слота № 2/);
 costNode.textContent='250 000';
 card.dataset.lotId=card.props.lot.id='stale';
 assert.throws(()=>screenTotal(eventBoard,partial,true),/слота № 2/);
-async function scenario(prices,change=false){
+async function scenario(prices,change=false,trace=[]){
+  let retry=change==='retry';
+  const step=text=>assert(!text.includes('Сумма на поле'));
   const lot=(id,q)=>({id,cost:{items:[{id:'item_price',quantity:q}]}});
   const shop={shop_lots:[lot('cheap',10000),lot('regular',20000),lot('expensive',50000),lot('end',40000)]};
   const board=id=>({fair:[{id:'f',fair_slots:Array.from({length:15},(_,i)=>({id:i,shop_lot_id:i===8?id:i>=9?'unknown':'regular'})),fair_reroll_cost:{items:[]}}]});
   let calls=0,done=false,partial=false,error=null;
   const fields={only:{checked:change!=='off'},sum:{value:200000},'sum-mixed':{},'premium-reroll':{},'sum-now':{}};
   const ctx={...context,root:{querySelector:s=>fields[s.slice(9)]},shopHiddenScope:()=>1,selectedFairId:'f',
-    hkRunner:{running:false,start(){},waitIfPaused:async()=>{},setStep(){},finish(){done=true},finishPartial(){partial=true},fail(e){error=e},reset(){}},
+    hkRunner:{running:false,start(options){step(options.step)},waitIfPaused:async()=>{},setStep:step,finish(text){step(text);done=true},finishPartial(){partial=true},fail(e){error=e},reset(){}},
     fairPreparing:false,fairRunning:false,fairStop:false,hkFullyClosed:false,licenseState:{allowed:true},fairStartBlockedUntil:0,
     requireLicense:()=>true,moduleMutationBusy:()=>false,updateFairControls(){},renderFair(){},log(){},locale:()=>'en',
     fairDocument:null,playerDocument:null,shopViewDocument:null,confirm:()=>true,
     fairState:(id,d)=> (d||ctx.fairDocument).fair[0],safeReroll:()=>true,costParts:()=>[],
     fairRerollCapacity:()=>({free:true}),isEventFairState:()=>false,budgetDecision:()=>({allowed:true}),
-    fairRunnerNote(){},fairRerollStateSignature:()=>({}),updateWalletFromResponse(){},fairRerollTimeoutError:()=>false,
+    fairRunnerNote(text,type){trace.push([text,type])},fairRerollStateSignature:()=>({}),updateWalletFromResponse(){},fairRerollTimeoutError:()=>false,
     DOMException,apiJson:async(path,method,payload,a,b,c,d,guard)=>{
       if(path==='/shop/view')return shop;
       if(path==='/player/me')return board(prices[calls]);
       assert.equal(path,'/fair/reroll');
       if(change==='mode')fields.only.checked=false;
-      else if(change)fields.sum.value=1;
+      else if(change===true)fields.sum.value=1;
       await guard();
-      return board(prices[++calls]);
+      if(retry){retry=false;throw Error('HTTP 401')}
+      calls++;
+      if(change==='partial')return {fair:[]};
+      return board(prices[calls]);
     }};
   const exec=vm.runInNewContext(fairCode+'\nrunFairSum',ctx);
   await exec();
@@ -153,7 +158,15 @@ async function scenario(prices,change=false){
   assert.deepEqual(await scenario(['regular']),{calls:0,done:true,partial:false,error:null});
   assert.deepEqual(await scenario(['expensive','end']),{calls:1,done:true,partial:false,error:null});
   assert.deepEqual(await scenario([...Array(14).fill('expensive'),'cheap']),{calls:14,done:true,partial:false,error:null});
-  const bad=await scenario(['expensive','unknown']);
+  for(const mode of [false,'retry','partial']){
+    const trace=[];
+    const result=await scenario(['expensive','expensive','expensive','end'],mode,trace);
+    assert.equal(result.done,true,mode+" "+result.error);
+    assert.deepEqual(trace,[['Сумма на поле · 210,000',''],['Сумма на поле · 210,000',''],['Сумма на поле · 200,000 ✓','ok']]);
+  }
+  const empty=[];
+  const bad=await scenario(['expensive','unknown'],false,empty);
+  assert.deepEqual(empty,[]);
   assert.equal(bad.calls,1);assert.match(bad.error.message,/слота/);
   assert.equal((await scenario(['expensive'],true)).calls,0);
   assert.equal((await scenario(['expensive'],'mode')).calls,0);
