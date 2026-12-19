@@ -8,12 +8,12 @@ const route=vm.runInNewContext(code.replace('return {open,render};',
   pitRaceSnapshot:(k,d)=>d[k],pitCanonActiveState:(k,d)=>d[k]?.is_finish===false?d[k]:null
 });
 const levels=[112,117,119];
-assert.equal(route.districtLevels(levels,151).triple,'Старт 151');
-assert.equal(route.districtLevels(levels,117).triple,'—/117/119');
+assert.equal(route.districtLevels(levels,151).triple,'112–117–119');
+assert.equal(route.districtLevels(levels,117).triple,'112–117–119');
 assert.equal(route.districtLevels(levels,106).triple,'112–117–119');
 assert.equal(route.districtLevels(levels,106).start,106);
-assert.equal(route.districtLevels(levels,106,120).triple,'Нужен 120');
-assert.equal(route.districtLevels(levels,null).triple,'Старт —');
+assert.equal(route.districtLevels(levels,106,120).triple,'—–—–—');
+assert.equal(route.districtLevels(levels,null).triple,'112–117–119');
 assert.deepEqual({...route.startRounds({pit_start_level:149,pit_2_start_level:152,pit_pve_start_level:150},{})},
   {normal:150,boss:153,gang:151});
 const area='city_name_moscow_02';

@@ -66,8 +66,7 @@ const path=require('node:path');
   for(const row of rows)assert.match(row.hkLapLevels,/^\d+–\d+–\d+$/);
   assert.equal(rows[2].hkLapRoute,'path');
   assert.deepEqual(rows.map(row=>row.hkLapStart),['40','26','40']);
-  // High starts from the game's UI are already one-based. Never display
-  // a lower model recommendation as the selected start or clamp the score.
+  // Changing the selected start updates points but never hides the three budget levels.
   await p.evaluate(()=>{
     const view=document.querySelector('.war-plan-page__graph').__reactFiber$test.memoizedProps;
     Object.assign(view.settings,{pitStartRound:150,bossPitStartRound:153,pvePitStartRound:151});
@@ -79,14 +78,28 @@ const path=require('node:path');
     setting.__reactFiber$test={memoizedProps:{titleKey:'ui_pve_pit_title',value:151,max:160}};
     panel.append(setting);document.body.append(panel);
   });
-  await p.waitForFunction(()=>document.querySelector('[data-node-index="3"]').dataset.hkLapLevels==='Старт 151');
+  await p.waitForFunction(()=>document.querySelector('[data-node-index="3"]').dataset.hkLapStart==='151');
   const high=await read();
-  assert.deepEqual(high.map(x=>x.hkLapLevels),['Старт 150','Старт 153','Старт 151']);
-  assert.ok(high.every(x=>x.hkLapStart===undefined));
+  assert.deepEqual(high.map(x=>x.hkLapLevels),rows.map(x=>x.hkLapLevels));
+  assert.deepEqual(high.map(x=>x.hkLapStart),['150','153','151']);
   assert.match(high[0].hkLapScore.replace(/\s/g,''),/150.*237000/);
   assert.match(high[2].hkLapScore.replace(/\s/g,''),/151.*239550/);
   assert.equal(high[2].hkLapPoints,'≈240K');
-  assert.equal(await p.locator('.war-plan-settings-page__pit').getAttribute('data-hk-lap-settings'),'Округ · Старт 151');
+  assert.equal(await p.locator('.war-plan-settings-page__pit').getAttribute('data-hk-lap-settings'),'Округ · '+rows[2].hkLapLevels);
+  const refreshPlayer=()=>p.evaluate(async()=>{await (await fetch('https://hk-game-api.hwgame.cloud/player/me',{headers:{Authorization:'Bearer fixture.eyJleHAiOjQxMDI0NDQ4MDB9.test'}})).json()});
+  profile.player.vip_status_applied=true;
+  profile.player.vip_status_end_timer=86400000;
+  for(const key of ['pit','pit2','pit_pve'])profile[key].min_pit_level=169;
+  const initial=profile.playerFactions;
+  profile.playerFactions=initial.map((r,i)=>({...r,power:i<8?45000000:700000000}));
+  profile.playerFactions.push({id:'pit_helper',power:105000000});
+  await refreshPlayer();
+  await p.waitForFunction(()=>document.querySelector('[data-node-index="3"]').dataset.hkLapLevels==='152–155–156');
+  assert.equal((await read())[2].hkLapStart,'151');
+  assert.equal((await read())[2].hkLapPoints,'≈240K');
+  profile.playerFactions=initial;
+  await refreshPlayer();
+  await p.waitForFunction(()=>Number(document.querySelector('[data-node-index="3"]').dataset.hkLapLevels.split('–')[0])<100);
   await p.evaluate(()=>{
     const view=document.querySelector('.war-plan-page__graph').__reactFiber$test.memoizedProps;
     Object.assign(view.settings,{pitStartRound:40,bossPitStartRound:26,pvePitStartRound:40});
@@ -109,6 +122,10 @@ const path=require('node:path');
   await p.waitForFunction(()=>document.querySelector('[data-node-index="3"]').dataset.hkLapPoints==='≈16K');
   await p.evaluate(()=>document.querySelector('#hk-panel').style.setProperty('display','block','important'));
   const card=p.locator('#hk-route .hk-entry-plan');
+  const advice=p.locator('#hk-route .hk-district-levels');
+  assert.equal(await advice.locator('div b').count(),3);
+  assert.match(await advice.textContent(),/Старт 40 .*×75/);
+  assert.ok(await advice.evaluate(el=>el.clientWidth>200&&el.scrollWidth<=el.clientWidth+1));
   assert.match(await card.textContent(),/22.12 · 21:00 Якутск/);
   assert.match(await card.textContent(),/Хватит бесплатных входов/);
   assert.match(await card.textContent(),/2 × 100/);
