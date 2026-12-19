@@ -53,12 +53,37 @@ assert.equal(lane('/other','POST'),null);
 
 const fairCode=block('async function fairSpin(','async function runFair(){');
 assert(!fairCode.includes('/shop/buy')&&!fairCode.includes('executeFairPurchase'));
-async function scenario(prices,limit=5,change=false){
+assert(!script.includes('hk-fair-sum-limit'));
+const safe=vm.runInNewContext(block('function costParts(', 'function walletAmount(')+
+  block('function premiumReroll(', 'function itemFamily(')+'\nsafeReroll',context);
+const paid={items:[{id:'item_event_nyear_cur',quantity:1}],currencies:[],clan_currency_cost:[]};
+assert(safe(paid,false));
+assert(!safe({...paid,clan_currency_cost:[{id:'gold',quantity:1}]},false));
+assert(!safe({items:[],currencies:[{id:'cur_prem',quantity:1}],clan_currency_cost:[]},false));
+const total=vm.runInNewContext(fairCode+'\nfairBoardTotal',context);
+const qty=(id,quantity)=>({id,quantity});
+const catalog={fairs:[{id:'f',fair_slots:[0,1,2,3,4,5].map(id=>({id}))}],shop_lots:[
+  {id:'a',cost:{items:[qty('ticket',120000)],clan_currency_cost:[],currencies:[]}},
+  {id:'b',cost:{items:[],clan_currency_cost:null,currencies:[qty('ticket','80000')]}},
+  {id:'c',cost:{items:[],clan_currency_cost:[qty('gold',5000)],currencies:[]}},
+  {id:'bad',cost:{items:[qty('ticket',-20)]}}
+]};
+const current={id:'f',fair_slots:[{id:0,shop_lot_id:'a'},{id:1,shop_lot_id:'b',is_vip:true},
+  {id:2,shop_lot_id:null},{id:3,shop_lot_id:'a',is_bought:true},{id:4,shop_lot_id:''}]};
+assert.equal(total(current,catalog),200000);
+const extra=shop_lot_id=>({...current,fair_slots:[...current.fair_slots,{id:5,shop_lot_id}]});
+assert.equal(total(extra('a'),catalog),320000);
+assert.equal(total(extra('c'),catalog,true),205000);
+assert.throws(()=>total(extra('c'),catalog),/Разные валюты/);
+assert.throws(()=>total(extra('bad'),catalog),/слота/);
+assert.throws(()=>total(extra('missing'),catalog),/слота/);
+assert.throws(()=>total({id:'f',fair_slots:[{id:0,shop_lot_id:null}]},catalog),/нет товаров/);
+async function scenario(prices,change=false){
   const lot=(id,q)=>({id,cost:{items:[{id:'item_price',quantity:q}]}});
   const shop={shop_lots:[lot('cheap',10000),lot('regular',20000),lot('expensive',30000)]};
   const board=id=>({fair:[{id:'f',fair_slots:Array.from({length:10},(_,i)=>({id:i,shop_lot_id:i===9?id:'regular'})),fair_reroll_cost:{items:[]}}]});
   let calls=0,done=false,partial=false,error=null;
-  const fields={sum:{value:200000},'sum-limit':{value:limit},'sum-mixed':{},'premium-reroll':{},'sum-now':{}};
+  const fields={sum:{value:200000},'sum-mixed':{},'premium-reroll':{},'sum-now':{}};
   const ctx={...context,root:{querySelector:s=>fields[s.slice(9)]},shopHiddenScope:()=>1,selectedFairId:'f',
     hkRunner:{running:false,start(){},waitIfPaused:async()=>{},setStep(){},finish(){done=true},finishPartial(){partial=true},fail(e){error=e},reset(){}},
     fairPreparing:false,fairRunning:false,fairStop:false,hkFullyClosed:false,licenseState:{allowed:true},fairStartBlockedUntil:0,
@@ -69,7 +94,7 @@ async function scenario(prices,limit=5,change=false){
     fairRunnerNote(){},fairRerollStateSignature:()=>({}),updateWalletFromResponse(){},fairRerollTimeoutError:()=>false,
     DOMException,apiJson:async(path,method,payload,a,b,c,d,guard)=>{
       if(path==='/shop/view')return shop;
-      if(path==='/player/me')return board(prices[0]);
+      if(path==='/player/me')return board(prices[calls]);
       assert.equal(path,'/fair/reroll');
       if(change)fields.sum.value=1;
       await guard();
@@ -82,8 +107,9 @@ async function scenario(prices,limit=5,change=false){
 (async()=>{
   assert.deepEqual(await scenario(['regular']),{calls:0,done:true,partial:false,error:null});
   assert.deepEqual(await scenario(['expensive','regular']),{calls:1,done:true,partial:false,error:null});
-  assert.deepEqual(await scenario(['expensive','expensive'],1),{calls:1,done:false,partial:true,error:null});
-  assert.equal((await scenario(['expensive','unknown'])).calls,1);
-  assert.equal((await scenario(['expensive'],1,true)).calls,0);
+  assert.deepEqual(await scenario([...Array(14).fill('expensive'),'cheap']),{calls:14,done:true,partial:false,error:null});
+  const bad=await scenario(['expensive','unknown']);
+  assert.equal(bad.calls,1);assert.match(bad.error.message,/слота/);
+  assert.equal((await scenario(['expensive'],true)).calls,0);
   console.log('Lapland and fair checks passed');
 })().catch(err=>{console.error(err);process.exitCode=1});
