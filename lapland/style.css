@@ -149,9 +149,9 @@ body.winter.tk-main-theme{background:radial-gradient(ellipse 75% 570px at 75% 5%
 @media(max-width:750px){.places .rate{top:8px;inset-inline-end:6px;gap:2px;font-size:10px}}
 
 #businesses{margin:14px 0;padding:14px 16px;border:1px solid #635232;border-radius:14px;background:linear-gradient(115deg,#2c2830,#111d32 78%)}
-#businesses h3{margin:0;color:#ffdc91;font-size:16px}
+#businesses summary{cursor:pointer;font-weight:700;margin:0;color:#ffdc91;font-size:16px}
 #business-list small{display:block;color:#b9c9de;font-size:13px;margin:3px 0 8px}
-#business-list{max-height:300px;overflow:auto;overscroll-behavior:contain}
+#business-list{margin-top:8px;max-height:300px;overflow:auto;overscroll-behavior:contain}
 .business-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;padding:8px 0;border-top:1px solid #ffffff1a}
 .business-row strong{min-width:125px;font-size:14px;color:#a1e5fe}
 .business-row .item{text-align:start;justify-content:start;min-width:0}
@@ -165,3 +165,10 @@ body.winter.tk-main-theme{background:radial-gradient(ellipse 75% 570px at 75% 5%
 
 .snow #weekly-prizes{display:block;width:100%;margin:12px 0;padding:10px 12px;color:#ffe0a2;background:#2c2930;border:1px solid #856835;font-size:14px;white-space:normal}
 .snow #weekly-prizes[hidden]{display:none}
+
+.snow .prize-chip.graded{padding:3px 6px;min-width:52px;gap:0 3px;border:1px solid #736140;border-radius:9px;background:linear-gradient(135deg,#223344,#0b1725)}
+.graded .business-tag{font-size:12px;line-height:1.15;font-weight:800;color:#b1fae1}
+.graded .item img{width:32px;height:32px}
+.reward-context{margin-top:12px;color:#ffdd97;font-weight:700}
+.reward-source{display:block;color:#bbcbe0;margin-top:12px}
+@media(max-width:455px){.snow .prize-chip.graded{min-width:46px;padding:3px}.graded .item img{width:28px;height:28px}.snow .graded .business-tag{font-size:11px}}

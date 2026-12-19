@@ -4,6 +4,10 @@ const $=id=>document.getElementById(id);
 const api='https://hk-api.tk-clan.ru/api/v1/public/lapland';
 const labels=[...document.querySelectorAll('[data-label]')].map(el=>[el,el.textContent]);
 const words={
+ 'Приз недели':['Weekly prize','جایزه هفتگی'],
+ 'Место в округе':['District rank','رتبه منطقه'],
+ 'Приз по текущему месту в недельном турнире округа.':['Prize for the current weekly district rank.','جایزه بر اساس رتبه هفتگی منطقه.'],
+ 'Шкала по скриншоту игры · неделя 1':['From the in-game screenshot · week 1','بر اساس تصویر بازی · هفته اول'],
  'Открыть награды недельного турнира →':['View weekly tournament rewards →','مشاهده جوایز مسابقه هفتگی ←'],
  'Награды выдаются по местам в недельном турнире.':['Rewards are based on weekly tournament rank.','جوایز بر اساس رتبه مسابقه هفتگی هستند.'],
  'Не удалось прочитать список призов.':['Could not read the prize list.','خواندن فهرست پاداش‌ها ممکن نشد.'],
@@ -168,13 +172,55 @@ let catalog={cur_alliance:['Монеты Альянса','currencies/cur_allianc
 const groups={clan:'Клану',personal:'Игроку',shared:'На распределение'};
 const amount=item=>[item.count!=null?num(item.count):'',item.chance!=null?Number((item.chance*100).toFixed(2))+'%':''].filter(Boolean).join(' · ');
 // The game catalog uses item_bsn_ for both business and special_business.
-const business=item=>/^item_(?:bsn_|lootbox_bsn_|bp_tooltip_random_business_|pack_(?:all|protected|recipe)_bsn$)/.test(item.id);
+const business=item=>!!item.icon||/^item_(?:bsn_|lootbox_bsn_|bp_tooltip_random_business_|pack_(?:all|protected|recipe)_bsn$)/.test(item.id);
+// These are visual tiers from the supplied week-one rewards screen, not item IDs.
+// Several different business bonuses share the same game icon.
+const screenTiers=[
+ [1,1,'sss_plus_fix3_pitnrg'],[2,2,'sss_plus_fix3_pitnrg'],[3,3,'sss_plus_fix3_pitnrg'],
+ [4,6,'sss_plus_fix3_pitnrg'],[7,10,'sss_plus_fix3_pitnrg'],
+ [11,20,'sss_fix3_pitnrg'],[21,50,'sss_fix2_pitnrg'],
+ [51,100,'ss_plus_fix1_pitnrg'],[101,500,'ss_plus'],[501,1000000,'ss']
+].map(([min,max,icon])=>({basis:'rank',min,max,screen:true,personal:[{icon}]}));
+function weeklyRules(district){
+ const live=district.weekly.prizes?.tiers||[];
+ if(live.length)return live;
+ return data.week===1&&data.week_start===1797507000&&district.weekly.at?screenTiers:[];
+}
+function grade(item){
+ const code=item.icon||item.id?.match(/^item_bsn_tier3_(sss?(?:_plus)?)(?:_|$)/)?.[1];
+ return code?code.split('_fix')[0].replace('_plus','+').toUpperCase():'';
+}
+function weeklyIndex(district,board){
+ // The public boards do not provide player IDs. Only link unique exact names, before search/pagination.
+ const index=new Map(),seen=new Set();
+ for(const d of district?[district]:data.districts){
+  const rules=weeklyRules(d);
+  for(const row of d.weekly.rows){
+   const key=row.name;
+   if(!key||index.has(key)){index.set(key,null);continue}
+   index.set(key,{district:d,row,rules});
+  }
+ }
+ for(const row of board.rows){
+  if(seen.has(row.name))index.set(row.name,null);
+  seen.add(row.name);
+ }
+ return index;
+}
+function awardsAt(tiers,row){
+ const matched=tiers.filter(t=>t.basis==='rank'&&row.rank>=t.min&&(t.max==null||row.rank<=t.max));
+ const score=tiers.filter(t=>t.basis==='score'&&row.score>=t.min&&(t.max==null||row.score<=t.max)).sort((a,b)=>b.min-a.min)[0];
+ if(score)matched.push(score);
+ return matched;
+}
 function picture(item){
- const [name,path]=Object.hasOwn(catalog,item.id)?catalog[item.id]:[item.id,null];
+ const [display,path]=item.icon?[tr('Бизнес'),'items/item_bsn_tier3_'+item.icon+'_icon'+(item.icon.includes('_fix')?'':'_v1')+'.png']:
+  Object.hasOwn(catalog,item.id)?catalog[item.id]:[item.id,null];
+ const name=grade(item)?display+' · '+grade(item):display;
  const wrap=el('span',null,'item');
  const label=el('span',name,'item-name');
  if(path&&/^(items|currencies|quests|shop_lots|minigames)\/[\w./-]+\.(png|webp|jpg)$/i.test(path)&&!path.includes('..')){
-  const img=el('img');img.width=26;img.height=26;img.alt=name;img.loading='lazy';
+  const img=el('img');img.width=26;img.height=26;img.alt=display;img.loading='lazy';
   img.referrerPolicy='no-referrer';
   img.onerror=()=>{img.remove();wrap.classList.add('fallback')};
   img.src=art+path;
@@ -196,7 +242,7 @@ function prizeGroups(tier){
  }
  return box;
 }
-function prizeCell(tiers){
+function prizeCell(tiers,placement){
  const td=el('td',null,'prize-cell');
  if(!tiers.length){td.textContent='—';return td;}
  const items=tiers.flatMap(t=>Object.keys(groups).flatMap(k=>t[k]||[]));
@@ -207,14 +253,21 @@ function prizeCell(tiers){
  const preview=picture(featured||items[0]);
  if(featured){
   btn.classList.add('has-business');
-  btn.append(el('span',tr('Бизнес'),'business-tag'));
+  const mark=grade(featured);
+  if(mark)btn.classList.add('graded');
+  btn.append(el('span',mark||tr('Бизнес'),'business-tag'));
   btn.setAttribute('aria-label',tr('Состав награды')+' · '+tr('Бизнес')+' · '+preview.title);
  }
+ const context=placement?[tr(placement.district.name),tr('Неделя')+' '+data.week,tr('Место в округе')+' '+num(placement.row.rank)].join(' · '):'';
+ btn.title=[context,preview.title].filter(Boolean).join(' · ');
+ if(context)btn.setAttribute('aria-label',btn.title);
  btn.append(preview);
  if(items.length>1)btn.append(el('span','+'+(items.length-1),'extra'));
  btn.onclick=()=>{
   const dialog=$('prize-dialog');
   $('contents').replaceChildren(...tiers.flatMap(t=>[el('strong',tierLabel(t),'condition'),prizeGroups(t)]));
+  if(context)$('contents').prepend(el('div',context,'reward-context'));
+  if(tiers.some(t=>t.screen))$('contents').append(el('small',tr('Шкала по скриншоту игры · неделя 1'),'reward-source'));
   dialog.showModal();
  };
  td.append(btn);
@@ -242,20 +295,22 @@ function businessGuide(tiers,source=mode){
   mode==='players'?tr('Личный рейтинг за событие'):tr('За место в рейтинге кланов');
  list.prepend(el('small',title));
 }
-function rewardGuide(board,item){
+function rewardGuide(board,item,tiers,linked){
  const box=$('tier-list');
  box.replaceChildren();
  const isCombined=mode==='weekly'&&!area;
- const tiers=board.prizes?.tiers||[];
- const showWeekly=!!item&&mode==='players'&&!tiers.length;
+ const showWeekly=!!item&&mode==='players'&&linked;
  $('weekly-prizes').hidden=!showWeekly;
- if(showWeekly)businessGuide(item.weekly.prizes?.tiers||[],'weekly');
- else businessGuide(isCombined?[]:tiers);
- $('district-rewards').hidden=isCombined||(!area&&mode==='clans'&&!tiers.length);
+ const shown=showWeekly?weeklyRules(item):tiers;
+ businessGuide(isCombined?[]:shown,showWeekly?'weekly':mode);
+ const onlyBusinesses=tiers.length&&tiers.every(t=>t.personal?.length&&t.personal.every(business)&&!t.shared?.length&&!t.clan?.length);
+ $('district-rewards').hidden=isCombined||!!onlyBusinesses||(!area&&mode==='clans'&&!tiers.length);
  $('city-rewards').hidden=!!area||mode!=='clans';
- $('awaiting').hidden=$('district-rewards').hidden||!!tiers.length;
- $('awaiting').textContent=tr(board.prizes?.incomplete?'Не удалось прочитать список призов.':board.prizes?'В последнем обновлении нет списка призов.':'Ждём список наград из игры.');
- if(showWeekly&&item.weekly.prizes?.tiers?.length)$('awaiting').textContent=tr('Награды выдаются по местам в недельном турнире.');
+ const hasWeekly=linked&&(item?shown.length:data.districts.some(d=>weeklyRules(d).length));
+ const fromScreen=(mode==='weekly'||linked)&&(item?shown.some(t=>t.screen):data.districts.some(d=>weeklyRules(d).some(t=>t.screen)));
+ $('awaiting').hidden=!hasWeekly&&!fromScreen&&($('district-rewards').hidden||!!tiers.length);
+ $('awaiting').textContent=hasWeekly||fromScreen?[tr('Приз по текущему месту в недельном турнире округа.'),fromScreen?tr('Шкала по скриншоту игры · неделя 1'):''].filter(Boolean).join(' '):
+  tr(board.prizes?.incomplete?'Не удалось прочитать список призов.':board.prizes?'В последнем обновлении нет списка призов.':'Ждём список наград из игры.');
  if(!tiers.length&&!(item&&mode==='clans'&&item.gold!=null))$('district-rewards').hidden=true;
  if(isCombined)return;
  if(item&&mode==='clans'&&item.gold!=null){
@@ -273,8 +328,13 @@ function rewardGuide(board,item){
 
 function draw(){
  if(!data)return;
- const board=(data.districts[area-1]||data)[mode];
- rewardGuide(board,data.districts[area-1]);
+ const district=data.districts[area-1];
+ const board=(district||data)[mode];
+ const combined=mode==='weekly'&&!area;
+ const tiers=district&&mode==='weekly'?weeklyRules(district):board.prizes?.tiers||[];
+ const linked=combined||(mode==='players'&&!tiers.length);
+ const index=linked?weeklyIndex(district,board):null;
+ rewardGuide(board,district,tiers,linked);
  const q=lower($('query').value.trim());
  const rows=board.rows.filter(r=>lower(r.name).includes(q));
  const out=$('results');
@@ -285,14 +345,13 @@ function draw(){
    'В этой категории ещё нет снимка из игры.'),'empty'));
   return;
  }
- const rewards=mode==='clans'&&!area,combined=mode==='weekly'&&!area;
+ const rewards=mode==='clans'&&!area;
  const table=el('table'),head=table.createTHead().insertRow(),body=table.createTBody();
- const tiers=board.prizes?.tiers||[];
- const showAward=!!area||mode==='players'||rewards;
+ const showAward=!!area||mode==='players'||rewards||combined;
  const byRank=tiers.filter(t=>t.basis==='rank');
  const byScore=tiers.filter(t=>t.basis==='score').sort((a,b)=>b.min-a.min);
  const keys=['#',mode==='clans'?'Клан':'Игрок','Очки'];
- if(showAward)keys.push(!byRank.length&&byScore.length?'Награды за очки':'Награда');
+ if(showAward)keys.push(linked?'Приз недели':!byRank.length&&byScore.length?'Награды за очки':'Награда');
  if(rewards)keys.push('В час ≈');
  if(combined)keys.push('Округа');
  for(const k of keys){const h=el('th',tr(k));h.scope='col';head.append(h);}
@@ -307,16 +366,14 @@ function draw(){
   if(r.gain)points.append(el('small',(r.gain>0?'+':'')+num(r.gain),r.gain>0?'up':'down'));
   line.append(rank,el('td',r.name),points);
   if(showAward){
-   let matched=byRank.filter(t=>r.rank>=t.min&&(t.max==null||r.rank<=t.max));
-   // The game selects the highest reached score tier separately from placement.
-   const scoreTier=byScore.find(t=>r.score>=t.min&&(t.max==null||r.score<=t.max));
-   if(scoreTier)matched.push(scoreTier);
+   const placement=linked?index.get(r.name):mode==='weekly'?{district,row:r}:null;
+   const matched=placement?awardsAt(placement.rules||tiers,placement.row):awardsAt(tiers,r);
    if(rewards&&!byRank.length)matched.unshift({basis:'rank',min:r.rank,max:r.rank,clan:[{id:'cur_alliance',count:prize(r.rank)}]});
    if(area&&mode==='clans'&&r.rank===1&&data.districts[area-1].gold>0&&!matched.length){
     const hourly=el('td',null,'prize-cell');
     hourly.append(picture({id:'cur_alliance',count:data.districts[area-1].gold}),el('small',tr('в час')));
     line.append(hourly);
-   }else line.append(prizeCell(matched));
+   }else line.append(prizeCell(matched,placement));
   }
   if(rewards)line.append(el('td',num(income(r))));
   if(combined)line.append(el('td',r.count));

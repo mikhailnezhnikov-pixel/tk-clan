@@ -120,3 +120,52 @@ class LaplandBrowserTest(unittest.TestCase):
         expect(p.locator('tbody')).to_contain_text('Player')
         self.assertEqual(errors,[])
         b.close()
+
+class WeeklyBusinessRankTest(unittest.TestCase):
+ def test_ranges_and_district_placement(self):
+    doc=fixture(previous=True)
+    doc.update(week_start=1797507000,week=1,current_week=1,starts_at=1797507000)
+    ranks=[1,2,3,4,6,7,10,11,20,21,50,51,100,101,500,501,1000000,1000001]
+    area=doc['districts'][0]
+    def row(name,rank):return dict(rank=rank,name=name,score=100)
+    area['weekly']=dict(at=1797515000,rows=[row('User '+str(n),n) for n in ranks],prizes=dict(tiers=[],incomplete=True))
+    area['players']=dict(at=1797515000,rows=[row('User 501',1),row('User 1',2)],prizes=dict(tiers=[]))
+    doc['weekly']['rows']=[row('User 501',1),row('User 1',2)]
+    doc['districts'][1]['weekly']['rows']=[row('User 1',40)]
+    def handle(route):
+        u=urlsplit(route.request.url)
+        if u.hostname=='tk.test':
+            p=ROOT/u.path.lstrip('/')
+            return route.fulfill(path=p/'index.html' if p.is_dir() else p)
+        if u.path=='/api/v1/public/lapland':
+            return route.fulfill(headers={'Access-Control-Allow-Origin':'*'},json=doc)
+        if u.hostname=='cdn-prod-art.hwgame.cloud':
+            return route.fulfill(path=ROOT/'assets/game-rewards/cur_prem_icon.png')
+        return route.abort()
+    with sync_playwright() as pw:
+        b=pw.chromium.launch(headless=True,executable_path=shutil.which("chromium") or None,args=['--no-sandbox'])
+        p=b.new_page(locale='ru-RU',viewport={'width':320,'height':820})
+        p.route('**/*',handle)
+        p.goto('https://tk.test/lapland/?view=weekly&district=1')
+        expect(p.locator('tbody .business-tag')).to_have_count(17)
+        self.assertEqual(p.locator('tbody .business-tag').all_text_contents(),['SSS+']*7+['SSS']*4+['SS+']*4+['SS']*2)
+        expect(p.locator('#business-list .business-row')).to_have_count(10)
+        self.assertEqual(len(set(p.locator('tbody .has-business img').evaluate_all('imgs=>imgs.map(i=>i.src)'))),6)
+        p.locator('#query').fill('User 501')
+        p.locator('tbody .has-business').click()
+        expect(p.locator('#contents')).to_contain_text('Место в округе 501')
+        expect(p.locator('#contents')).to_contain_text('501–1 000 000')
+        p.keyboard.press('Escape')
+        p.locator('[data-mode=players]').click()
+        expect(p.locator('tbody .business-tag').first).to_have_text('SS')
+        expect(p.locator('tbody .business-tag').last).to_have_text('SSS+')
+        p.locator('[data-mode=weekly]').click()
+        p.locator('[data-area="0"]').click()
+        expect(p.locator('tbody .business-tag')).to_have_count(1)
+        expect(p.locator('tbody .business-tag')).to_have_text('SS')
+        area['weekly']['prizes']=dict(tiers=[dict(basis='rank',min=1,max=1,personal=[dict(id='item_bsn_tier3_ss')])])
+        p.locator('[data-area="1"]').click()
+        p.locator('#refresh').click()
+        expect(p.locator('tbody .business-tag')).to_have_count(1)
+        expect(p.locator('tbody .business-tag')).to_have_text('SS')
+        b.close()
