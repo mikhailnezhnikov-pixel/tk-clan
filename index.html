@@ -23,6 +23,12 @@
     .winter-tab{position:relative;display:inline-flex;align-items:center;gap:12px;padding:8px 18px;border-radius:14px;border:1px solid #ffdc8a;background:radial-gradient(ellipse at 60% 0,#e4445b,transparent 80%),linear-gradient(125deg,#9a112d,#850e37);box-shadow:0 6px 24px #500a237d,inset 0 1px #fff8ccab;color:#fff9e6;font-size:17px;margin-bottom:16px;text-decoration:none}
     .winter-tab:before{content:"";position:absolute;inset:-5px 8px auto;height:9px;border-radius:9px;background:linear-gradient(#fff,#bcecff);clip-path:polygon(0 60%,8% 15%,22% 30%,49% 18%,60% 29%,75% 4%,100% 44%,100% 74%,91% 70%,88% 100%,83% 70%,43% 68%,38% 89%,25% 63%,6% 85%,0 74%)}
     .winter-tab span:first-child{color:#fff3ba;font-size:23px;line-height:1.24;text-shadow:0 0 9px #ffaa59}.winter-tab:hover,.winter-tab:focus-visible{border-color:white;box-shadow:0 0 20px #ffae7077}
+    /* Keep mobile links in flow even after the language script adds its hero styles. */
+    @media(max-width:680px){
+      main>.hero{min-height:0!important}
+      main>.hero>.hero-inner{padding:clamp(195px,31svh,245px) 16px 22px!important}
+      main>.hero>.quick-panel{bottom:auto!important}
+    }
   </style>
   <link rel="icon" type="image/png" href="assets/brand/topking-clan-crest.png">
   <link rel="apple-touch-icon" href="assets/brand/topking-clan-crest.png">
