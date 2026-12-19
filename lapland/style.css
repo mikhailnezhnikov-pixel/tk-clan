@@ -172,3 +172,16 @@ body.winter.tk-main-theme{background:radial-gradient(ellipse 75% 570px at 75% 5%
 .reward-context{margin-top:12px;color:#ffdd97;font-weight:700}
 .reward-source{display:block;color:#bbcbe0;margin-top:12px}
 @media(max-width:455px){.snow .prize-chip.graded{min-width:46px;padding:3px}.graded .item img{width:28px;height:28px}.snow .graded .business-tag{font-size:11px}}
+
+.business-description{flex-basis:100%;width:100%;min-width:0;color:#e3edf8;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.bonus-stats{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+.bonus-stats span{padding:3px 7px;border-radius:6px;background:#243858;color:#f7f9ff;font-size:12px}
+.bonus-stats span:nth-child(2){color:#9df2db;background:#173f42}
+.business-description ul{padding-inline-start:18px;margin:8px 0}
+.business-description li{margin:4px 0;list-style:disc}
+.business-description li::marker{color:#ffd27a}
+.business-description small{display:block;color:#bbcbe0;font-size:13px;margin-top:8px}
+#prize-dialog{max-height:88dvh;overflow-y:auto;overscroll-behavior:contain}
+#prize-dialog form{position:sticky;top:-18px;z-index:1;background:#14223b;padding-block:6px}
+#prize-dialog .prize-group{grid-template-columns:minmax(0,1fr)}
+#business-list{max-height:min(480px,60dvh)}

@@ -1,16 +1,16 @@
 (()=>{
   const labels={
-    ru:{lapland:'Лапландия',home:'Главная',information:'Гайд по игре',treasure:'Карта сокровищ',announcements:'Новости игры',recipes:'Рецепты',calculators:'Калькуляторы',maps:'Карты','mini-game':'Мини-игра',wars:'Клановые войны',ratings:'Рейтинг',districts:'Округа',feedback:'Обратная связь',cabinet:'Личный кабинет',game:'Игра',clan:'Клан',contact:'Связь'},
-    en:{lapland:'Lapland',home:'Home',information:'Game guide',treasure:'Treasure Map',announcements:'Game news',recipes:'Recipes',calculators:'Calculators',maps:'Maps','mini-game':'Mini-game',wars:'Clan wars',ratings:'Rankings',districts:'Districts',feedback:'Feedback',cabinet:'Member area',game:'Game',clan:'Clan',contact:'Contact'},
-    fa:{lapland:'لاپلند',home:'خانه',information:'راهنمای بازی',treasure:'نقشه گنج',announcements:'اخبار بازی',recipes:'دستورها',calculators:'محاسبه‌گرها',maps:'نقشه‌ها','mini-game':'مینی‌گیم',wars:'جنگ‌های قبیله‌ای',ratings:'رتبه‌بندی',districts:'ناحیه‌ها',feedback:'بازخورد',cabinet:'پنل اعضا',game:'بازی',clan:'قبیله',contact:'ارتباط'}
+    ru:{lapland:'Лапландия',home:'Главная',information:'Гайд по игре',announcements:'Новости игры',recipes:'Рецепты',calculators:'Калькуляторы',maps:'Карты','mini-game':'Мини-игра',wars:'Клановые войны',ratings:'Рейтинг',districts:'Округа',feedback:'Обратная связь',cabinet:'Личный кабинет',game:'Игра',clan:'Клан',contact:'Связь'},
+    en:{lapland:'Lapland',home:'Home',information:'Game guide',announcements:'Game news',recipes:'Recipes',calculators:'Calculators',maps:'Maps','mini-game':'Mini-game',wars:'Clan wars',ratings:'Rankings',districts:'Districts',feedback:'Feedback',cabinet:'Member area',game:'Game',clan:'Clan',contact:'Contact'},
+    fa:{lapland:'لاپلند',home:'خانه',information:'راهنمای بازی',announcements:'اخبار بازی',recipes:'دستورها',calculators:'محاسبه‌گرها',maps:'نقشه‌ها','mini-game':'مینی‌گیم',wars:'جنگ‌های قبیله‌ای',ratings:'رتبه‌بندی',districts:'ناحیه‌ها',feedback:'بازخورد',cabinet:'پنل اعضا',game:'بازی',clan:'قبیله',contact:'ارتباط'}
   };
-  const items=[['home',''],['information','information/'],['treasure','treasure-map/'],['announcements','news/'],['recipes','recipes/'],['calculators','calculators/'],['maps','maps/'],['wars','wars/'],['ratings','ratings/'],['districts','districts/'],['lapland','lapland/'],['feedback','feedback/'],['cabinet','cabinet/']];
+  const items=[['home',''],['information','information/'],['announcements','news/'],['recipes','recipes/'],['calculators','calculators/'],['maps','maps/'],['wars','wars/'],['ratings','ratings/'],['districts','districts/'],['lapland','lapland/'],['feedback','feedback/'],['cabinet','cabinet/']];
   // The archived contest is intentionally absent from public navigation.
   function refreshContestNavigation(){
     document.querySelectorAll('[data-site-nav="contest"]').forEach(link=>link.remove());
   }
   const desktopGroups=[
-    {label:'game',items:[['information','information/'],['treasure','treasure-map/'],['announcements','news/'],['recipes','recipes/'],['calculators','calculators/'],['maps','maps/']]},
+    {label:'game',items:[['information','information/'],['announcements','news/'],['recipes','recipes/'],['calculators','calculators/'],['maps','maps/']]},
     {label:'clan',items:[['wars','wars/'],['ratings','ratings/'],['districts','districts/'],['lapland','lapland/']]},
     {label:'contact',items:[['feedback','feedback/']]}
   ];
@@ -67,7 +67,7 @@
       ? current()==='news'
       : key==='cabinet'
         ? current()==='cabinet'
-        : key==='treasure' ? current()==='treasure-map' : current()===key||(key==='home'&&current()==='home');
+        : current()===key||(key==='home'&&current()==='home');
     if(active)a.classList.add('active');
     if(key==='cabinet')a.classList.add(mobile?'mobile-login':'nav-login');
     return a;

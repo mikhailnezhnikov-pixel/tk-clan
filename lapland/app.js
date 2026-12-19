@@ -4,6 +4,19 @@ const $=id=>document.getElementById(id);
 const api='https://hk-api.tk-clan.ru/api/v1/public/lapland';
 const labels=[...document.querySelectorAll('[data-label]')].map(el=>[el,el.textContent]);
 const words={
+ 'Синдикат Возможностей':['Syndicate of Opportunities','اتحادیه فرصت‌ها'],
+ 'Всего бонусов':['Total bonuses','تعداد پاداش‌ها'],
+ 'Гарантировано':['Guaranteed','تضمینی'],
+ 'Случайных':['Random','تصادفی'],
+ 'Тир':['Tier','سطح'],
+ 'Увеличение лимита токенов для одной из трёх ям — Хомячьей, Боссов или Банд.':['Higher token cap for one pit — Hamster, Boss or Gang.','افزایش سقف توکن برای یکی از گودال‌های همستر، رئیس یا گروه.'],
+ 'Увеличение максимума энергии.':['Higher maximum energy.','افزایش حداکثر انرژی.'],
+ 'Дополнительные салаги за ценные слухи о салагах в каждом городе.':['Extra rookies for valuable rookie rumors in each city.','تازه‌کارهای بیشتر از شایعات ارزشمند تازه‌کارها در هر شهر.'],
+ 'Один из двух бонусов — увеличение максимума энергии или дополнительные салаги за ценные слухи о салагах в каждом городе.':['One of two bonuses — higher maximum energy or extra rookies for valuable rookie rumors in each city.','یکی از دو پاداش — افزایش حداکثر انرژی یا تازه‌کارهای بیشتر از شایعات ارزشمند تازه‌کارها در هر شهر.'],
+ 'Все бонусы случайные и разные.':['All bonuses are random and distinct.','همه پاداش‌ها تصادفی و متفاوت‌اند.'],
+ 'Активируй бизнес в Бизнес-центре. Бонусы можно менять в Центре Перестройки.':['Activate in the Business Center. Change bonuses in the Reconfiguration Center.','در مرکز کسب‌وکار فعال کنید. پاداش‌ها در مرکز بازسازی قابل تغییرند.'],
+ 'При замене гарантированного бонуса сохраняется один из его допустимых вариантов.':['Rerolling a guaranteed bonus keeps one of its allowed options.','با تغییر پاداش تضمینی، یکی از گزینه‌های مجاز آن حفظ می‌شود.'],
+ 'Тир бонусов по иконке определить нельзя.':['The icon does not identify the bonus tier.','سطح پاداش از روی نماد مشخص نیست.'],
  'Приз недели':['Weekly prize','جایزه هفتگی'],
  'Место в округе':['District rank','رتبه منطقه'],
  'Приз по текущему месту в недельном турнире округа.':['Prize for the current weekly district rank.','جایزه بر اساس رتبه هفتگی منطقه.'],
@@ -190,6 +203,45 @@ function grade(item){
  const code=item.icon||item.id?.match(/^item_bsn_tier3_(sss?(?:_plus)?)(?:_|$)/)?.[1];
  return code?code.split('_fix')[0].replace('_plus','+').toUpperCase():'';
 }
+// Game catalog: special_business templates. A shared icon does not identify the tier.
+function describeBusiness(item,full=false){
+ const kind=item.icon||item.id?.replace(/^item_bsn_tier3_/,'');
+ const total={SS:2,'SS+':3,SSS:4,'SSS+':5}[grade(item)];
+ if(!total||!kind)return null;
+ const fixed=Number(kind.match(/_fix([123])_pitnrg/)?.[1]||0);
+ const tier=kind.match(/_t([1-5])$/)?.[1];
+ const text=el('div',null,'business-description');
+ const stats=el('div',null,'bonus-stats');
+ for(const [key,value] of [['Всего бонусов',total],['Гарантировано',fixed],['Случайных',total-fixed],['Тир',tier]]){
+  if(value!=null)stats.append(el('span',tr(key)+' '+value));
+ }
+ text.append(stats);
+ const rules=el('ul');
+ const rule=key=>rules.append(el('li',tr(key)));
+ if(!fixed)rule('Все бонусы случайные и разные.');
+ if(fixed===1||(total===4&&fixed===2)){
+  if(total===4)rule('Увеличение лимита токенов для одной из трёх ям — Хомячьей, Боссов или Банд.');
+  rule('Один из двух бонусов — увеличение максимума энергии или дополнительные салаги за ценные слухи о салагах в каждом городе.');
+ }else if(fixed){
+  if(fixed===3)rule('Увеличение лимита токенов для одной из трёх ям — Хомячьей, Боссов или Банд.');
+  rule('Увеличение максимума энергии.');
+  rule('Дополнительные салаги за ценные слухи о салагах в каждом городе.');
+ }
+ text.append(rules);
+ if(full){
+  if(fixed&&!tier)text.append(el('small',tr('Тир бонусов по иконке определить нельзя.')));
+  text.append(el('small',tr('Активируй бизнес в Бизнес-центре. Бонусы можно менять в Центре Перестройки.')));
+  if(fixed)text.append(el('small',tr('При замене гарантированного бонуса сохраняется один из его допустимых вариантов.')));
+ }
+ return text;
+}
+function appendPrizes(row,items,full=false){
+ for(const item of items){
+  row.append(picture(item));
+  const description=describeBusiness(item,full);
+  if(description)row.append(description);
+ }
+}
 function weeklyIndex(district,board){
  // The public boards do not provide player IDs. Only link unique exact names, before search/pagination.
  const index=new Map(),seen=new Set();
@@ -214,7 +266,7 @@ function awardsAt(tiers,row){
  return matched;
 }
 function picture(item){
- const [display,path]=item.icon?[tr('Бизнес'),'items/item_bsn_tier3_'+item.icon+'_icon'+(item.icon.includes('_fix')?'':'_v1')+'.png']:
+ const [display,path]=item.icon?[tr('Синдикат Возможностей'),'items/item_bsn_tier3_'+item.icon+'_icon'+(item.icon.includes('_fix')?'':'_v1')+'.png']:
   Object.hasOwn(catalog,item.id)?catalog[item.id]:[item.id,null];
  const name=grade(item)?display+' · '+grade(item):display;
  const wrap=el('span',null,'item');
@@ -232,12 +284,13 @@ function picture(item){
  if(detail)wrap.append(el('b',detail,item.count==null?'chance':'quantity'));
  return wrap;
 }
-function prizeGroups(tier){
+function prizeGroups(tier,full=false){
  const box=el('div',null,'breakdown');
  for(const [key,title] of Object.entries(groups)){
   if(!tier[key]?.length)continue;
   const row=el('div',null,'prize-group');
-  row.append(el('strong',tr(title)),...tier[key].map(picture));
+  row.append(el('strong',tr(title)));
+  appendPrizes(row,tier[key],full);
   box.append(row);
  }
  return box;
@@ -265,7 +318,7 @@ function prizeCell(tiers,placement){
  if(items.length>1)btn.append(el('span','+'+(items.length-1),'extra'));
  btn.onclick=()=>{
   const dialog=$('prize-dialog');
-  $('contents').replaceChildren(...tiers.flatMap(t=>[el('strong',tierLabel(t),'condition'),prizeGroups(t)]));
+  $('contents').replaceChildren(...tiers.flatMap(t=>[el('strong',tierLabel(t),'condition'),prizeGroups(t,true)]));
   if(context)$('contents').prepend(el('div',context,'reward-context'));
   if(tiers.some(t=>t.screen))$('contents').append(el('small',tr('Шкала по скриншоту игры · неделя 1'),'reward-source'));
   dialog.showModal();
@@ -286,7 +339,8 @@ function businessGuide(tiers,source=mode){
   const items=tier.personal?.filter(business);
   if(!items?.length)continue;
   const row=el('div',null,'business-row');
-  row.append(el('strong',tierLabel(tier)),...items.map(picture));
+  row.append(el('strong',tierLabel(tier)));
+  appendPrizes(row,items);
   list.append(row);
  }
  if(!list.childElementCount)return;
