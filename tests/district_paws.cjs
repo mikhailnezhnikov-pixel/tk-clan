@@ -23,7 +23,7 @@ playerDocument.playerFactions.push({id:'pit_helper',power:80000000},{id:'crypto'
 const boosted=rec();
 console.log('Sample only, before / with helpers',base,boosted);
 assert.equal(route.models().gang.profile.powers[0],150000000);
-assert.equal(route.models().boss.profile.powers[0],465000000);
+assert.equal(route.models().boss.profile.powers[0],885000000);
 assert.equal(route.models().normal.profile.powers[0],150000000);
 assert.ok(boosted.gang[0]>=150);
 for(const k of ['normal','boss','gang']){
@@ -35,11 +35,11 @@ for(const k of ['normal','boss','gang']){
     assert(!costs.slice(l+1).some(c=>c<=budget));
   });
 }
-const p=route.districtModel('normal',{powers:[144500000]},160,{cap:5,skills:null},version);
+const p=route.districtModel('normal',{powers:[144500000]},{cap:5,skills:null},version);
 assert(Math.abs(p.costs[151]-1/31)<1e-10);
-const nonVip=route.districtModel('normal',{powers:[144500000]},160,{cap:3,skills:null},version);
+const nonVip=route.districtModel('normal',{powers:[144500000]},{cap:3,skills:null},version);
 assert(Math.abs(nonVip.costs[151]-1/7)<1e-10);
-const saved=route.districtModel('normal',{powers:[144500000]},160,{cap:3,skills:{save:.1,replenish:0}},version);
+const saved=route.districtModel('normal',{powers:[144500000]},{cap:3,skills:{save:.1,replenish:0}},version);
 assert(saved.costs[151]<nonVip.costs[151]);
 const equal={powers:Array(8).fill(144500000),tie:8*144500000};
 assert(Math.abs(route.districtOdds('gang',equal,144500000,version)-.5)<1e-8);
@@ -68,7 +68,7 @@ assert.equal(route.models().boss.profile.powers[0],1156000000);
 assert.ok(Math.abs(route.models().boss.costs[151]-1/31)<1e-9);
 route.rememberDistrictPreview(state,{playerFactions:playerDocument.playerFactions});
 rec();
-assert.equal(route.models().boss.profile.powers[0],465000000);
+assert.equal(route.models().boss.profile.powers[0],885000000);
 route.rememberDistrictPreview(state,body);
 rec();
 assert.equal(route.models().gang.profile.powers[0],144500000);
@@ -85,3 +85,58 @@ const calculated=route.districtProfiles([...rows,{id:'idol',power:10000000}],{},
 assert.equal(calculated.normal.powers.length,8);
 assert.ok(calculated.normal.powers.every(p=>p===65000000));
 console.log('Personal district powers, VIP, support, 4:4, paw thresholds and isolation OK');
+
+// A training centre caps the selector, not combat potential. Test the same
+// starting setting on two accounts, and start settings on the same roster.
+playerDocument.player.id=44;
+playerDocument.player.vip_status_applied=true;
+playerDocument.playerFactions=names.map(id=>({id,power:78000000})).concat([
+  {id:'pit_helper',power:100000000},{id:'crypto',power:40000000},{id:'idol',power:20000000},
+  {id:'lap_helper',power:900000000}]);
+for(const k of ['normal','boss','gang'])playerDocument[k]={min_pit_level:150};
+const high=route.districtAdvice('fixture|44',{normal:151,boss:151,gang:151});
+console.log('With start selector limited to 151',high);
+assert.ok(high.normal[0]>=160);
+assert.ok(high.boss[2]>151);
+assert.ok(high.gang[0]>151);
+assert.equal(route.models().boss.profile.powers[0],8*78000000+5*160000000);
+assert.equal(route.models().normal.profile.powers[0],78000000+160000000);
+assert.equal(route.models().gang.profile.powers[0],78000000+160000000);
+assert.match(route.districtCard('fixture|44',{id:2,pit:'boss',qty:25,round:150,start:0}),/макс. старт 151/);
+assert.match(route.districtCard('fixture|44',{id:2,pit:'boss',qty:25,round:150,start:0}),/поддержка ×5/);
+assert.deepEqual(high,route.districtAdvice('fixture|44',{normal:160,boss:162,gang:159}));
+delete playerDocument.normal.min_pit_level;
+assert.deepEqual(high,route.districtAdvice('fixture|44',{}));
+const live=route.districtProfiles(playerDocument.playerFactions,{boss:{value:{power:1438465070,winrate:0},
+  state:{enemy_power:1828000000}}},state,null);
+assert.equal(live.boss.powers[0],1438465070);
+assert.equal(live.boss.bonus,undefined);
+const emptySupports=route.districtProfiles(playerDocument.playerFactions,{normal:{value:{player_subfactions:[]}}},state,null);
+assert.equal(emptySupports.normal.powers[0],78000000);
+const mixed=route.districtProfiles(rows,{normal:{value:{power:83000000,winrate:32,enemy_power:102000000},
+  state:{active_enemy_faction:'blue'},opponents:{brown:{value:{power:73000000}}}}},state,rules);
+assert.deepEqual(Array.from(mixed.normal.powers),[83000000,73000000,...Array(6).fill(55000000)]);
+playerDocument.player.id=45;
+playerDocument.playerFactions=names.map(id=>({id,power:19000000}));
+const weak=route.districtAdvice('fixture|45',{normal:151,boss:151,gang:151});
+assert.ok(Object.values(weak).every(levels=>levels[2]<151));
+console.log('Player-specific ratings, selector independence, boss x5, mixed previews OK');
+
+playerDocument.player.id=42;
+route.rememberDistrictPreview(state,{player:playerDocument.player,playerFactions:playerDocument.playerFactions});
+route.rememberDistrictPreview(state,{playerFactions:[{id:'pit_helper',power:120000000}]});
+rec();
+assert.equal(route.models().boss.profile.powers[0],8*19000000+5*120000000);
+route.rememberDistrictPreview(state,{pit2:{level:150,is_finish:false},pit2_preview:{power:1156000000}});
+rec();
+assert.equal(route.models().boss.profile.powers[0],1156000000);
+route.rememberDistrictPreview(state,{playerFactions:[{id:'pit_helper',power:130000000}]});
+rec();
+assert.equal(route.models().boss.profile.powers[0],8*19000000+5*130000000);
+for(const [enemy,power] of [['blue',161000000],['red',165000000]]){
+  route.rememberDistrictPreview(state,{pit:{is_finish:false,level:151,active_enemy_faction:enemy},
+    pit_preview:{power,enemy_power:152500000}});
+}
+rec();
+assert.deepEqual(Array.from(route.models().normal.profile.powers),[161000000,165000000]);
+console.log('Partial support updates and per-enemy previews OK');
