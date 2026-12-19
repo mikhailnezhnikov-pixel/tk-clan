@@ -151,16 +151,16 @@
     .start-step-visual img{display:block;width:68px;height:68px;object-fit:contain;object-position:center;filter:drop-shadow(0 8px 14px rgba(0,0,0,.34))}
     .start-step-visual-pair{gap:4px}
     .start-step-visual-pair img{width:58px;height:58px}
-    .start-step-visual-cluster{display:grid;grid-template-columns:repeat(5,34px);gap:3px;min-height:72px}
-    .start-step-visual-cluster img{width:34px;height:34px}
+    .start-step-visual-cluster{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;min-height:72px;width:100%;max-width:182px;min-width:0;margin-inline:auto;align-content:center;justify-items:center}
+    .start-step-visual-cluster img{width:100%;height:auto;max-width:34px;max-height:34px;aspect-ratio:1}
     @media(max-width:520px){
       .start-step{padding:15px 14px}
       .start-step-num{position:absolute;top:14px;left:14px;margin:0;z-index:2}
       .start-step-visual{min-height:92px;margin:0 0 8px;padding-top:4px}
       .start-step-visual img{width:82px;height:82px}
       .start-step-visual-pair img{width:70px;height:70px}
-      .start-step-visual-cluster{grid-template-columns:repeat(5,46px);gap:5px;min-height:92px}
-      .start-step-visual-cluster img{width:46px;height:46px}
+      .start-step-visual-cluster{max-width:250px;gap:5px;min-height:92px;margin-inline:auto}
+      .start-step-visual-cluster img{max-width:46px;max-height:46px}
       .start-step b,.start-step>span:not(.start-step-num){padding-left:0}
     }
 
@@ -305,8 +305,8 @@
     body.tk-treasure-map.tk-main-theme{
       background-image:
         linear-gradient(180deg,rgba(7,8,11,.36),rgba(7,8,11,.52) 63%,rgba(7,8,11,.77) 100%),
-        url("../assets/home/top-king-clan-hero-approved.jpg"),
-        url("../assets/home/top-king-clan-hero-approved.jpg")!important;
+        url("../assets/home/top-king-clan-bg-v2.jpg"),
+        url("../assets/home/top-king-clan-bg-v2.jpg")!important;
     }
     .book-reader{margin:0 0 42px}
     .book-toolbar,.book-footer-nav{
@@ -340,7 +340,7 @@
       border-radius:18px;
       background:
         linear-gradient(90deg,rgba(9,12,17,.95) 0%,rgba(9,12,17,.78) 39%,rgba(9,12,17,.16) 100%),
-        url("../assets/home/top-king-clan-hero-approved.jpg") center 35% / cover no-repeat;
+        url("../assets/home/top-king-clan-bg-v2.jpg") center 35% / cover no-repeat;
     }
     @media(max-width:680px){
       .book-page>.hero{
@@ -348,7 +348,7 @@
         padding:145px 18px 22px;
         background:
           linear-gradient(180deg,rgba(9,12,17,.12) 0%,rgba(9,12,17,.56) 42%,rgba(9,12,17,.96) 90%),
-          url("../assets/home/top-king-clan-hero-approved.jpg") 58% center / cover no-repeat;
+          url("../assets/home/top-king-clan-bg-v2.jpg") 58% center / cover no-repeat;
       }
     }
     .book-sheet-head{
