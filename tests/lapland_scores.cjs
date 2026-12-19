@@ -74,8 +74,8 @@ const rate=vm.runInNewContext(pacing+'\n({turn:gameApiFairSlot,penalty:gameApiFa
 (async()=>{
  const times=[];
  for(let i=0;i<45;i++){await rate.turn();times.push(time)}
- assert(times.slice(1).every((v,i)=>v-times[i]===1500));
- assert.equal(times[9]-times[0],13500);
+ assert(times.slice(1).every((v,i)=>v-times[i]===1000));
+ assert.equal(times[9]-times[0],9000);
  cooldown=30000;
  await assert.rejects(rate.turn(),e=>e.httpStatus===429);
  rate.penalty();
@@ -83,5 +83,5 @@ const rate=vm.runInNewContext(pacing+'\n({turn:gameApiFairSlot,penalty:gameApiFa
  const prior=time;
  await rate.turn();
  assert(time-prior>=30000);
- console.log('45 simulated fair rerolls, 1500 ms spacing and 429 backoff OK');
+ console.log('45 simulated fair rerolls, 1000 ms spacing and 429 backoff OK');
 })().catch(err=>{console.error(err);process.exitCode=1});
