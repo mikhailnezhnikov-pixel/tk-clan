@@ -310,10 +310,17 @@
       const p=d?.plan;
       if(!p){clearWeekPlan();$('dc-plan-status').textContent='План ещё не опубликован.';return;}
       if(p.schema_version!==1||!Array.isArray(p.groups)||!Array.isArray(p.pending))throw Error('invalid plan');
-      if(weekPlan&&JSON.stringify(weekPlan)===JSON.stringify(p))return;
+      if(!(p.starts_at<=Date.now()/1000&&Date.now()/1000<p.ends_at)){
+        clearWeekPlan();$('dc-plan-status').textContent='План на текущую неделю ещё не опубликован.';return;
+      }
+      for(const group of p.groups){
+        if(group.id==='city_name_moscow_04')group.title='Москва — Гаражный кооператив';
+        if(group.id==='city_name_moscow_02')group.title='Москва — Тихие дворы';
+      }
+      if(weekPlan&&weekPlan.viewer===d.viewer_nickname&&JSON.stringify(weekPlan)===JSON.stringify(p))return;
       const previous=weekPlan,select=$('dc-plan-day'),selected=select.value;
       const playerSelect=$('dc-plan-player'),chosen=playerSelect.value;
-      weekPlan=p;if(data)renderClan();
+      Object.defineProperty(p,'viewer',{value:d.viewer_nickname});weekPlan=p;if(data)renderClan();
       const dayNow=Math.max(1,Math.min(7,Math.floor((Date.now()/1000-p.starts_at)/86400)+1));
       select.replaceChildren(new Option('Вся неделя','0'),...Array.from({length:7},(_,i)=>new Option('День '+(i+1)+' · '+planDate(p.starts_at+i*86400)+'–'+planDate(p.starts_at+(i+1)*86400),String(i+1))));
       select.value=previous&&previous.starts_at===p.starts_at&&selected!==''?selected:String(dayNow);
@@ -325,14 +332,14 @@
         }
         playerSelect.append(group);
       }
-      const wanted=previous?chosen:d.viewer_nickname;
+      const wanted=previous?.starts_at===p.starts_at&&previous.viewer===d.viewer_nickname?chosen:d.viewer_nickname;
       if(wanted&&[...playerSelect.options].some(option=>option.value===wanted))playerSelect.value=wanted;
       const assigned=p.groups.reduce((sum,g)=>sum+g.players.length,0),ended=Date.now()/1000>=p.ends_at;
       $('dc-plan-status').textContent=(ended?'Архив · ':'')+planDate(p.starts_at)+'–'+planDate(p.ends_at)+' · '+assigned+'/'+p.total_members+' игроков · игровой день с 21:00 (Якутск)';
       renderPlanSummary();renderRatStatus(lower($('dc-rat-search').value).trim());
       $('dc-plan-pending').textContent=p.pending.length?'Ожидаем данные: '+p.pending.join(', '):'Все игроки распределены.';
       renderWeekPlan();
-    }catch(error){if(active&&epoch===generation){if(error?.status===401||error?.status===403)clearWeekPlan();$('dc-plan-status').textContent=weekPlan?'Обновить план не удалось; показана предыдущая версия.':'План пока недоступен.';}}
+    }catch(error){if(active&&epoch===generation){if(error?.status===401||error?.status===403||Date.now()/1000>=weekPlan?.ends_at)clearWeekPlan();$('dc-plan-status').textContent=weekPlan?'Обновить план не удалось; показана предыдущая версия.':'План пока недоступен.';}}
   }
   function clearWeekPlan(){const hadPlan=!!weekPlan;weekPlan=null;if(hadPlan&&data&&active)renderClan();$('dc-plan-rows')?.replaceChildren();$('dc-plan-summary')?.replaceChildren();$('dc-rat-list')?.replaceChildren();if($('dc-plan-pending'))$('dc-plan-pending').textContent='';$('dc-plan-personal')?.replaceChildren();$('dc-plan-player')?.replaceChildren();if($('dc-plan-status'))$('dc-plan-status').textContent='Загрузка…';}
   async function renderCapacity(epoch){

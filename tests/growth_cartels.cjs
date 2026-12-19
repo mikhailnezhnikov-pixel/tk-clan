@@ -44,7 +44,7 @@ function environment({kind='general',rows,rate=false,missing=false,series=false,
    assert.equal(new Set(factions.slice(0,7)).size,7);
  }else assert.equal(new Set(factions.slice(0,8)).size,8);
  assert.equal(reads.length,({partial:7,missing:8,catalog:8})[setting]||0);
- assert.equal(e.waits.filter(n=>n===1000).length,reads.length);
+ assert.equal(e.waits.filter(n=>[300,350,1000].includes(n)).length,0);
  if(reads.length)assert.equal(e.calls.findIndex(r=>r[0].endsWith('/lvlUp')),reads.length);
  console.log(kind,setting,'OK');
  }
