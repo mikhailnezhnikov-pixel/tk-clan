@@ -42,13 +42,20 @@ async function test(general,percent=100,mode='ok'){
   const rows=[row('other',10,50000,1,1),row('A',20,90,90,18),row('B',54,80,40,4)]
   if(mode==='small')for(const r of rows)r.levelUpOptions=[]
   if(mode==='foreign')for(const r of rows)r.nextLevelUp.costs.items.push({id:'cur_prem',quantity:1})
-  const state={[key]:rows},writes=[],errors=[];
+  const previews=new Map(rows.map(r=>[r.hamster_id,r.levelUpOptions]))
+  if(mode==='partial')for(const r of rows)delete r.levelUpOptions
+  const state={[key]:rows},writes=[],errors=[],messages=[],reads=[];
   const ctx={lapland:true,busy:false,growthBusy:false,requireLicense:()=>true,moduleMutationBusy:()=>false,render(){},panel:()=>null,
     growthArray:(k,s)=>s[k]||[],growthCartel:r=>r.faction_id,growthResource:k=>wallet[k],growthCheckpoint:async()=>{},
     session:()=>({key:'fixture',verify(){}}),account:'fixture',now:()=>1,eventStart:0,eventEnd:2,growthState:state,
     GROWTH_ACTION_SAFETY:10,need:b=>assert(b),growthDisplayName:String,window:{confirm:()=>true},growthLoadLive:async()=>state,
-    growthRefreshEntity:async id=>rows.find(r=>r.hamster_id===id),growthCostSnapshot:()=>({}),growthApplyCostFallback(){},
-    hkRunner:{running:true,start(){},finish(){},fail(msg){errors.push(msg)},setStep(){}},
+    growthRefreshEntity:async id=>{
+      reads.push(id)
+      const r=rows.find(r=>r.hamster_id===id)
+      if(mode==='partial')r.levelUpOptions=previews.get(id)
+      return r
+    },growthCostSnapshot:()=>({}),growthApplyCostFallback(){},
+    hkRunner:{running:true,start(){},finish(msg){messages.push(msg)},fail(msg){errors.push(msg)},setStep(){}},
     growthFindNamed:(d,k)=>d[k][0],growthMergeMutation:()=>state,apiJson:async(url,verb,body,safe,retry,ms,reason,verify)=>{
       if(mode==='drain')wallet.item_event_nyear_cur_lapnut=0
       await verify();assert.equal(url,'/player/hamster/lvlUp');assert.equal(retry,0)
@@ -60,11 +67,15 @@ async function test(general,percent=100,mode='ok'){
   const run=vm.runInNewContext(helpers+upgrade+'\nlapUpgrade',ctx)
   await run(general,percent)
   assert.equal(!!errors.length,['drain','wrong'].includes(mode),errors.join())
+  if(mode==='partial')assert.deepEqual(reads,['A','B'])
+  if(mode==='small')assert.match(messages[0],/не вернула вариант/)
+  if(mode==='foreign')assert.match(messages[0],/не подтверждены/)
+  if(percent===39)assert.match(messages[0],/не хватает/)
   assert.deepEqual(writes,percent<40||['small','foreign','drain'].includes(mode)?[]:[['B',10]])
 }
 ;(async()=>{
   for(const g of [false,true]){
-    for(const mode of ['ok','small','drain','wrong','foreign'])await test(g,100,mode)
+    for(const mode of ['ok','small','drain','wrong','foreign','partial'])await test(g,100,mode)
     await test(g,39)
   }
   console.log('Lapland thresholds, score table, x10 efficiency, balances and receipt guards OK')
