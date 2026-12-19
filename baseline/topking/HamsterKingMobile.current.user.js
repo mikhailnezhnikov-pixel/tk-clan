@@ -3649,7 +3649,7 @@ input,select,button{font:inherit}.hk-grid input,.hk-grid select,~94 select{~09;~
 #hk-route .hk-entry-plan{display:grid;gap:7px;min-width:0;padding:11px 9px;border-radius:12px;border:1px solid #485870;background:#101b29;color:#e8eff9;font:13px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 #hk-route .hk-entry-plan .ok{color:#86e6bb}
 #hk-route .hk-entry-plan .short{color:#ffb5a5}
-#hk-route .hk-entry-plan table{width:100%;border-collapse:collapse;font:inherit;font-size:12px;text-align:right}
+#hk-route .hk-entry-plan table{width:100%;border-collapse:collapse;color:inherit;font:inherit;font-size:12px;text-align:right}
 #hk-route .hk-entry-plan :is(th,td){text-align:right;padding:5px 1px;border-bottom:1px solid #ffffff19}
 #hk-route .hk-entry-plan th:first-child{text-align:left}
 #hk-route .hk-entry-plan thead th{color:#b4c6de;font-size:11px;font-weight:600}
