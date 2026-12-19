@@ -276,12 +276,84 @@
     }catch(error){if(active&&epoch===generation){if(error?.status===401||error?.status===403||Date.now()/1000>=weekPlan?.ends_at)clearWeekPlan();$('dc-plan-status').textContent=weekPlan?'Обновить план не удалось; показана предыдущая версия.':'План пока недоступен.';}}
   }
   function clearWeekPlan(){const hadPlan=!!weekPlan;weekPlan=null;if(hadPlan&&data&&active)renderClan();$('dc-plan-rows')?.replaceChildren();$('dc-plan-summary')?.replaceChildren();$('dc-rat-list')?.replaceChildren();if($('dc-plan-pending'))$('dc-plan-pending').textContent='';$('dc-plan-personal')?.replaceChildren();$('dc-plan-player')?.replaceChildren();if($('dc-plan-status'))$('dc-plan-status').textContent='Загрузка…';}
+  const usageLabels={inactive:'Более 7 дней',unseen:'Нет запусков',unknown:'Профиль не найден',week:'1–7 дней назад',today:'За 24 часа'};
+  function showUsage(d,list){
+    const controls=$('dc-hk-controls'),select=$('dc-hk-filter'),search=$('dc-hk-search');
+    controls.hidden=false;
+    const rows=[...d.rows].sort((a,b)=>Object.keys(usageLabels).indexOf(a.usage)-Object.keys(usageLabels).indexOf(b.usage)
+      ||Number(a.fresh)-Number(b.fresh)||(a.hk_at||0)-(b.hk_at||0)||a.nickname.localeCompare(b.nickname,'ru'));
+    const filters=[
+      ['all','Весь состав',()=>true],
+      ['inactive','Более 7 дней без HK',r=>r.usage==='inactive'],
+      ['unseen','Нет запусков по привязке',r=>r.usage==='unseen'],
+      ['unknown','Профиль не найден',r=>r.usage==='unknown'],
+      ['week','HK от 1 до 7 дней назад',r=>r.usage==='week'],
+      ['today','HK за 24 часа',r=>r.usage==='today'],
+      ['gap','HK за сутки, проходки не обновились',r=>r.usage==='today'&&!r.fresh],
+      ['missing','Нет свежих проходок',r=>!r.fresh],
+      ['stock','Нет свежих жетонов',r=>!r.entry_tokens_fresh],
+      ['unlinked','HK без привязки ЛК',r=>r.linked===false]
+    ];
+    const previous=select.value;
+    select.replaceChildren();
+    for(const [key,name,test] of filters)select.add(new Option(name+' · '+rows.filter(test).length,key));
+    select.value=previous||'all';
+    const stats=$('dc-capacity-status');
+    stats.textContent='Состав на '+planHour(d.roster_at)+' · '+rows.length+' игроков'+
+      (d.as_of-d.roster_at>86400?' · состав старше суток':'')+' · время по Якутску';
+    const summary=$('dc-hk-summary');
+    summary.replaceChildren();
+    for(const [key,label,count] of [['today','HK за сутки',rows.filter(r=>r.usage==='today').length],
+      ['week','HK за 7 дней',rows.filter(r=>r.usage==='today'||r.usage==='week').length],
+      ['fresh','Проходки за сутки',d.fresh],['stock','Жетоны за сутки',d.entry_tokens_fresh]]){
+      const metric=text('div','','dc-hk-metric');
+      metric.append(text('b',score(count)+' / '+rows.length),text('small',label));summary.append(metric);
+    }
+    function draw(){
+      const test=filters.find(([key])=>key===select.value)?.[2]||filters[0][2];
+      const q=lower(search.value).trim();
+      const matches=rows.filter(r=>test(r)&&lower(r.nickname).includes(q));
+      $('dc-hk-count').textContent='Показано '+matches.length+' из '+rows.length;
+      list.replaceChildren();
+      if(!matches.length){list.append(text('p','Нет игроков с такими условиями.','dc-note'));return;}
+      const t=text('table','','dc-table dc-capacity-table dc-hk-table'),h=t.createTHead().insertRow(),body=t.createTBody();
+      const labels=['Игрок','Связь с HK','Проходки','Жетоны входа','Обычная','Боссов','Банд','Архив'];
+      for(const label of labels){const th=text('th',label);th.scope='col';h.append(th);}
+      function add(tr,value,note,state=''){
+        const td=tr.insertCell();td.className='dc-capacity-cell';td.dataset.label=labels[td.cellIndex];
+        td.append(text('b',value,state));if(note)td.append(text('small',note));
+      }
+      for(const r of matches){
+        const tr=body.insertRow(),seen=r.hk_at?planHour(r.hk_at):'';
+        add(tr,r.nickname,r.profile_match?(r.linked?'ЛК привязан':'Без привязки ЛК'):r.linked?'По тегу ЛК':'ID не сопоставлен');
+        add(tr,usageLabels[r.usage],seen+(r.hk_version?' · v'+r.hk_version:''),'dc-hk-'+r.usage);
+        add(tr,r.fresh?'За 24 часа':r.observed_at?'Устарели':'Нет отчёта',r.observed_at?planHour(r.observed_at):'',
+          r.fresh?'dc-hk-today':'dc-hk-week');
+        add(tr,score(r.entry_tokens),r.entry_tokens_at?planHour(r.entry_tokens_at)+(r.entry_tokens_fresh?'':' · устарело'):'Нет данных');
+        for(let i=0;i<3;i++){
+          const row=r.rows?.[i];
+          add(tr,row?score(row[0])+' / '+score(row[1]):'—',row?'MAX '+score(row[2]):'');
+        }
+        add(tr,r.baseline?.values?.map(score).join(' / ')||'—',r.baseline?'Из списка':'');
+      }
+      list.append(t);
+    }
+    select.onchange=search.oninput=draw;draw();
+  }
+  function clearUsage(){
+    if(!$('dc-hk-controls'))return;
+    $('dc-hk-controls').hidden=true;$('dc-hk-summary').replaceChildren();$('dc-hk-count').textContent='';
+    $('dc-hk-filter').onchange=$('dc-hk-search').oninput=null;
+    $('dc-hk-filter').replaceChildren();$('dc-hk-search').value='';
+  }
   async function renderCapacity(epoch){
     if(!canCapacity||!$('dc-capacity'))return;
     try{
       const d=await request('/pit-capacity');if(!active||!canCapacity||epoch!==generation)return;
       if(!Array.isArray(d.rows))throw Error('invalid capacity');
       const list=$('dc-capacity-list');list.replaceChildren();
+      if(d.roster_at){showUsage(d,list);return;}
+      clearUsage();
       const stocks=Number.isSafeInteger(d.entry_tokens_fresh)?' · свежие запасы жетонов '+score(d.entry_tokens_fresh)+' / '+score(d.eligible):'';
       $('dc-capacity-status').textContent='Проходки '+score(d.received)+' / '+score(d.eligible)+' связанных лицензий · свежие '+score(d.fresh)+stocks+' · участников '+score(d.members_total)+(d.baseline_count!=null?' · старая таблица: '+score(d.baseline_count)+' (сопоставлено '+score(d.baseline_matched)+')':'');
       const t=text('table','','dc-table dc-capacity-table'),h=document.createElement('thead'),hr=document.createElement('tr');
@@ -298,7 +370,7 @@
         const old=r.baseline;const historical=text('td','','dc-capacity-history');historical.append(text('b',Array.isArray(old?.values)?old.values.map(score).join(' / '):'—'));if(old)historical.append(text('small','Старая таблица'+(r.unmatched?' · не сопоставлен':'')));tr.append(historical);
         const stamp=r.observed_at?new Date(r.observed_at*1000).toLocaleString('ru-RU',{timeZone:'Asia/Yakutsk',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'Нет свежего отчёта';tr.append(text('td',stamp+(r.observed_at&&!r.fresh?' · устарело':'')));body.append(tr);}
       t.append(body);list.append(t);
-    }catch(_){if(active&&canCapacity&&epoch===generation)$('dc-capacity-status').textContent='Не удалось обновить данные заходов.';}
+    }catch(_){if(active&&canCapacity&&epoch===generation){clearCapacity();$('dc-capacity-status').textContent='Не удалось обновить статистику HK.';}}
   }
   async function refresh(){
     if(!active||busy||document.hidden||!request)return;busy=true;const epoch=generation;const capacityTask=archived?null:renderCapacity(epoch),planTask=archived?null:loadWeekPlan(epoch),strategyTask=window.hkDistrictStrategy?.refresh();$('dc-refresh').disabled=true;
@@ -356,7 +428,7 @@
     generation++;window.hkDistrictStrategy?.select(false,null);window.hkDistrictStrategy?.clear();request=fn;canCapacity=!!manage;clearCapacity();clearWeekPlan();document.querySelector('[data-dc-tab=limits]').hidden=!canCapacity;active=true;selectDistrictTab(section||'plan');clearTimeout(timer);void refresh();
     scheduleRefresh();
   }
-  function clearCapacity(){ $('dc-capacity-list')?.replaceChildren();if($('dc-capacity-status'))$('dc-capacity-status').textContent='Загрузка…'; }
+  function clearCapacity(){ clearUsage();$('dc-capacity-list')?.replaceChildren();if($('dc-capacity-status'))$('dc-capacity-status').textContent='Загрузка…'; }
   function clearTeams(){
     data=null;lastTeams.clear();openClanIds.clear();
     for(const id of ['dc-tk-list','dc-tk-stats','dc-tk-note'])$(id)?.replaceChildren();

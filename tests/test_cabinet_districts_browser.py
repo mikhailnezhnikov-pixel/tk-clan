@@ -66,6 +66,37 @@ class CabinetDistrictBrowserTest(unittest.TestCase):
             p.evaluate("hkDistrictCabinet.close()")
             self.assertTrue(p.locator("#dc-capacity").is_hidden())
             self.assertEqual(p.locator("#dc-capacity-list").inner_text(),"")
+            p.evaluate("""() => hkDistrictCabinet.open(async route=>{
+                if(route!=='/pit-capacity')throw Error('unused');
+                const base={hk_at:1796650000,hk_version:'1.2.3',profile_match:true,linked:true};
+                return {roster_at:1796650000,as_of:1796650001,fresh:1,entry_tokens_fresh:1,rows:[
+                  {...base,nickname:'Игрок 1',usage:'today',linked:false},
+                  {...base,nickname:'Игрок 2',usage:'today',fresh:true,entry_tokens:0,entry_tokens_fresh:true,entry_tokens_at:1796650000},
+                  {...base,nickname:'Игрок 3',usage:'inactive'},
+                  {nickname:'Игрок 4',usage:'unknown'},
+                  {nickname:'Игрок 5',usage:'unseen',linked:true}
+                ]};
+            },true)""")
+            p.wait_for_selector('#dc-hk-filter option',state='attached')
+            p.locator('[data-dc-tab=limits]').click()
+            table=p.locator('#dc-capacity-list')
+            self.assertEqual(table.locator('tbody tr').count(),5)
+            self.assertIn('2 / 5',p.locator('#dc-hk-summary').inner_text())
+            self.assertTrue(table.evaluate('n=>n.scrollWidth<=n.clientWidth'))
+            for key,number in [('gap',1),('unknown',4),('inactive',3),('unseen',5),('unlinked',1)]:
+                p.select_option('#dc-hk-filter',key)
+                self.assertEqual(table.locator('tbody tr').count(),1)
+                self.assertIn('Игрок '+str(number),table.inner_text())
+            p.select_option('#dc-hk-filter','today')
+            p.fill('#dc-hk-search','игрок 2')
+            self.assertEqual(table.locator('tbody tr').count(),1)
+            self.assertEqual(table.locator('tbody td').nth(3).locator('b').inner_text(),'0')
+            p.set_viewport_size({'width':1240,'height':820})
+            self.assertTrue(table.evaluate('n=>n.scrollWidth<=n.clientWidth'))
+            p.evaluate('hkDistrictCabinet.close()')
+            self.assertEqual(p.locator('#dc-hk-search').input_value(),'')
+            self.assertEqual(p.locator('#dc-hk-summary').inner_text(),'')
+            self.assertEqual(table.inner_text(),'')
             b.close()
 if __name__=="__main__":unittest.main()
 
@@ -88,6 +119,37 @@ class OverallDistrictBrowserTest(unittest.TestCase):
             self.assertEqual(p.locator('#dc-public-ranks').get_attribute('href'),'../districts/')
             p.evaluate("hkDistrictCabinet.open(async () => {throw Error()})")
             p.wait_for_url('https://cabinet.test/districts/?view=overall')
+            p.evaluate("""() => hkDistrictCabinet.open(async route=>{
+                if(route!=='/pit-capacity')throw Error('unused');
+                const base={hk_at:1796650000,hk_version:'1.2.3',profile_match:true,linked:true};
+                return {roster_at:1796650000,as_of:1796650001,fresh:1,entry_tokens_fresh:1,rows:[
+                  {...base,nickname:'Игрок 1',usage:'today',linked:false},
+                  {...base,nickname:'Игрок 2',usage:'today',fresh:true,entry_tokens:0,entry_tokens_fresh:true,entry_tokens_at:1796650000},
+                  {...base,nickname:'Игрок 3',usage:'inactive'},
+                  {nickname:'Игрок 4',usage:'unknown'},
+                  {nickname:'Игрок 5',usage:'unseen',linked:true}
+                ]};
+            },true)""")
+            p.wait_for_selector('#dc-hk-filter option',state='attached')
+            p.locator('[data-dc-tab=limits]').click()
+            table=p.locator('#dc-capacity-list')
+            self.assertEqual(table.locator('tbody tr').count(),5)
+            self.assertIn('2 / 5',p.locator('#dc-hk-summary').inner_text())
+            self.assertTrue(table.evaluate('n=>n.scrollWidth<=n.clientWidth'))
+            for key,number in [('gap',1),('unknown',4),('inactive',3),('unseen',5),('unlinked',1)]:
+                p.select_option('#dc-hk-filter',key)
+                self.assertEqual(table.locator('tbody tr').count(),1)
+                self.assertIn('Игрок '+str(number),table.inner_text())
+            p.select_option('#dc-hk-filter','today')
+            p.fill('#dc-hk-search','игрок 2')
+            self.assertEqual(table.locator('tbody tr').count(),1)
+            self.assertEqual(table.locator('tbody td').nth(3).locator('b').inner_text(),'0')
+            p.set_viewport_size({'width':1240,'height':820})
+            self.assertTrue(table.evaluate('n=>n.scrollWidth<=n.clientWidth'))
+            p.evaluate('hkDistrictCabinet.close()')
+            self.assertEqual(p.locator('#dc-hk-search').input_value(),'')
+            self.assertEqual(p.locator('#dc-hk-summary').inner_text(),'')
+            self.assertEqual(table.inner_text(),'')
             b.close()
 
     def test_previous_week_freezes_at_2115_yakutsk(self):
@@ -134,4 +196,35 @@ class OverallDistrictBrowserTest(unittest.TestCase):
             self.assertEqual(p.evaluate("reads"),3)
             p.clock.fast_forward(7*86400000)
             self.assertEqual(p.evaluate("reads"),4)
+            p.evaluate("""() => hkDistrictCabinet.open(async route=>{
+                if(route!=='/pit-capacity')throw Error('unused');
+                const base={hk_at:1796650000,hk_version:'1.2.3',profile_match:true,linked:true};
+                return {roster_at:1796650000,as_of:1796650001,fresh:1,entry_tokens_fresh:1,rows:[
+                  {...base,nickname:'Игрок 1',usage:'today',linked:false},
+                  {...base,nickname:'Игрок 2',usage:'today',fresh:true,entry_tokens:0,entry_tokens_fresh:true,entry_tokens_at:1796650000},
+                  {...base,nickname:'Игрок 3',usage:'inactive'},
+                  {nickname:'Игрок 4',usage:'unknown'},
+                  {nickname:'Игрок 5',usage:'unseen',linked:true}
+                ]};
+            },true)""")
+            p.wait_for_selector('#dc-hk-filter option',state='attached')
+            p.locator('[data-dc-tab=limits]').click()
+            table=p.locator('#dc-capacity-list')
+            self.assertEqual(table.locator('tbody tr').count(),5)
+            self.assertIn('2 / 5',p.locator('#dc-hk-summary').inner_text())
+            self.assertTrue(table.evaluate('n=>n.scrollWidth<=n.clientWidth'))
+            for key,number in [('gap',1),('unknown',4),('inactive',3),('unseen',5),('unlinked',1)]:
+                p.select_option('#dc-hk-filter',key)
+                self.assertEqual(table.locator('tbody tr').count(),1)
+                self.assertIn('Игрок '+str(number),table.inner_text())
+            p.select_option('#dc-hk-filter','today')
+            p.fill('#dc-hk-search','игрок 2')
+            self.assertEqual(table.locator('tbody tr').count(),1)
+            self.assertEqual(table.locator('tbody td').nth(3).locator('b').inner_text(),'0')
+            p.set_viewport_size({'width':1240,'height':820})
+            self.assertTrue(table.evaluate('n=>n.scrollWidth<=n.clientWidth'))
+            p.evaluate('hkDistrictCabinet.close()')
+            self.assertEqual(p.locator('#dc-hk-search').input_value(),'')
+            self.assertEqual(p.locator('#dc-hk-summary').inner_text(),'')
+            self.assertEqual(table.inner_text(),'')
             b.close()

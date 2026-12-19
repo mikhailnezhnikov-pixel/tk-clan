@@ -672,7 +672,7 @@
     #gifts .wg-figures b{font-size:20px;color:#f2d290}
     @media(max-width:680px){#gifts .wg-head{gap:4px}#gifts button,#gifts select{padding:8px;font-size:12px}#gifts h2{width:100%;font-size:21px}#gifts .wg-list li,#gifts summary{font-size:14px;grid-template-columns:20px 1fr auto;gap:5px}#gifts .wg-tag{font-size:12px}#gifts .wg-figures{gap:5px}#gifts .wg-figures div{padding:7px}#gifts .wg-day b{font-size:13px}}
 </style>
-<link rel="stylesheet" href="districts.css?v=20261219-3">
+<link rel="stylesheet" href="districts.css?v=20261219-4">
 <link rel="stylesheet" href="miniapp.css?v=20261207-1">
   <link rel="icon" type="image/png" href="../assets/brand/topking-clan-crest.png">
   <link rel="apple-touch-icon" href="../assets/brand/topking-clan-crest.png">
@@ -1086,7 +1086,7 @@
             <button type="button" data-dc-tab="strategy" aria-pressed="false">План перехода</button>
             <a id="dc-public-ranks" href="../districts/">Рейтинг округов ↗</a>
             <button type="button" data-dc-tab="rats" aria-pressed="false">Крысы</button>
-            <button type="button" data-dc-tab="limits" aria-pressed="false" hidden>Лимиты Ям</button>
+            <button type="button" data-dc-tab="limits" aria-pressed="false" hidden>Лимиты Ям и HK</button>
           </nav>
           <div id="dc-period" hidden>
             <div class="dc-tabs" role="group" aria-label="Неделя турнира">
@@ -1104,8 +1104,22 @@
             <p class="dc-note" id="dc-plan-pending"></p>
           </section>
           <section class="dc-clan" id="dc-capacity" data-dc-panel="limits" aria-label="Входы и жетоны Ям" hidden>
-            <h3>Бесплатные заходы и жетоны Ям — Top King</h3><p class="dc-note" id="dc-capacity-status">Загрузка…</p>
-            <div class="dc-scroll" id="dc-capacity-list"></div><p class="dc-note">Жетоны входа — общий запас из инвентаря для трёх Ям. Время снимков указано по Якутску. В колонках Ям показаны остаток, бесплатный лимит и открытый уровень MAX. «С перестановкой» содержит данные из старой таблицы ТК.</p>
+            <h3>Активность HK и лимиты Ям</h3>
+            <p class="dc-note" id="dc-capacity-status">Загрузка…</p>
+            <div id="dc-hk-summary"></div>
+            <div id="dc-hk-controls" hidden>
+              <div class="dc-controls">
+                <select id="dc-hk-filter" aria-label="Статус игрока"></select>
+                <input type="search" id="dc-hk-search" aria-label="Найти игрока" placeholder="Найти по нику" autocomplete="off">
+              </div>
+              <div class="dc-note" id="dc-hk-count" aria-live="polite"></div>
+              <details class="dc-note"><summary>Как читать статистику</summary>
+                <p>Связь с HK фиксируется при проверке лицензии. Проходки и жетоны обновляются отдельно. Скрипт может выходить на связь, даже если отчёт о Ямах не поступил.</p>
+                <p>«Нет запусков» означает, что по профилю ЛК с указанным тегом нет проверок HK. Если профиль не найден, активность неизвестна. Прочерк означает отсутствие данных.</p>
+              </details>
+            </div>
+            <div class="dc-scroll" id="dc-capacity-list"></div>
+            <p class="dc-note">В Ямах указаны остаток бесплатных входов, лимит и открытый уровень MAX. Жетоны общие для трёх Ям. В архиве сохранены лимиты из списка в порядке «Обычная / Боссов / Банд».</p>
           </section>
           <section class="dc-clan" data-dc-panel="rats" hidden>
             <h3>Охота на крыс</h3>
@@ -1262,7 +1276,7 @@
 
 <script src="district-strategy.js?v=20261219-3"></script>
 <script src="../assets/district-freshness.js?v=20261215-8"></script>
-<script src="districts.js?v=20261219-3"></script>
+<script src="districts.js?v=20261219-4"></script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="miniapp.js?v=20261207-1"></script>
 <script>

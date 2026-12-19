@@ -111,3 +111,35 @@
 #dc-public-ranks{display:inline-flex;align-items:center;color:#ffdc91;text-decoration:none;padding:8px 11px;border:1px solid #816438;border-radius:8px;font-weight:650}
 #dc-public-ranks:hover{background:#332818}
 .dc-strategy-card summary{color:#ebc57e;cursor:pointer;font-size:14px}
+
+/* Private HK activity and pit reports */
+#dc-hk-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#dc-hk-controls[hidden],#dc-hk-summary:empty{display:none}
+.dc-hk-metric{background:#101a25;border:1px solid #314151;border-radius:12px;padding:12px}
+.dc-hk-metric b,.dc-hk-metric small{display:block}
+.dc-hk-metric b{font-size:19px;color:#ffda8b;font-variant-numeric:tabular-nums}
+.dc-hk-metric small{margin-top:4px;color:#bcc8d6;font-size:12px}
+#dc-hk-filter{flex:1 1 270px;max-width:100%}
+#dc-hk-search{max-width:100%}
+#dc-hk-controls summary{cursor:pointer;color:#efce8b}
+.dc-hk-table{min-width:860px}
+.dc-hk-table th{position:sticky;top:0;background:#141d29;z-index:1}
+.dc-hk-table th:first-child,.dc-hk-table th:nth-child(2){width:18%}
+.dc-hk-table td{padding:10px 6px}
+.dc-hk-table tr:nth-child(even){background:#ffffff04}
+.dc-hk-today{color:#82e2bd}.dc-hk-week{color:#ffcf80}
+.dc-hk-inactive,.dc-hk-unseen{color:#ff9696}.dc-hk-unknown{color:#bbc6d6}
+@media(max-width:780px){
+  #dc-hk-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dc-hk-metric{padding:9px}
+  .dc-hk-table,.dc-hk-table tbody{display:block;min-width:0}
+  .dc-hk-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .dc-hk-table tr{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid #354354;border-radius:12px;margin:0 0 10px;padding:6px}
+  .dc-hk-table td,.dc-hk-table tr:last-child td{grid-column:span 3;padding:6px;border:none}
+  .dc-hk-table td::before{content:attr(data-label);display:block;font-size:11px;color:#9daec2;margin-bottom:3px}
+  .dc-hk-table td:first-child b{color:#ffe0a2}
+  .dc-hk-table td:nth-child(n+5){grid-column:span 2;border-top:1px solid #334154}
+  .dc-hk-table td:last-child{grid-column:1/-1}
+  .dc-hk-table td:last-child b,.dc-hk-table td:last-child::before{display:inline;margin-right:6px}
+  .dc-hk-table td:last-child small{display:none}
+}
