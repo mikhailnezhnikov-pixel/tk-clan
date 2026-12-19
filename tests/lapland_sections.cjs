@@ -68,21 +68,28 @@ const checkGraph=async()=>{
       regionId:'city_name_lapland_02',settings:{pitStartRound:11,bossPitStartRound:101},
       warPlan:{slotId:'event_regional_war_plan_slot',id:'test',nodes:[[node('pit',1,1),node('bossPit',2,1,[{index:3}])],[node('generalsPit',3,0)]]}
     }}
-    document.body.append(graph)
+    const wrapper=document.createElement('div')
+    wrapper.className='war-plan-page__content'
+    wrapper.innerHTML='<div class="war-plan-page__fringe"></div>'
+    wrapper.append(graph)
+    document.body.append(wrapper)
   })
   await p.waitForFunction(()=>document.querySelector('[data-node-index="2"][data-hk-lap-route=next]'))
   const graph=p.locator('.war-plan-page__graph')
   assert.equal(await graph.locator('[data-node-index="3"]').getAttribute('data-hk-lap-route'),'path')
   assert.equal(await graph.locator('[data-node-index="1"]').getAttribute('data-hk-lap-route'),null)
   assert.equal(await graph.locator('[data-node-index="2"]').evaluate(e=>getComputedStyle(e,'::after').pointerEvents),'none')
+  const fringe=p.locator('.war-plan-page__fringe')
   if(!done){
+    assert((await fringe.getAttribute('data-hk-lap-score')).includes('нет замеров'))
     assert((await graph.locator('[data-node-index="2"]').getAttribute('data-hk-lap-score')).includes('нет замеров'))
     return
   }
   const label=await graph.locator('[data-node-index="2"]').getAttribute('data-hk-lap-score')
   assert(label.replaceAll(/\s/g,'').includes('7570'),label)
+  assert((await fringe.getAttribute('data-hk-lap-score')).replace(/\s/g,'').includes('Итог≈8070'))
   await graph.evaluate(e=>{e.__reactFiber$test.memoizedProps.settings.bossPitStartRound=80})
-  await p.waitForFunction(()=>document.querySelector('[data-hk-lap-score]')?.dataset.hkLapScore.includes('нет замеров'))
+  await p.waitForFunction(()=>document.querySelector('.war-plan-graph__slot[data-hk-lap-score]')?.dataset.hkLapScore.includes('нет замеров'))
   await graph.evaluate(e=>{e.__reactFiber$test.memoizedProps.warPlan.slotId='regional_war_plan_slot'})
   await p.waitForFunction(()=>!document.querySelector('[data-hk-lap-route]'))
   await graph.evaluate(e=>e.remove())
@@ -99,7 +106,7 @@ const checkGraph=async()=>{
   console.log('Game graph and fight estimate by start round OK')
 }
 await checkGraph()
-await p.locator('.war-plan-page__graph').evaluate(e=>e.remove())
+await p.locator('.war-plan-page__content').evaluate(e=>e.remove())
 
 for(const name of ['remove','insert']){
   assert.deepEqual(await p.locator('#hk-'+name+'-tier option').evaluateAll(o=>o.map(x=>x.value)),['3'])
@@ -173,6 +180,17 @@ await tab('points')
 const values=await box.locator('.hk-lap-rates').innerText()
 
 assert(values.includes('378,5'),values)
+if(!await box.locator('[data-lap-help]').evaluate(e=>e.open))await box.locator('summary').click()
+await box.locator('[data-rate=rats]').fill('25')
+await box.locator('[data-predict]').click()
+await p.waitForFunction(()=>document.querySelector('#hk-lapland [data-refresh]:enabled'),null,{timeout:30000})
+for(const key of ['fight','path']){
+  await tab(key)
+  const totals=await box.locator('.hk-lap-personal b').allTextContents()
+  assert.deepEqual(totals.map(t=>t.replace(/\s/g,'')),['4300','+250','≈4550'])
+}
+await tab('points')
+console.log('Regional best scores combined with future fights in both sections OK')
 await checkGraph()
 assert.deepEqual(errors,[])
 assert(await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('hk-lapland-section:')&&localStorage.getItem(k)==='points')))
