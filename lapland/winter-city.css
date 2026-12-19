@@ -5,9 +5,9 @@ body.winter.tk-main-theme{
 }
 body.winter.tk-main-theme::before{
  content:"";display:block;position:fixed;inset:0;pointer-events:none;z-index:-1;
- background-image:linear-gradient(180deg,#09101b55 0%,transparent 20%,#0a142238 52%,#0a1422 100%),linear-gradient(90deg,#091421eb 0%,#0914218a 37%,transparent 78%),url("/lapland/lapland-night-v1.webp")!important;
- background-position:center top,center top,right top!important;
- background-size:100% 755px,100% 630px,max(1880px,100vw) auto!important;
+ background-image:linear-gradient(180deg,#09101b55 0%,transparent 24%,#0a142226 65%,#0a142255 100%),linear-gradient(90deg,#091421bf 0%,#09142173 38%,transparent 77%),url("/lapland/lapland-night-v1.webp")!important;
+ background-position:center,center,right center!important;
+ background-size:cover,cover,cover!important;
  background-repeat:no-repeat!important;
  background-attachment:scroll!important
 }
@@ -23,7 +23,7 @@ body.winter.tk-main-theme::before{
 .snow .lap-board,.snow .rules{background:#0d192bf7;border-color:#36556d}
 @media(min-width:701px) and (max-width:1080px){.snow .sky{min-height:275px}}
 @media(max-width:700px){
- body.winter.tk-main-theme::before{background-position:center top,center top,72% 45px!important;background-size:100% 540px,100% 410px,max(990px,100vw) auto!important}
+ body.winter.tk-main-theme::before{background-position:center,center,74% center!important}
  .snow .sky{min-height:208px;padding:22px 8px 26px}
  .snow .sky .season{padding:5px 8px}
  .snow .sky .dates{margin-top:9px}
