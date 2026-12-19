@@ -2,6 +2,13 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const script=fs.readFileSync(require('node:path').join(__dirname,'../baseline/topking/HamsterKingMobile.current.user.js'),'utf8');
 const code=script.slice(script.indexOf('function laplandPrizes('),script.indexOf('function scheduleTkCut('));
 (async()=>{
+ const extract=vm.runInNewContext(code+'\nlaplandPrizes');
+ const publicItem={id:'item_bsn_tier3_ss'};
+ const ranks=Array.from({length:10},(_,i)=>({min_rank:i+1,max_rank:i+1,reward_view:{items:[publicItem]}}));
+ const parsed=extract({rewards:ranks});
+ assert.equal(parsed.length,10);
+ for(const tier of parsed)assert.deepEqual(JSON.parse(JSON.stringify(tier.personal)),[publicItem]);
+ assert.equal(extract({rewards:[{min_rank:1,reward_view:[{items:[publicItem]}]}]})[0].personal[0].id,publicItem.id);
  const areas=Array.from({length:5},(_,i)=>'city_name_lapland_0'+(i+1));
  const tests=['city_name_lapland_clan_lb','city_name_lapland_player_lb','regions',
   ...areas.flatMap(a=>[a+'_clan_lb',a+'_player_lb',...[1,2,3,4].map(n=>a+'_personal_tournament_0'+n+'_lb')])];
@@ -24,7 +31,7 @@ const code=script.slice(script.indexOf('function laplandPrizes('),script.indexOf
   }});
   for(const same of [true,false])await f({lapland:kind,lease:'test'},()=>same,doc=>{
    if(kind!=='regions'){
-    assert.deepEqual(JSON.parse(JSON.stringify(doc.prizeStats)),{tiers:[1,1,1],entries:6});
+    assert.deepEqual(JSON.parse(JSON.stringify(doc.prizeStats)),{tiers:[1,1,1],entries:6,optionalCount:true});
     assert.equal(doc.prizes[0].clan[0].count,200);
     assert.equal(doc.prizes[0].personal[0].id,'item_pit_token');
     assert.equal(doc.prizes[0].personal[1].id,'item_bsn_tier3_ss_plus_fix2_pitnrg_t5');

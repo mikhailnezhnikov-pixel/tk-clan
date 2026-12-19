@@ -34,7 +34,11 @@ class LaplandBrowserTest(unittest.TestCase):
             if p.is_dir():p=p/'index.html'
             if p.is_file():return route.fulfill(path=p)
         if u.path=='/api/v1/public/lapland':
-            return route.fulfill(headers={'Access-Control-Allow-Origin':'*'},status=503 if fail else 200,json=fixture(u.query=='week=1'))
+            doc=fixture(u.query=='week=1')
+            sample=doc['districts'][4]
+            sample['players']['prizes']['tiers']=[]
+            sample['weekly']['prizes']['tiers']=[dict(basis='rank',min=1,max=3,personal=[dict(id='item_bsn_tier3_ss')])]
+            return route.fulfill(headers={'Access-Control-Allow-Origin':'*'},status=503 if fail else 200,json=doc)
         return route.abort()
     with sync_playwright() as pw:
         b=pw.chromium.launch(headless=True,executable_path=shutil.which("chromium") or None,args=['--no-sandbox'])
@@ -88,6 +92,17 @@ class LaplandBrowserTest(unittest.TestCase):
             p.set_viewport_size(dict(width=w,height=880))
             self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'),w)
             self.assertLessEqual(p.locator('#results').evaluate('e=>e.scrollWidth-e.clientWidth'),1)
+        p.locator('[data-area="5"]').click()
+        expect(p.locator('#weekly-prizes')).to_be_visible()
+        expect(p.locator('#business-list')).to_contain_text('Неделя 2')
+        expect(p.locator('#business-list .item b')).to_have_count(0)
+        expect(p.locator('tbody .has-business')).to_have_count(0)
+        p.locator('#weekly-prizes').click()
+        expect(p.locator('tbody .has-business')).to_have_count(3)
+        p.locator('tbody .has-business').first.click()
+        expect(p.locator('#contents')).to_contain_text('Синдикат Возможностей')
+        expect(p.locator('#contents .item b')).to_have_count(0)
+        p.keyboard.press('Escape')
         p.locator('[data-area="0"]').click()
         p.locator('[data-mode=weekly]').click()
         expect(p.locator('#businesses')).to_be_hidden()

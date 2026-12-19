@@ -4,6 +4,8 @@ const $=id=>document.getElementById(id);
 const api='https://hk-api.tk-clan.ru/api/v1/public/lapland';
 const labels=[...document.querySelectorAll('[data-label]')].map(el=>[el,el.textContent]);
 const words={
+ 'Открыть награды недельного турнира →':['View weekly tournament rewards →','مشاهده جوایز مسابقه هفتگی ←'],
+ 'Награды выдаются по местам в недельном турнире.':['Rewards are based on weekly tournament rank.','جوایز بر اساس رتبه مسابقه هفتگی هستند.'],
  'Не удалось прочитать список призов.':['Could not read the prize list.','خواندن فهرست پاداش‌ها ممکن نشد.'],
  'Бизнесы в личных наградах':['Businesses in personal rewards','کسب‌وکارهای پاداش شخصی'],
  'Бизнес':['Business','کسب‌وکار'],
@@ -164,7 +166,7 @@ function summary(){
 const art='https://cdn-prod-art.hwgame.cloud/';
 let catalog={cur_alliance:['Монеты Альянса','currencies/cur_alliance_icon.png']};
 const groups={clan:'Клану',personal:'Игроку',shared:'На распределение'};
-const amount=item=>num(item.count)+(item.chance!=null?' · '+Number((item.chance*100).toFixed(2))+'%':'');
+const amount=item=>[item.count!=null?num(item.count):'',item.chance!=null?Number((item.chance*100).toFixed(2))+'%':''].filter(Boolean).join(' · ');
 // The game catalog uses item_bsn_ for both business and special_business.
 const business=item=>/^item_(?:bsn_|lootbox_bsn_|bp_tooltip_random_business_|pack_(?:all|protected|recipe)_bsn$)/.test(item.id);
 function picture(item){
@@ -178,8 +180,10 @@ function picture(item){
   img.src=art+path;
   wrap.append(img);
  }else wrap.classList.add('fallback');
- wrap.title=name+' × '+amount(item);
- wrap.append(label,el('b',amount(item)));
+ const detail=amount(item);
+ wrap.title=name+(detail?(item.count!=null?' × ':' · ')+detail:'');
+ wrap.append(label);
+ if(detail)wrap.append(el('b',detail,item.count==null?'chance':'quantity'));
  return wrap;
 }
 function prizeGroups(tier){
@@ -220,7 +224,7 @@ function tierLabel(tier){
  const range=tier.max==null?tier.min+'+':tier.max===tier.min?num(tier.min):num(tier.min)+'–'+num(tier.max);
  return tr(tier.basis==='rank'?'Место':tier.basis==='bonus'?'Бонус за очки':'Очки')+' '+range;
 }
-function businessGuide(tiers){
+function businessGuide(tiers,source=mode){
  const list=$('business-list');
  list.replaceChildren();
  const section=$('businesses');
@@ -234,7 +238,7 @@ function businessGuide(tiers){
  }
  if(!list.childElementCount)return;
  section.hidden=false;
- const title=mode==='weekly'?tr('Личный турнир округа')+' · '+tr('Неделя')+' '+data.week:
+ const title=source==='weekly'?tr('Личный турнир округа')+' · '+tr('Неделя')+' '+data.week:
   mode==='players'?tr('Личный рейтинг за событие'):tr('За место в рейтинге кланов');
  list.prepend(el('small',title));
 }
@@ -243,11 +247,15 @@ function rewardGuide(board,item){
  box.replaceChildren();
  const isCombined=mode==='weekly'&&!area;
  const tiers=board.prizes?.tiers||[];
- businessGuide(isCombined?[]:tiers);
+ const showWeekly=!!item&&mode==='players'&&!tiers.length;
+ $('weekly-prizes').hidden=!showWeekly;
+ if(showWeekly)businessGuide(item.weekly.prizes?.tiers||[],'weekly');
+ else businessGuide(isCombined?[]:tiers);
  $('district-rewards').hidden=isCombined||(!area&&mode==='clans'&&!tiers.length);
  $('city-rewards').hidden=!!area||mode!=='clans';
  $('awaiting').hidden=$('district-rewards').hidden||!!tiers.length;
  $('awaiting').textContent=tr(board.prizes?.incomplete?'Не удалось прочитать список призов.':board.prizes?'В последнем обновлении нет списка призов.':'Ждём список наград из игры.');
+ if(showWeekly&&item.weekly.prizes?.tiers?.length)$('awaiting').textContent=tr('Награды выдаются по местам в недельном турнире.');
  if(!tiers.length&&!(item&&mode==='clans'&&item.gold!=null))$('district-rewards').hidden=true;
  if(isCombined)return;
  if(item&&mode==='clans'&&item.gold!=null){
@@ -347,6 +355,11 @@ async function load(){
  }
 }
 for(const btn of document.querySelectorAll('[data-mode]'))btn.onclick=()=>{mode=btn.dataset.mode;reset()};
+$('weekly-prizes').onclick=()=>{
+ const q=$('query').value;
+ mode='weekly';limit=50;url();summary();
+ $('query').value=q;draw();
+};
 $('query').oninput=()=>{limit=50;draw()};
 $('week').onchange=()=>{
  week=Number($('week').value)===data.current_week?'current':$('week').value;
