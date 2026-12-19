@@ -78,6 +78,35 @@ assert.throws(()=>total(extra('c'),catalog),/Разные валюты/);
 assert.throws(()=>total(extra('bad'),catalog),/слота/);
 assert.throws(()=>total(extra('missing'),catalog),/слота/);
 assert.throws(()=>total({id:'f',fair_slots:[{id:0,shop_lot_id:null}]},catalog),/нет товаров/);
+// Event fair, three payment units, VIP lots, and out-of-order bonus placeholders.
+const eventRows=[150000,250000,50000,10000,25000,150000,50000,150000,50000];
+const eventShop={shop_lots:eventRows.map((amount,i)=>({id:'lot'+i,
+  cost:{items:[qty(i===1?'star':i===7?'bell':'ball',amount)]}}))};
+const eventBoard={id:'fair_event_base',fair_slots:[0,9,1,2,10,3,4,11,5,6,7,8].map(id=>({
+  id,is_bought:false,is_vip:id>=6&&id<9,shop_lot_id:id<9?'lot'+id:'bonus_'+id+'_locked'
+}))};
+const count={};
+assert.equal(total(eventBoard,eventShop,true,undefined,count),885000);
+assert.equal(count.priced,9);
+assert.throws(()=>total(eventBoard,eventShop,false),/Разные валюты/);
+const active=structuredClone(eventBoard);
+active.fair_slots[1].shop_lot_id='lot4';
+assert.equal(total(active,eventShop,true),910000);
+const partial={shop_lots:eventShop.shop_lots.filter(lot=>lot.id!=='lot1')};
+assert.throws(()=>total(eventBoard,partial,true),/слота № 2 · lot1/);
+const costNode={textContent:'250\u202f000'};
+const card={dataset:{lotId:'lot1'},querySelector:()=>costNode,
+  props:{id:1,lot:{id:'lot1',paymentId:'star'}}};
+const tab={querySelectorAll:()=>[card],props:{fairView:{id:eventBoard.id}}};
+const screenTotal=vm.runInNewContext(fairCode+'\nfairBoardTotal',{...context,
+  document:{querySelectorAll:()=>[tab]},hkPetMissionsVisible:()=>true,
+  hkPetMissionsProps:(node,match)=>match(node.props)?node.props:null});
+assert.equal(screenTotal(eventBoard,partial,true),885000);
+costNode.textContent='x1 250 000';
+assert.throws(()=>screenTotal(eventBoard,partial,true),/слота № 2/);
+costNode.textContent='250 000';
+card.dataset.lotId=card.props.lot.id='stale';
+assert.throws(()=>screenTotal(eventBoard,partial,true),/слота № 2/);
 async function scenario(prices,change=false){
   const lot=(id,q)=>({id,cost:{items:[{id:'item_price',quantity:q}]}});
   const shop={shop_lots:[lot('cheap',10000),lot('regular',20000),lot('expensive',30000)]};
