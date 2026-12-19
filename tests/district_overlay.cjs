@@ -65,6 +65,35 @@ const path=require('node:path');
   assert.deepEqual(rows.map(row=>row.hkLapPoints),['≈42K','≈24K','≈28K']);
   for(const row of rows)assert.match(row.hkLapLevels,/^\d+–\d+–\d+$/);
   assert.equal(rows[2].hkLapRoute,'path');
+  assert.deepEqual(rows.map(row=>row.hkLapStart),['40','26','40']);
+  // High starts from the game's UI are already one-based. Never display
+  // a lower model recommendation as the selected start or clamp the score.
+  await p.evaluate(()=>{
+    const view=document.querySelector('.war-plan-page__graph').__reactFiber$test.memoizedProps;
+    Object.assign(view.settings,{pitStartRound:150,bossPitStartRound:153,pvePitStartRound:151});
+    view.warPlan.nodes[1][0].conditions.multiplier=75;
+    const panel=document.createElement('div');
+    panel.className='war-plan-settings-page__pits';
+    const setting=document.createElement('div');
+    setting.className='war-plan-settings-page__pit';
+    setting.__reactFiber$test={memoizedProps:{titleKey:'ui_pve_pit_title',value:151,max:160}};
+    panel.append(setting);document.body.append(panel);
+  });
+  await p.waitForFunction(()=>document.querySelector('[data-node-index="3"]').dataset.hkLapLevels==='Старт 151');
+  const high=await read();
+  assert.deepEqual(high.map(x=>x.hkLapLevels),['Старт 150','Старт 153','Старт 151']);
+  assert.ok(high.every(x=>x.hkLapStart===undefined));
+  assert.match(high[0].hkLapScore.replace(/\s/g,''),/150.*237000/);
+  assert.match(high[2].hkLapScore.replace(/\s/g,''),/151.*239550/);
+  assert.equal(high[2].hkLapPoints,'≈240K');
+  assert.equal(await p.locator('.war-plan-settings-page__pit').getAttribute('data-hk-lap-settings'),'Округ · Старт 151');
+  await p.evaluate(()=>{
+    const view=document.querySelector('.war-plan-page__graph').__reactFiber$test.memoizedProps;
+    Object.assign(view.settings,{pitStartRound:40,bossPitStartRound:26,pvePitStartRound:40});
+    view.warPlan.nodes[1][0].conditions.multiplier=50;
+    document.querySelector('.war-plan-settings-page__pits').remove();
+  });
+  await p.waitForFunction(()=>document.querySelector('[data-node-index="3"]').dataset.hkLapStart==='40');
   assert.match((await p.locator('.war-plan-page__fringe').getAttribute('data-hk-lap-score')).replace(/\s/g,''),/51375/);
   await p.evaluate(()=>{document.querySelector('[data-group="battles"]').click();document.querySelector('[data-module="districtRoute"]').click()});
   await p.waitForFunction(()=>document.querySelector('#hk-route [data-path]'),null,{timeout:20000});
