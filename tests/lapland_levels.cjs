@@ -45,7 +45,7 @@ async function test(general,percent=100,mode='ok'){
   if(mode==='foreign')for(const r of rows)r.nextLevelUp.costs.items.push({id:'cur_prem',quantity:1})
   const previews=new Map(rows.map(r=>[r.hamster_id,r.levelUpOptions]))
   if(mode==='partial')for(const r of rows)delete r.levelUpOptions
-  const notes=[]
+  const notes=[],quotes=[]
   if(mode==='power'||mode==='changed')rows[2].power=1200
   if(mode==='multiple')Object.assign(wallet,{item_event_nyear_cur_lapnut:130,item_event_nyear_cur_laptoken:22})
   const state={[key]:rows,playerFactions:[{id:'lap',power:7000}]},writes=[],errors=[],messages=[],reads=[];
@@ -61,7 +61,7 @@ async function test(general,percent=100,mode='ok'){
     },growthCostSnapshot:()=>new Map(Object.entries(wallet)),growthApplyCostFallback(){},
     growthResponseHasResource:(d,id)=>d.reported&&!(id.endsWith('laptoken')&&mode==='missingTokens')&&
       !(id.endsWith('lapnut')&&mode==='missingNuts'),
-    hkRunner:{running:true,note(text,type){notes.push([text.replace(/\s/g," "),type])},start(){},finish(msg){messages.push(msg)},fail(msg){errors.push(msg)},setStep(){}},
+    hkRunner:{state:{},running:true,note(text,type){assert.equal(this.state.lapPreview,null);notes.push([text.replace(/\s/g," "),type])},start(){},finish(msg){messages.push(msg)},fail(msg){errors.push(msg)},setStep(){if(this.state.lapPreview)quotes.push(this.state.lapPreview)}},
     growthFindNamed:(d,k)=>d[k][0],growthMergeMutation:()=>state,apiJson:async(url,verb,body,safe,retry,ms,reason,verify)=>{
       if(mode==='drain')wallet.item_event_nyear_cur_lapnut=0
       await verify();assert.equal(url,'/player/hamster/lvlUp');assert.equal(retry,0)
@@ -76,7 +76,19 @@ async function test(general,percent=100,mode='ok'){
   const run=vm.runInNewContext(helpers+upgrade+'\nlapUpgrade',ctx)
   await run(general,percent)
   assert.equal(!!errors.length,['drain','wrong','changed','changedTokens'].includes(mode),errors.join())
-  if(mode==='partial')assert.deepEqual(reads,['A','B'])
+  if(mode==='partial'){
+    assert.deepEqual(reads,['A','B'])
+    assert.equal(quotes[0].heading,'Расчёт +10')
+    assert.equal(quotes[0].rows[0].label,'A · ур. 20 → 30')
+    assert.match(quotes[0].actual,/Потрачено орехов 0/)
+    assert.equal(quotes[0].rows[0].gain,'+90 силы')
+    assert.equal(quotes[0].rows[0].cost,general?'Орехи 90 · Жетоны 18':'Орехи 90')
+    assert.match(quotes[0].rows[0].rate.replace(/\s/g,' '),general?/5 силы \/ жетон/:/1 000 силы \/ 1 000 орехов/)
+    assert.equal(quotes.at(-1).heading,'Выбрано для прокачки')
+    assert.match(quotes.at(-1).rows.at(-1).label,/^B ·/)
+  }
+  if(mode==='multiple')assert.equal(quotes.length,1)
+  if(mode==='small')assert.equal(quotes[0].rows[0].cost,'Цена +10 не подтверждена')
   if(mode==='small')assert.match(messages[0],/не вернула вариант/)
   if(mode==='foreign')assert.match(messages[0],/не подтверждены/)
   if(percent===39)assert.match(messages[0],/не хватает/)
