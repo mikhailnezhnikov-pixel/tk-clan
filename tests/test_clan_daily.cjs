@@ -12,7 +12,7 @@ function session(store=new Map()){
   hkStorageTransaction:async(_,f)=>f({get:k=>store.get(k),put:(v,k)=>store.set(k,v)}),
   setTimeout:(f,ms)=>{timers.push(f);return 1},document:{hidden:false},navigator:{},hkFullyClosed:false,
   licenseState:{allowed:true,playerId:'me',token:'yes'},apiHeaders:{Authorization:'test'},
-  hkRunner:{running:false},tkBranchBusy:false,tkWeeklyBusy:false,clanSkillScanning:false,
+  gameApiCooldownRemainingMs:()=>0,hkRunner:{running:false},tkBranchBusy:false,tkWeeklyBusy:false,clanSkillScanning:false,
   playerDocument:{player:{id:'me'}},playerIdentity:p=>p.id,gameText:n=>n,CLAN_SHOP_FACT_API_BASE:'fixture',
   log:()=>{},recordDiagnostic:()=>{},gameRetryDelay:async()=>{},
   apiJson:async(path,method)=>{
@@ -33,6 +33,7 @@ function session(store=new Map()){
  return {c,store,sent,reads,timers,run:()=>c.syncClanActivityAutomatic()}
 }
 ;(async()=>{
+ const cooling=session();cooling.c.gameApiCooldownRemainingMs=()=>22000;await cooling.run();assert.equal(cooling.reads.length,0);assert.equal(cooling.store.size,0)
  const x=session();x.c.scheduleClanActivity();x.c.tkBranchBusy=true;await x.timers.shift()()
  assert.equal(x.reads.length,0);x.c.tkBranchBusy=false;await x.timers.shift()()
  assert.deepEqual(x.sent.map(a=>a.length),[2,1])
