@@ -54,6 +54,7 @@ const path=require('node:path');
     }
     return r.fulfill({status:403,headers,json:{error:'test-only'}});
   });
+  async function boot(){
   await p.goto(game+'/app_2189.html');
 
 
@@ -63,10 +64,14 @@ const path=require('node:path');
   await p.waitForTimeout(1400);
 
 
+  }
+  await boot();
   const click=sel=>p.locator(sel).first().evaluate(el=>el.click());
+  async function showBusiness(){
   await p.evaluate(()=>document.querySelector('#hk-panel').classList.add('open'));
   await click('[data-group=business]');
   await click('[data-business-tab=rerolls]');
+  }
   const roll=async(mode,slot,via='fetch',fail=false)=>{
     await p.evaluate(async ({api,via,mode,slot,fail,id})=>{
      const url=api+'/player/business/reconfigure';
@@ -77,13 +82,15 @@ const path=require('node:path');
      else await fetch(url,{method:'POST',headers,body});
     },{api,via,mode,slot,fail,id});await p.waitForTimeout(100);
   };
-  await roll('bonus',0);await p.waitForTimeout(450);assert.equal(reports.length,0);
-  assert.equal(await p.locator('#hk-rerolls details').count(),1);
-  await click('#hk-roll-share');
+  assert.equal(await p.locator('#hk-roll-notice').evaluate(el=>el.hidden),false);
+  await p.evaluate(()=>document.querySelector('#hk-panel').classList.remove('open'));
   await p.evaluate(async api=>await fetch(api+'/business/values/generated?id=private-card-177'),api);
   await p.waitForTimeout(100);
   await roll('all',undefined,'xhr');await roll('bonus',1,'request');await roll('bonus',1,'fetch',true);await roll('tier',1);
   await p.waitForTimeout(800);
+  assert.equal(reports.length,2);
+  await showBusiness();
+  assert.equal(await p.locator('#hk-roll-share').isChecked(),true);
   console.log(await p.locator('#hk-rerolls').innerText());
   console.log(JSON.stringify(reports));
   assert.equal(reports.length,2);
@@ -94,10 +101,28 @@ const path=require('node:path');
   assert.equal(reports[1].slot,1);
   assert.equal(reports[1].before.bonuses[1].percent,61);
   assert.equal(reports[1].after.bonuses[1].percent,62);
-  assert.equal(await p.locator('#hk-rerolls details').count(),3);
+  assert.equal(await p.locator('#hk-rerolls details').count(),2);
   assert.deepEqual(errors,[]);
-  await click('#hk-roll-share');
+  await boot();
+  await p.waitForTimeout(500);assert.equal(reports.length,2);
+  await showBusiness();
+  await click('#hk-roll-off');
+  assert.equal(await p.locator('#hk-roll-share').isChecked(),false);
   await roll('bonus',0);await p.waitForTimeout(450);assert.equal(reports.length,2);
+  const key=await p.evaluate(()=>Object.keys(localStorage).find(k=>k.startsWith('hk.business.rolls.v1:')));
+  assert.ok(key);
+  await p.evaluate(k=>{const state=JSON.parse(localStorage[k]);delete state.noticeSeen;localStorage[k]=JSON.stringify(state)},key);
+  await boot();await showBusiness();
+  assert.equal(await p.locator('#hk-roll-share').isChecked(),false);
+  await roll('bonus',0);await p.waitForTimeout(500);assert.equal(reports.length,2);
+  await click('#hk-roll-share');
+  await p.waitForTimeout(500);assert.equal(reports.length,2);
+  await roll('bonus',2);await p.waitForTimeout(600);assert.equal(reports.length,3);
+  assert.equal(reports[2].slot,2);
+  assert.equal(new Set(reports.map(e=>e.event)).size,3);
+  await click('#hk-roll-share');
+  await roll('bonus',1);await p.waitForTimeout(500);assert.equal(reports.length,3);
+  assert.deepEqual(errors,[]);
   if(process.env.REPORT_FIXTURE)require('fs').writeFileSync(process.env.REPORT_FIXTURE,JSON.stringify({events:reports}));
   console.log('PASS mobile rerolls');
  }finally{await b.close()}
