@@ -44,7 +44,10 @@ async function test(general,percent=100,mode='ok'){
   if(mode==='foreign')for(const r of rows)r.nextLevelUp.costs.items.push({id:'cur_prem',quantity:1})
   const previews=new Map(rows.map(r=>[r.hamster_id,r.levelUpOptions]))
   if(mode==='partial')for(const r of rows)delete r.levelUpOptions
-  const state={[key]:rows},writes=[],errors=[],messages=[],reads=[];
+  const notes=[]
+  if(mode==='power'||mode==='changed')rows[2].power=1200
+  if(mode==='multiple')wallet.item_event_nyear_cur_lapnut=130
+  const state={[key]:rows,playerFactions:[{id:'lap',power:7000}]},writes=[],errors=[],messages=[],reads=[];
   const ctx={lapland:true,busy:false,growthBusy:false,requireLicense:()=>true,moduleMutationBusy:()=>false,render(){},panel:()=>null,
     growthArray:(k,s)=>s[k]||[],growthCartel:r=>r.faction_id,growthResource:k=>wallet[k],growthCheckpoint:async()=>{},
     session:()=>({key:'fixture',verify(){}}),account:'fixture',now:()=>1,eventStart:0,eventEnd:2,growthState:state,
@@ -54,29 +57,44 @@ async function test(general,percent=100,mode='ok'){
       const r=rows.find(r=>r.hamster_id===id)
       if(mode==='partial')r.levelUpOptions=previews.get(id)
       return r
-    },growthCostSnapshot:()=>({}),growthApplyCostFallback(){},
-    hkRunner:{running:true,start(){},finish(msg){messages.push(msg)},fail(msg){errors.push(msg)},setStep(){}},
+    },growthCostSnapshot:()=>new Map(Object.entries(wallet)),growthApplyCostFallback(){},
+    growthResponseHasResource:d=>!!d.reported,
+    hkRunner:{running:true,note(text,type){notes.push([text.replace(/\s/g," "),type])},start(){},finish(msg){messages.push(msg)},fail(msg){errors.push(msg)},setStep(){}},
     growthFindNamed:(d,k)=>d[k][0],growthMergeMutation:()=>state,apiJson:async(url,verb,body,safe,retry,ms,reason,verify)=>{
       if(mode==='drain')wallet.item_event_nyear_cur_lapnut=0
       await verify();assert.equal(url,'/player/hamster/lvlUp');assert.equal(retry,0)
       writes.push([body.hamster_id,body.level_multiple])
       const r=rows.find(x=>x.hamster_id===body.hamster_id)
       r.level+=mode==='wrong'?1:10;r.levelUpOptions=[];r.nextLevelUp=null
-      return {[key]:[r]}
+      if(r.power)r.power+=70
+      wallet.item_event_nyear_cur_lapnut-=mode==='changed'?45:r.hamster_id==='B'?40:90
+      return {[key]:[r],reported:mode!=='partial',...(mode==='faction'?{playerFactions:[{id:'lap',power:7111}]}:{})}
     }}
   const run=vm.runInNewContext(helpers+upgrade+'\nlapUpgrade',ctx)
   await run(general,percent)
-  assert.equal(!!errors.length,['drain','wrong'].includes(mode),errors.join())
+  assert.equal(!!errors.length,['drain','wrong','changed'].includes(mode),errors.join())
   if(mode==='partial')assert.deepEqual(reads,['A','B'])
   if(mode==='small')assert.match(messages[0],/не вернула вариант/)
   if(mode==='foreign')assert.match(messages[0],/не подтверждены/)
   if(percent===39)assert.match(messages[0],/не хватает/)
-  assert.deepEqual(writes,percent<40||['small','foreign','drain'].includes(mode)?[]:[['B',10]])
+  assert.deepEqual(writes,percent<40||['small','foreign','drain'].includes(mode)?[]:mode==='multiple'?[['B',10],['A',10]]:[['B',10]])
+  assert.equal(notes.length,general||mode==='wrong'?0:writes.length)
+  if(notes.length){
+    const [text,type]=notes[0]
+    assert.equal(type,'ok')
+    assert.match(text,/B · ур. 54 → 64/)
+    if(mode==='power')assert.match(text,/Сила 1 200 → 1 270 \(\+70\) · Орехи −40 · 1 750 силы/)
+    if(mode==='changed')assert.match(text,/Орехи −45/)
+    if(mode==='partial')assert.match(text,/Сила ≈ \+80 · Орехи −40 по цене игры · ≈ 2 000 силы/)
+    if(mode==='faction')assert.match(text,/Сила картеля 7 000 → 7 111/)
+    if(mode==='multiple')assert.match(messages[0].replace(/\s/g,' '),/Сила ≈ \+170 · Потрачено орехов 130 · ≈ 1 308 силы/)
+  }
 }
 ;(async()=>{
   for(const g of [false,true]){
     for(const mode of ['ok','small','drain','wrong','foreign','partial'])await test(g,100,mode)
     await test(g,39)
   }
+  for(const mode of ['power','changed','multiple','faction'])await test(false,100,mode)
   console.log('Lapland thresholds, score table, x10 efficiency, balances and receipt guards OK')
 })().catch(err=>{console.error(err);process.exitCode=1})
