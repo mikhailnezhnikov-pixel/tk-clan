@@ -40,13 +40,14 @@ async function test(general,percent=100,mode='ok'){
       levelUpOptions:[{level_multiple:10,targetLevel:level+10,diff:delta,costs}]}
   }
   const rows=[row('other',10,50000,1,1),row('A',20,90,90,18),row('B',54,80,40,4)]
+  if(mode==='tokensOnly')rows[2].nextLevelUp.costs.items.shift()
   if(mode==='small')for(const r of rows)r.levelUpOptions=[]
   if(mode==='foreign')for(const r of rows)r.nextLevelUp.costs.items.push({id:'cur_prem',quantity:1})
   const previews=new Map(rows.map(r=>[r.hamster_id,r.levelUpOptions]))
   if(mode==='partial')for(const r of rows)delete r.levelUpOptions
   const notes=[]
   if(mode==='power'||mode==='changed')rows[2].power=1200
-  if(mode==='multiple')wallet.item_event_nyear_cur_lapnut=130
+  if(mode==='multiple')Object.assign(wallet,{item_event_nyear_cur_lapnut:130,item_event_nyear_cur_laptoken:22})
   const state={[key]:rows,playerFactions:[{id:'lap',power:7000}]},writes=[],errors=[],messages=[],reads=[];
   const ctx={lapland:true,busy:false,growthBusy:false,requireLicense:()=>true,moduleMutationBusy:()=>false,render(){},panel:()=>null,
     growthArray:(k,s)=>s[k]||[],growthCartel:r=>r.faction_id,growthResource:k=>wallet[k],growthCheckpoint:async()=>{},
@@ -58,7 +59,8 @@ async function test(general,percent=100,mode='ok'){
       if(mode==='partial')r.levelUpOptions=previews.get(id)
       return r
     },growthCostSnapshot:()=>new Map(Object.entries(wallet)),growthApplyCostFallback(){},
-    growthResponseHasResource:d=>!!d.reported,
+    growthResponseHasResource:(d,id)=>d.reported&&!(id.endsWith('laptoken')&&mode==='missingTokens')&&
+      !(id.endsWith('lapnut')&&mode==='missingNuts'),
     hkRunner:{running:true,note(text,type){notes.push([text.replace(/\s/g," "),type])},start(){},finish(msg){messages.push(msg)},fail(msg){errors.push(msg)},setStep(){}},
     growthFindNamed:(d,k)=>d[k][0],growthMergeMutation:()=>state,apiJson:async(url,verb,body,safe,retry,ms,reason,verify)=>{
       if(mode==='drain')wallet.item_event_nyear_cur_lapnut=0
@@ -67,22 +69,34 @@ async function test(general,percent=100,mode='ok'){
       const r=rows.find(x=>x.hamster_id===body.hamster_id)
       r.level+=mode==='wrong'?1:10;r.levelUpOptions=[];r.nextLevelUp=null
       if(r.power)r.power+=70
-      wallet.item_event_nyear_cur_lapnut-=mode==='changed'?45:r.hamster_id==='B'?40:90
+      if(general)wallet.item_event_nyear_cur_laptoken-=mode==='changedTokens'?5:r.hamster_id==='B'?4:18
+      wallet.item_event_nyear_cur_lapnut-=mode==='tokensOnly'?0:mode==='changed'?45:r.hamster_id==='B'?40:90
       return {[key]:[r],reported:mode!=='partial',...(mode==='faction'?{playerFactions:[{id:'lap',power:7111}]}:{})}
     }}
   const run=vm.runInNewContext(helpers+upgrade+'\nlapUpgrade',ctx)
   await run(general,percent)
-  assert.equal(!!errors.length,['drain','wrong','changed'].includes(mode),errors.join())
+  assert.equal(!!errors.length,['drain','wrong','changed','changedTokens'].includes(mode),errors.join())
   if(mode==='partial')assert.deepEqual(reads,['A','B'])
   if(mode==='small')assert.match(messages[0],/не вернула вариант/)
   if(mode==='foreign')assert.match(messages[0],/не подтверждены/)
   if(percent===39)assert.match(messages[0],/не хватает/)
   assert.deepEqual(writes,percent<40||['small','foreign','drain'].includes(mode)?[]:mode==='multiple'?[['B',10],['A',10]]:[['B',10]])
-  assert.equal(notes.length,general||mode==='wrong'?0:writes.length)
+  assert.equal(notes.length,mode==='wrong'?0:writes.length)
   if(notes.length){
     const [text,type]=notes[0]
     assert.equal(type,'ok')
     assert.match(text,/B · ур. 54 → 64/)
+    if(general){
+      if(mode==='power')assert.match(text,/Сила 1 200 → 1 270 \(\+70\) · Орехи −40 · Жетоны −4 · 17,5 силы \/ жетон/)
+      if(mode==='changedTokens')assert.match(text,/Жетоны −5 · ≈ 16 силы \/ жетон/)
+      if(mode==='changed')assert.match(text,/Орехи −45 · Жетоны −4/)
+      if(mode==='missingNuts')assert.match(text,/Орехи −40 по цене игры · Жетоны −4 ·/)
+      if(mode==='missingTokens')assert.match(text,/Орехи −40 · Жетоны −4 по цене игры/)
+      if(mode==='partial')assert.match(text,/Орехи −40 по цене игры · Жетоны −4 по цене игры/)
+      if(mode==='tokensOnly')assert.match(text,/Орехи 0 · Жетоны −4/)
+      if(mode==='multiple')assert.match(messages[0].replace(/\s/g,' '),/Сила ≈ \+170 · Потрачено орехов 130 · Жетонов 22 · ≈ 7,727 силы \/ жетон/)
+      return
+    }
     if(mode==='power')assert.match(text,/Сила 1 200 → 1 270 \(\+70\) · Орехи −40 · 1 750 силы/)
     if(mode==='changed')assert.match(text,/Орехи −45/)
     if(mode==='partial')assert.match(text,/Сила ≈ \+80 · Орехи −40 по цене игры · ≈ 2 000 силы/)
@@ -92,9 +106,9 @@ async function test(general,percent=100,mode='ok'){
 }
 ;(async()=>{
   for(const g of [false,true]){
-    for(const mode of ['ok','small','drain','wrong','foreign','partial'])await test(g,100,mode)
+    for(const mode of ['ok','small','drain','wrong','foreign','partial','power','changed','multiple','faction'])await test(g,100,mode)
     await test(g,39)
   }
-  for(const mode of ['power','changed','multiple','faction'])await test(false,100,mode)
+  for(const mode of ['missingNuts','missingTokens','tokensOnly','changedTokens'])await test(true,100,mode)
   console.log('Lapland thresholds, score table, x10 efficiency, balances and receipt guards OK')
 })().catch(err=>{console.error(err);process.exitCode=1})
