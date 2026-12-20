@@ -6,7 +6,7 @@ const memory=new Map(),apiBase='https://game.example',area='city_name_lapland_02
 let time=1797690000000,player=1,delays=[];
 const localStorage={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)};
 const source=block('function hkLaplandFinishContext(','const hkEquipment =')
- .replace('return {open,render};','return {routes,loadSamples,fromSlot,forecast,stats:()=>stats,pointsPanel,byPoints:()=>byPoints};');
+ .replace('return {open,render};','return {routes,loadSamples,fromSlot,forecast,stats:()=>stats,pointsPanel,levels:r=>{rounds=r;computeRates()},byPoints:()=>byPoints};');
 function newPage(){
  const state={is_finish:false,war_plan_slot:slot,war_plan_node_index:3,region_id:area,mass_multiplier:10};
  const ctx={apiBase,localStorage,Date:{now:()=>time},URL,location:{href:'https://app.example/app'},
@@ -20,6 +20,23 @@ function newPage(){
 const {lap,prepare,state}=newPage();
 const record=(battle_type,score,qty,node_index)=>({battle_type,finished:true,best_score:score,node_index,conditions:{multiplier:qty}});
 const previous={id:slot,region_id:area,config:{nodes:[[record('PIT',1000,25,1),record('PIT_2',3000,10,2)]]}};
+{
+  player=3;
+  const {lap}=newPage();
+  lap.levels({normal:75,boss:50,rats:1});
+  lap.fromSlot(previous);
+  assert.equal(lap.stats().normal.rate,1305);
+  assert.equal(lap.stats().boss.rate,765);
+  assert.equal(lap.stats().rats.rate,null);
+  lap.fromSlot({...previous,config:{nodes:[[record('PIT_GENERALS',2500,25,4)]]}});
+  assert.equal(lap.stats().rats.rate,100);
+  assert.equal(lap.stats().rats.source,'по рекордам');
+  lap.observeFinish('/pit_generals/finish',{pit_generals_reward:{war_plan_points:[{id:slot,quantity:1250}]}},
+    {player:'3',lapland:{scope:'3',pit:'rats',area,node:5,qty:10,round:1}});
+  assert.equal(lap.stats().rats.rate,125);
+  assert.equal(lap.stats().rats.source,'по наградам');
+  player=1;
+}
 lap.fromSlot({...previous,id:'regional_war_plan_slot'});
 assert(!lap.stats().normal.qty);
 lap.fromSlot(previous);lap.fromSlot(previous);
