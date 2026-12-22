@@ -2948,6 +2948,12 @@
       const strict=report.strict;
       const live=report.preview&&strict,baseGift=report.award_rules===2;
       const purchases=live?weeklyPurchases(report.cycle,history):null;
+      // Activity follows the current roster. The tournament also includes players
+      // who left and recent arrivals missing from that roster. Only trust totals
+      // from the same deduplicated KSP window, never override a conflicting row.
+      const verifiedWeek=live&&baseGift&&!report.localPreview&&report.ksp_dedup===2&&
+        report.uncertain===0&&report.ksp_window?.[0]===report.cycle-day&&
+        report.ksp_window?.[1]===report.cycle+6*day&&purchases?.size>0;
       const players=report.rows.map(row=>{
         const goal=goalPoints(row),minimum=row.minimum??(goal?Math.ceil(row.goal*.3):null);
         const known=goal!=null&&row.points!=null;
@@ -2955,7 +2961,8 @@
         const pct=known?Math.floor(100*row.points/goal):null;
         const minLeft=minimum!=null&&row.points!=null?Math.max(0,minimum-row.points):null;
         const historyRow=purchases?.get(row.name);
-        const ksp=live?(historyRow?.total??null):row.ksp;
+        const fromReport=verifiedWeek&&!purchases.has(row.name)&&Number.isSafeInteger(row.ksp)&&row.ksp>=0;
+        const ksp=live&&!fromReport?(historyRow?.total??null):row.ksp;
         // A weekly store estimate is a reason to double-check, never a cap
         // or a divisor. The activity API and the ranking share the same ledger.
         const needsReview=live&&report.ksp_dedup!==2&&ksp>335;
@@ -2964,7 +2971,7 @@
         const below=strict&&(!baseGift&&minLeft>0||kspLeft>0);
         const missing=baseGift?kspLeft==null:!known||strict&&(minLeft==null||kspLeft==null);
         const eligible=!missing&&!below&&!mismatch&&!needsReview&&!row.reason?.length;
-        return {...row,goal,minimum,left,pct,minLeft,ksp,kspLeft,below,missing,eligible,mismatch,needsReview,entries:historyRow?.entries};
+        return {...row,goal,minimum,left,pct,minLeft,ksp,kspLeft,below,missing,eligible,mismatch,needsReview,fromReport,entries:historyRow?.entries};
       }).sort((a,b)=>a.rank-b.rank);
       const pending=players.some(p=>p.mismatch)||live&&!purchases;
       const done=players.filter(p=>p.left===0).length;
@@ -2981,7 +2988,7 @@
         (report.uncertain?' Покупки на границе недели без точного времени пока исключены.':'')+
         (live&&!purchases?' Не удалось сверить покупки за эту неделю. Ждём историю КСП.':
           pending?' КСП в рейтинге и истории различаются. Показываем покупки за выбранную неделю. Места и прогноз подарков появятся после сверки.':'');
-      const totals=[['В составе',players.length+waiting.length],['Цель 100%',done]];
+      const totals=[['Участники',players.length+waiting.length],['Цель 100%',done]];
       if(strict)totals.push(['Допущены',pending||review?'—':passed]);
       const prevSearch=$('wg-goal-search'),prevFilter=$('wg-goal-filter');
       const q=prevSearch?.value||'',filter=prevFilter?.value||'all';
@@ -3023,6 +3030,7 @@
           '<div class="wg-pair wg-numbers"><span>Очки <b>'+fmt(p.points)+'</b></span><span>Цель <b>'+fmt(p.goal)+'</b></span></div>'+
           '<div class="wg-track" aria-hidden="true"><div style="width:'+Math.min(100,p.pct||0)+'%"></div></div>'+
           '<div class="wg-pair wg-rest"><span>'+remaining+'</span><b>'+progress+'</b></div>'+threshold+
+          (p.fromReport?'<small>КСП взяты из отчёта за неделю. В текущем списке активности игрока нет.</small>':'')+
           (p.needsReview?'<small>Сумма по истории выше 335 КСП. Проверяем возможные повторы.</small>':'')+
           (p.entries?'<details class="wg-breakdown" data-nick="purchases:'+safe(p.name)+'"'+(expanded.has('purchases:'+p.name)?' open':'')+'><summary>По дням · '+fmt(p.ksp)+' КСП'+(p.needsReview?' до сверки':'')+'</summary><p>'+
             p.entries.map(([d,v])=>d.slice(8)+'.'+d.slice(5,7)+' с 21:00 · '+fmt(v)+' КСП').join('<br>')+

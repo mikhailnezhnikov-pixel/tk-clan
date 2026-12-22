@@ -230,6 +230,34 @@ class NavigationTest(unittest.TestCase):
             page.locator("#wg-refresh").click()
             expect(page.locator(".wg-place")).to_have_count(49)
             expect(first_player).to_contain_text("КСП 180 / 120")
+            # A member who left during the week may have a verified tournament
+            # total but no row at all in the most recent activity roster.
+            report = tournaments[next_cycle]
+            report.update(award_rules=2, ksp_dedup=2, uncertain=0,
+                          ksp_window=[next_cycle-86400, next_cycle+6*86400])
+            activity = replies["activity"]["players"]
+            missing = activity.pop(0)
+            self.assertEqual(missing["nickname"], player["name"])
+            page.locator("#wg-refresh").click()
+            expect(first_player).to_contain_text("КСП взяты из отчёта за неделю")
+            expect(first_player).to_contain_text("КСП 180 / 120")
+            expect(page.locator(".wg-place")).to_have_count(49)
+            report["uncertain"] = 1
+            page.locator("#wg-refresh").click()
+            expect(first_player).to_contain_text("КСП — / 120")
+            expect(page.locator(".wg-place")).to_have_count(0)
+            report["uncertain"] = 0
+            activity.insert(0, dict(nickname=player["name"], days={"2026-12-15": purchases(60)}))
+            page.locator("#wg-refresh").click()
+            expect(first_player).to_contain_text("КСП 60 / 120")
+            expect(page.locator(".wg-place")).to_have_count(0)
+            activity.insert(0, missing)
+            page.locator("#wg-refresh").click()
+            expect(first_player).to_contain_text("КСП — / 120")
+            expect(page.locator(".wg-place")).to_have_count(0)
+            del activity[1]
+            page.locator("#wg-refresh").click()
+            expect(page.locator(".wg-place")).to_have_count(49)
             period.select_option(str(cycle))
             expect(goals).to_have_count(2)
             expect(page.locator("#wg-body")).to_contain_text("не применялись")
