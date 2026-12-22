@@ -237,11 +237,89 @@
       card.append(actions);box.append(card);
     }
   }
+  // A published roster is independent of the current week's route and progress.
+  let assignmentKey='';
+  function clearAssignment(){
+    assignmentKey='';
+    const box=$('dc-assignment');
+    if(box){box.replaceChildren();box.hidden=true;}
+  }
+  function showAssignment(a){
+    const box=$('dc-assignment');
+    if(!box)return;
+    const now=Date.now()/1000;
+    if(!a||a.schema_version!==1||now>=a.ends_at||!Array.isArray(a.groups)||!a.groups.length||
+      !a.groups.every(g=>Array.isArray(g?.players)&&g.players.every(n=>typeof n==='string'))){
+      clearAssignment();return;
+    }
+    const key=JSON.stringify(a);
+    if(key===assignmentKey)return;
+    clearAssignment();
+    const total=a.groups.reduce((n,g)=>n+g.players.length,0);
+    const moscow=a.groups.reduce((n,g)=>n+(g.moscow?g.players.length:0),0);
+    const caption=text('div','','dc-assign-caption');
+    caption.append(text('h3','Распределение клана'),text('span',planHour(a.starts_at)+' — '+planHour(a.ends_at)+' · Якутск'));
+    const rule=text('p','Лапландия, «'+a.lapland+'» — все '+total+' игроков. Из них '+moscow+' также ходят в Москву, каждый в свой округ.','dc-assign-rule');
+    const search=document.createElement('input');
+    search.type='search';search.placeholder='Найти себя по нику';search.autocomplete='off';
+    search.setAttribute('aria-label','Поиск по распределению');
+    const controls=text('div','','dc-controls');
+    controls.append(search);
+    const grid=text('div','','dc-assign-grid');
+    const none=text('p','Такого ника нет в списке.','dc-note');
+    none.hidden=true;none.setAttribute('role','status');
+    const normalize=n=>lower(n.normalize('NFKC')).replaceAll('ё','е').trim();
+    const groups=a.groups.map(g=>{
+      const section=document.createElement('details');
+      const heading=document.createElement('summary');
+      const title=text('span',g.moscow||a.lapland);
+      const mode=text('small',g.moscow?'Москва + Лапландия':'Только Лапландия');
+      const count=text('b',String(g.players.length));
+      const label=document.createElement('span');
+      label.append(mode,title);heading.append(label,count);
+      const ol=document.createElement('ol');
+      const players=g.players.map(name=>{
+        const item=text('li','');
+        item.append(text('bdi',name));ol.append(item);
+        return {item,needle:normalize(name)};
+      });
+      section.append(heading,ol);grid.append(section);
+      return {section,players,previous:false};
+    });
+    let searching=false;
+    search.oninput=()=>{
+      const q=normalize(search.value);
+      let matches=0;
+      for(const group of groups){
+        if(!searching&&q)group.previous=group.section.open;
+        let found=0;
+        for(const row of group.players){
+          row.item.hidden=!!q&&!row.needle.includes(q);
+          if(!row.item.hidden)found++;
+        }
+        group.section.hidden=!found;
+        if(q||searching)group.section.open=q?found>0:group.previous;
+        matches+=found;
+      }
+      none.hidden=matches!==0;searching=!!q;
+    };
+    box.append(caption,rule,controls,grid,none);
+    box.append(text('p',planHour(a.lapland_turn)+' по Якутску — смена личного турнира Лапландии. Группы остаются прежними.','dc-note'));
+    assignmentKey=key;box.hidden=false;
+  }
+
   async function loadWeekPlan(epoch){
     if(!$('dc-plan'))return;
     try{
       const d=await request('/district-plan');if(!active||epoch!==generation)return;
+      showAssignment(d?.assignment);
       const p=d?.plan;
+      const current=p&&p.starts_at<=Date.now()/1000&&Date.now()/1000<p.ends_at;
+      const controls=document.querySelector('#dc-plan .dc-plan-controls');
+      if(controls)controls.hidden=!current;
+      if(assignmentKey&&!current){
+        clearWeekPlan();$('dc-plan-status').textContent='Маршруты по дням на текущую неделю ещё не опубликованы.';return;
+      }
       if(!p){clearWeekPlan();$('dc-plan-status').textContent='План ещё не опубликован.';return;}
       if(p.schema_version!==1||!Array.isArray(p.groups)||!Array.isArray(p.pending))throw Error('invalid plan');
       if(!(p.starts_at<=Date.now()/1000&&Date.now()/1000<p.ends_at)){
@@ -273,7 +351,13 @@
       renderPlanSummary();renderRatStatus(lower($('dc-rat-search').value).trim());
       $('dc-plan-pending').textContent=p.pending.length?'Ожидаем данные: '+p.pending.join(', '):'Все игроки распределены.';
       renderWeekPlan();
-    }catch(error){if(active&&epoch===generation){if(error?.status===401||error?.status===403||Date.now()/1000>=weekPlan?.ends_at)clearWeekPlan();$('dc-plan-status').textContent=weekPlan?'Обновить план не удалось; показана предыдущая версия.':'План пока недоступен.';}}
+    }catch(error){
+      if(!active||epoch!==generation)return;
+      const forbidden=error?.status===401||error?.status===403;
+      if(forbidden)clearAssignment();
+      if(forbidden||Date.now()/1000>=weekPlan?.ends_at)clearWeekPlan();
+      $('dc-plan-status').textContent=weekPlan?'Обновить план не удалось. Показана предыдущая версия.':'План пока недоступен.';
+    }
   }
   function clearWeekPlan(){const hadPlan=!!weekPlan;weekPlan=null;if(hadPlan&&data&&active)renderClan();$('dc-plan-rows')?.replaceChildren();$('dc-plan-summary')?.replaceChildren();$('dc-rat-list')?.replaceChildren();if($('dc-plan-pending'))$('dc-plan-pending').textContent='';$('dc-plan-personal')?.replaceChildren();$('dc-plan-player')?.replaceChildren();if($('dc-plan-status'))$('dc-plan-status').textContent='Загрузка…';}
   const usageLabels={inactive:'Более 7 дней',unseen:'Нет запусков',unknown:'Профиль не найден',week:'1–7 дней назад',today:'За 24 часа'};
@@ -392,7 +476,7 @@
       status(summary?.message??('Округов — '+score(data.districts.length)),summary?.warning);
     }catch(error){
       if(active&&epoch===generation){
-        if(error?.status===401||error?.status===403)clearTeams();
+        if(error?.status===401||error?.status===403){clearAssignment();clearTeams();}
         status(data?'Не удалось обновить данные. Показан предыдущий снимок.':'Не удалось загрузить статистику округов.',true);
       }
     }
@@ -415,6 +499,7 @@
   }
   function open(fn,manage=false){
     if(request!==fn)clearTeams();
+    clearAssignment();
     const params=new URLSearchParams(location.search);
     period=params.get('week')==='previous'?'previous':'current';
     const section=params.get('section');
@@ -433,7 +518,7 @@
     data=null;lastTeams.clear();openClanIds.clear();
     for(const id of ['dc-tk-list','dc-tk-stats','dc-tk-note'])$(id)?.replaceChildren();
   }
-  function close(){generation++;active=false;clearTeams();canCapacity=false;clearCapacity();clearWeekPlan();document.querySelector('[data-dc-tab=limits]').hidden=true;selectDistrictTab('plan');window.hkDistrictStrategy?.clear();clearTimeout(timer);}
+  function close(){generation++;active=false;clearAssignment();clearTeams();canCapacity=false;clearCapacity();clearWeekPlan();document.querySelector('[data-dc-tab=limits]').hidden=true;selectDistrictTab('plan');window.hkDistrictStrategy?.clear();clearTimeout(timer);}
   $('dc-plan-day').onchange=renderWeekPlan;
   $('dc-plan-player').onchange=renderWeekPlan;
   $('dc-rat-search').oninput=()=>renderRatStatus(lower($('dc-rat-search').value).trim());

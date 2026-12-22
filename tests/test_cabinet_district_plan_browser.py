@@ -41,11 +41,24 @@ class WeekPlanBrowserTest(unittest.TestCase):
                         ]
                       };
                       hkDistrictCabinet.open(async path => {
-                        if(path==='/district-plan')return {plan:data,viewer_nickname:'A'};
+                        if(path==='/district-plan')return {plan:data,viewer_nickname:'A',assignment:{
+                          schema_version:1,starts_at:data.ends_at,ends_at:data.ends_at+604800,
+                          lapland:'Север',lapland_turn:data.ends_at+86400,
+                          groups:[{moscow:'Первый',players:['Боец А']},{moscow:'Второй',players:['Боец Б']},
+                                  {moscow:null,players:['Третий']}]
+                        }};
                         throw Error('rankings unavailable');
                       });
                     }""")
                     page.wait_for_function("document.querySelectorAll('#dc-plan-personal .dc-plan-step').length===1")
+                    roster = page.locator('#dc-assignment')
+                    self.assertIn('все 3 игрок', roster.inner_text())
+                    self.assertEqual(roster.locator('summary').count(), 3)
+                    search = roster.locator('input')
+                    search.fill('ТРЕТ')
+                    self.assertEqual(roster.locator('li:visible').all_text_contents(), ['Третий'])
+                    self.assertIn('Только Лапландия', roster.inner_text())
+                    search.fill('')
                     self.assertEqual(page.locator('#dc-plan-player').input_value(), 'A')
                     self.assertEqual(page.locator('[data-dc-panel]:visible').count(), 1)
                     self.assertIn('2/3', page.locator('#dc-plan-status').inner_text())
@@ -70,6 +83,7 @@ class WeekPlanBrowserTest(unittest.TestCase):
                     self.assertTrue(page.locator('[data-dc-tab=limits]').is_hidden())
                     self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), width)
                     page.evaluate('hkDistrictCabinet.close()')
+                    self.assertEqual(roster.text_content(), '')
                     self.assertEqual(page.locator('#dc-plan-personal').inner_text(), '')
                     self.assertEqual(page.locator('#dc-plan-player option').count(), 0)
                     page.close()

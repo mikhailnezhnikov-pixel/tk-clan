@@ -143,3 +143,23 @@
   .dc-hk-table td:last-child b,.dc-hk-table td:last-child::before{display:inline;margin-right:6px}
   .dc-hk-table td:last-child small{display:none}
 }
+
+/* Private weekly assignments, independent of the game map. */
+#dc-assignment{margin:0 0 16px;padding-bottom:6px;border-bottom:1px solid #354354}
+.dc-assign-caption{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px}
+.dc-assign-caption h3{margin:0}
+.dc-assign-caption span{color:#bac9d9;font-size:12px}
+.dc-assign-rule{margin:9px 0;color:#e3edf6;font-size:14px;line-height:1.45}
+.dc-assign-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));align-items:start;gap:8px}
+.dc-assign-grid details{--accent:#f6cb83;min-width:0;background:#111923;border:1px solid #39475b;border-radius:10px}
+.dc-assign-grid details:nth-child(2){--accent:#a5cdff}
+.dc-assign-grid details:nth-child(3){--accent:#85dfc7}
+.dc-assign-grid summary{display:flex;align-items:center;gap:9px;padding:11px;cursor:pointer;list-style:none;color:#f5f8fc;overflow-wrap:anywhere;line-height:1.35;font-size:14px;font-weight:650}
+.dc-assign-grid summary::-webkit-details-marker{display:none}
+.dc-assign-grid summary::before{content:'▸';color:var(--accent)}
+.dc-assign-grid details[open] summary::before{content:'▾'}
+.dc-assign-grid summary small{display:block;color:var(--accent);font-size:12px;margin-bottom:2px}
+.dc-assign-grid summary b{margin-left:auto;color:var(--accent);font-size:18px}
+.dc-assign-grid ol{margin:0;padding:0 10px 8px 36px}
+.dc-assign-grid li{border-top:1px solid #283545;overflow-wrap:anywhere;padding:6px 0;font-size:13px;color:#e7edf5}
+.dc-assign-grid li::marker{font-size:12px;color:#9eb0c8}
