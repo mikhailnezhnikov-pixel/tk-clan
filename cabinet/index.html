@@ -1169,7 +1169,7 @@
             </div>
             <details id="dc-strategy-settings" class="dc-strategy-settings" hidden>
               <summary id="dc-strategy-team-summary">Состав для перехода</summary>
-              <p class="dc-note">Расчёт переносит фактические очки игроков пропорционально доступной длине новой ветки. Учитываются проходы каждого типа Ямы.</p>
+              <p class="dc-note">Прогноз переноса основан на очках и проходках исходной ветки. Для каждой Ямы и «Охоты на крыс» проходки считаются отдельно. Если на исходной ветке не было охоты, прогноз ограничен первым таким боем.</p>
               <div class="dc-controls dc-strategy-players">
                 <select id="dc-strategy-player" aria-label="Добавить игрока в состав"></select>
                 <button type="button" id="dc-strategy-add" class="dc-strategy-button">Добавить</button>
@@ -1295,7 +1295,7 @@
   </div>
 </footer>
 
-<script src="district-strategy.js?v=20261225-1"></script>
+<script src="district-strategy.js?v=20261225-2"></script>
 <script src="../assets/district-freshness.js?v=20261215-8"></script>
 <script src="districts.js?v=20261222-1"></script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>

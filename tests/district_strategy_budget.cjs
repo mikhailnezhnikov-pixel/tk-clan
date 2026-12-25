@@ -11,7 +11,7 @@ function graph(){
  const cost=ids=>ids.reduce((sum,id)=>sum+(nodes[id-1].entries??10001),0);
  for(let i=0;i<layers;i++){
   for(const id of [i*2+1,i*2+2]){
-   const kind=rnd(15)?rnd(3):null;
+   const kind=rnd(15)?rnd(4):null;
    nodes.push({id,depth:i,kind,entries:kind===null?null:25+rnd(3)*25,start_round:rnd(5)+1,rounds:rnd(3)+1,next:i===layers-1?[]:[i*2+3,i*2+4]});
   }
  }
@@ -34,7 +34,7 @@ for(let trial=0;trial<24;trial++){
   }
  }
  for(let i=0;i<25;i++){
-  const budget={entries:[rnd(220),rnd(220),rnd(220)],start:[5,5,4],rounds:[3,3,3]};
+  const budget={entries:[rnd(220),rnd(220),rnd(220),rnd(170)],start:[5,5,4,5],rounds:[3,3,3,3]};
   let expected={used:0,nodes:[]};
   for(const route of naive){
    const p=tools.reachable(route,budget);
@@ -48,3 +48,15 @@ for(let trial=0;trial<24;trial++){
  }
 }
 console.log('PASS 24 graphs, 12288 paths, 600 individual budgets, source route compatibility and target projections');
+
+const wins=[{id:1,kind:0,entries:15,start_round:1,rounds:1},{id:2,kind:3,mode:'PIT_GENERALS',entries:25,start_round:1,rounds:1}];
+const target=tools.branchesFor({graph:{nodes:wins,routes:[[1,2]]}});
+const ordinary={entries:[50,50,50],start:[1,1,1],rounds:[1,1,1]};
+assert.equal(tools.bestReachable(target,ordinary).used,15);
+const all=tools.comparableBudgets({finished:[],exact:false},target)[0];
+assert.deepEqual([...all.entries],[15,0,0,25]);
+assert.equal(all.total,40);
+assert.equal(tools.bestReachable(target,all).used,40);
+assert.equal(tools.reachable(wins,{...all,entries:[15,80,40,24]}).used,15);
+assert.equal(tools.reachable([wins[0],{...wins[1],kind:null,entries:null}],all).used,15);
+console.log('PASS Rat Hunt counted separately, missing prices and insufficient passes stop the projection');

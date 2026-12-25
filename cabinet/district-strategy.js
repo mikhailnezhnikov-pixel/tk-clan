@@ -4,7 +4,7 @@
   const scope = $('dc-strategy-list');
   if (!scope) return;
 
-  const modes = ['Обычная Яма', 'Яма боссов', 'Яма банд'];
+  const modes = ['Обычная Яма', 'Яма боссов', 'Яма банд', 'Охота на крыс'];
   const formatter = new Intl.NumberFormat('ru-RU');
   const shortDate = new Intl.DateTimeFormat('ru-RU', {
     timeZone:'Asia/Yakutsk', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'
@@ -28,6 +28,9 @@
 
   // Share the graph and computed budgets across filtering, paging and team edits.
   const indexedGraphs = new WeakMap();
+  const validPit = n => Number.isInteger(n.kind) && n.kind >= 0 && n.kind < 4 &&
+    Number.isSafeInteger(n.entries) && n.entries > 0;
+  const emptyPits = () => [0,0,0,0];
   function branchesFor(row) {
     const graph = row.graph;
     if (indexedGraphs.has(graph)) return indexedGraphs.get(graph);
@@ -108,11 +111,11 @@
   function graphBudgets(dag,finished,exact) {
     if (exact&&!finished.size) return [];
     const reaching=new Map(), answers=new Map();
-    const start={entries:[0,0,0],start:[0,0,0],rounds:[0,0,0],total:0};
+    const start={entries:emptyPits(),start:emptyPits(),rounds:emptyPits(),total:0};
     for (const root of dag.roots) reaching.set(root,new Map([['',start]]));
     for (const node of dag.ordered) {
       const depth=dag.layers.get(node);
-      if (node.kind===null || depth<finished.size&&!finished.has(node.id)) continue;
+      if (!validPit(node) || depth<finished.size&&!finished.has(node.id)) continue;
       const next=dag.edges.get(node);
       for (const prefix of reaching.get(node)?.values()||[]) {
         const {kind}=node;
@@ -149,7 +152,7 @@
         const id=node.id+'/'+remaining.join(',');
         if (memo.has(id)) return memo.get(id);
         const k=node.kind;
-        if (k===null || node.entries>remaining[k] || node.start_round>budget.start[k] || node.rounds>budget.rounds[k]) {
+        if (!validPit(node) || node.entries>(remaining[k]??0) || node.start_round>budget.start[k] || node.rounds>budget.rounds[k]) {
           return {used:0,nodes:[],cost:cheapest.get(node)};
         }
         const rest=[...remaining];
@@ -176,9 +179,9 @@
 
 
   function fullBudget(path) {
-    const entries = [0,0,0], start = [0,0,0], rounds = [0,0,0];
+    const entries = emptyPits(), start = emptyPits(), rounds = emptyPits();
     for (const step of path) {
-      if (step.kind === null) return null;
+      if (!validPit(step)) return null;
       entries[step.kind] += step.entries;
       start[step.kind] = Math.max(start[step.kind],step.start_round);
       rounds[step.kind] = Math.max(rounds[step.kind],step.rounds);
@@ -209,7 +212,7 @@
     let used = 0;
     for (const step of route) {
       const {kind,entries,start_round,rounds} = step;
-      if (kind === null || entries > remaining[kind] || start_round > budget.start[kind] || rounds > budget.rounds[kind]) break;
+      if (!validPit(step) || entries > (remaining[kind] ?? 0) || start_round > budget.start[kind] || rounds > budget.rounds[kind]) break;
       remaining[kind] -= entries;
       used += entries;
       nodes.push(step.id);
@@ -260,7 +263,7 @@
   function pathLabel(route) {
     const stock = fullBudget(route)?.entries;
     const ids = route.map(node=>node.id).join(' → ');
-    return stock ? ids + ' · О ' + score(stock[0]) + ' / Б ' + score(stock[1]) + ' / Банд ' + score(stock[2]) : ids;
+    return stock ? ids + ' · О ' + score(stock[0]) + ' / Б ' + score(stock[1]) + ' / Банд ' + score(stock[2]) + (stock[3] ? ' / Крысы ' + score(stock[3]) : '') : ids;
   }
 
   function addPlayerControls(players, labels) {
@@ -352,12 +355,22 @@
     const currentRoute=branchAt(routes,chosen??0n);
 
     if (currentRoute) {
+      const stock = fullBudget(currentRoute)?.entries;
+      if (stock) {
+        const totals = stock.flatMap((amount,k) => amount ? [modes[k] + ' ×' + score(amount)] : []);
+        box.append(el('p', 'Проходки по ветке · ' + totals.join(' · '), 'dc-note dc-route-entries'));
+      } else {
+        box.append(el('p', 'У части узлов пока нет условий боя. Расход проходок уточняется.', 'dc-note'));
+      }
       const note = el('details', undefined, 'dc-strategy-steps');
       note.append(el('summary', chosen === undefined ? 'Самая короткая по заходам ветка' : 'Узлы выбранной ветки'));
       const steps = el('ol');
       for (const node of currentRoute) {
-        steps.append(el('li', node.kind === null ? 'Узел ' + node.id + ' · ' + node.mode :
-          'Узел ' + node.id + ' · ' + modes[node.kind] + ' ×' + score(node.entries) + ' · старт с раунда ' + score(node.start_round)));
+        const hunt = node.mode === 'PIT_GENERALS';
+        const title = hunt ? modes[3] : modes[node.kind] || node.mode;
+        const start = node.kind === 3 ? '' : ' · старт с раунда ' + score(node.start_round);
+        const conditions = validPit(node) ? ' ×' + score(node.entries) + start : ' · расход уточняется';
+        steps.append(el('li', 'Узел ' + node.id + ' · ' + title + conditions));
       }
       note.append(steps);
       box.append(note);

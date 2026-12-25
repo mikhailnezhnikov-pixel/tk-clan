@@ -26,8 +26,10 @@ const source=row('a','Тест','Источник',graph('a',21,false));
 const medium=row('city_name_moscow_05','Москва','Мануфактура «Красная нить»',graph('b',10,true));
 const big=row('city_name_new_york_04','Нью-Йорк','Стальной узел',graph('c',21,false));
 const pending=row('city_name_seoul_03','Сеул','Ворота ночного рынка',null);
+const hunts=row('city_name_seoul_03','Сеул','Ворота ночного рынка',graph('d',10,true));
+hunts.graph.nodes.forEach(n=>{if(n.id>18){n.kind=3;n.mode='PIT_GENERALS';n.start_round=1}});
 const sample={schema_version:1,can_plan:true,team_players:[{key:'test',nickname:'Пример',district:'a',points:52500,
-  finished:source.graph.routes[0],exact:true}],preset:[{key:'test',name:'Пример'}],districts:[source,medium,big,pending]};
+  finished:source.graph.routes[0],exact:true}],preset:[{key:'test',name:'Пример'}],districts:[source,medium,big,hunts,{...pending,id:"unavailable",name:"Без схемы"}]};
 (async()=>{
  const browser=await pw[engine].launch(engine==='chromium'?{executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']}:{});try{
  for(const width of [375,1280]){
@@ -48,8 +50,8 @@ const sample={schema_version:1,can_plan:true,team_players:[{key:'test',nickname:
     window.calls=0;
     hkDistrictStrategy.select(true,async()=>{window.calls++;return data});
   },sample);
-  await page.waitForFunction(()=>document.querySelectorAll('#dc-strategy-list article').length===4);
-  for(const [target,total,gain] of [[medium,1024,25000],[big,2097152,52500]]){
+  await page.waitForFunction(()=>document.querySelectorAll('#dc-strategy-list article').length===5);
+  for(const [target,total,gain] of [[medium,1024,25000],[big,2097152,52500],[hunts,1024,22500]]){
    const card=page.locator('#dc-strategy-list article').filter({hasText:target.name});
    assert.equal((await card.locator('.dc-route-count').textContent()).replace(/\s/g,''),'Веток'+total);
    await card.locator('[data-district-branch]').click();
@@ -58,6 +60,11 @@ const sample={schema_version:1,can_plan:true,team_players:[{key:'test',nickname:
    const buttons=card.locator('.dc-route-pages button'),index=card.locator('.dc-route-pages input');
    assert.equal(await select.locator('option').count(),41);
    assert.equal(await points(),'Пример·≈'+gain);
+   if(target===hunts) {
+     assert.match(await card.locator('.dc-route-entries').textContent(),/Охота на крыс ×25/);
+     assert.match(await select.locator('option').nth(1).textContent(),/Крысы 25/);
+     assert.equal(await card.locator('.dc-strategy-steps li').last().textContent(),'Узел 19 · Охота на крыс ×25');
+   }
    assert.equal(await buttons.first().isDisabled(),true);
    await buttons.last().click();
    assert.equal(await index.inputValue(),'2');
@@ -78,11 +85,11 @@ const sample={schema_version:1,can_plan:true,team_players:[{key:'test',nickname:
    assert.equal(await points(),'Пример·≈'+gain);
    assert.equal(await index.inputValue(),'1');
   }
-  await page.locator('[data-district-branch="city_name_seoul_03"]').click();
+  await page.locator('[data-district-branch="unavailable"]').click();
   assert.match(await page.locator('.dc-strategy-branch').innerText(),/Ожидаем ветки/);
   assert.deepEqual(errors,[]);
   assert.equal(await page.evaluate(()=>window.calls),1);
-  console.log('PASS',engine,width,'1024 and 2097152 branches, first/last page, keep selection, exact team forecast, auto, unknown, single request');
+  console.log('PASS',engine,width,'1024 and 2097152 branches, first/last page, keep selection, exact team forecast, separate Rat Hunt, auto, unknown, single request');
   await page.close();
  }
  }finally{await browser.close()}
