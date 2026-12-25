@@ -917,7 +917,7 @@
 
           <section id="clanshop-my-request" class="clanshop-request-card">
             <h3>Моя заявка</h3>
-            <p>До воскресенья 21:00 МСК укажите, сколько Бизнесов S+ вы хотели бы купить. Заявку можно изменить до дедлайна.</p>
+            <p>Можно забронировать до 2 лотов бизнеса S+ на игрока в неделю. До воскресенья 21:00 МСК заявку можно изменить или отменить.</p>
             <div id="clanshop-my-request-controls" class="clanshop-request-controls">
               <label id="clanshop-my-nickname-label" class="clanshop-request-control hidden"><span>Мой ник в клане</span><select id="clanshop-my-nickname" class="clanshop-select" aria-label="Мой ник в клане"></select></label>
               <label class="clanshop-request-control"><span>Бизнесы S+</span><select id="clanshop-my-businesses" class="clanshop-select" data-clanshop-request-field="splus_businesses"></select></label>
@@ -986,7 +986,7 @@
                 <tbody id="clanshop-body"></tbody>
               </table>
             </div>
-            <p class="clanshop-note">Для каждого участника можно поставить от 1 до 3 единиц каждого типа. Ноль означает «не покупать». Общий недельный лимит: 14 шаров идолов и 30 бизнесов S+.</p>
+            <p class="clanshop-note">На игрока в неделю — до 2 бизнесов S+ и до 3 шаров идолов. Ноль снимает бронь. На весь клан доступно 30 бизнесов S+ и 14 шаров.</p>
           </section>
 
           <section class="clanshop-history">
@@ -1912,8 +1912,15 @@
   }
 
 
-  function clanShopOptionList(selected){
-    return [0,1,2,3].map(value=>'<option value="'+value+'" '+(Number(selected)===value?'selected':'')+'>'+value+'</option>').join('');
+  function clanShopOptionList(selected,field){
+    const limit=clanShopPlayerLimit(field);
+    return Array.from({length:limit+1},(_,i)=>i).map(value=>'<option value="'+value+'" '+(Number(selected)===value?'selected':'')+'>'+value+'</option>').join('');
+  }
+
+  function clanShopPlayerLimit(field){
+    if(field!=='splus_businesses')return 3;
+    const value=clanShopData?.limits?.splus_businesses_per_player;
+    return Number.isInteger(value)&&value>=0?Math.min(value,2):2;
   }
 
   function clanShopPublishedLabel(timestamp){
@@ -2173,6 +2180,12 @@
     const item=shopFields.find(option=>option.field===field);
     const value=Number(input.value);
     if(!row||!item||Number(row[field]||0)===value)return;
+    const max=clanShopPlayerLimit(field);
+    if(input.value===''||!Number.isInteger(value)||value<0||value>max){
+      input.value=String(row[field]||0);
+      setMessage('clanshop-message',item.label+' · максимум на игрока за неделю — '+max+'.','bad');
+      return;
+    }
     if(!clanShopEdits.length)clanShopSaveError='';
     if(plan.totals[field]+value-Number(row[field]||0)>plan.limits[field]){
       input.value=String(row[field]||0);
@@ -2275,7 +2288,9 @@
     const publish=$('clanshop-publish');
     if(publish){
       const total=Number(totals.idol_orbs||0)+Number(totals.splus_businesses||0);
-      publish.disabled=clanShopEdits.length>0||!data.can_manage||!data.topic_configured||total===0;
+      const overLimit=participants.some(row=>Number(row.splus_businesses||0)>clanShopPlayerLimit('splus_businesses'));
+      publish.disabled=clanShopEdits.length>0||!data.can_manage||!data.topic_configured||total===0||overLimit;
+      publish.title=overLimit?'Сократите бронь бизнесов S+ до двух на игрока.':'';
       publish.textContent=data.published_at?'Опубликовать обновление':'Опубликовать';
     }
 
@@ -2292,11 +2307,16 @@
         nick.value=fallback?String(claim?.player_key||''):'';
         nick.disabled=!data.requests_open;
       }
-      myBusinesses.innerHTML=clanShopOptionList(myRow?.request_splus_businesses||(fallback?claim?.quantity:0)||0);
+      const requested=Number(myRow?.request_splus_businesses||(fallback?claim?.quantity:0)||0);
+      const original=Number(myRow?.original_request_splus_businesses||(fallback?claim?.original_quantity:0)||requested);
+      const limit=clanShopPlayerLimit('splus_businesses');
+      myBusinesses.innerHTML=clanShopOptionList(Math.min(requested,limit),'splus_businesses');
       const linked=!!myPlayerId&&!!myRow;
       const open=!!data.requests_open;
       myBusinesses.disabled=(!linked&&!(fallback&&nick?.value))||!open;
-      if(!open){
+      if(original>limit){
+        myStatus.textContent='Вы запросили '+original+'. По новому лимиту к подтверждению доступно '+limit+' лота.'+(open?' Заявку можно изменить.':' Приём заявок закрыт.');
+      }else if(!open){
         myStatus.textContent='Приём заявок на эту неделю закрыт. Новый цикл откроется в понедельник.';
       }else if(fallback){
         myStatus.textContent=claim?.quantity
@@ -2309,7 +2329,6 @@
       }else if(!open){
         myStatus.textContent='Приём заявок на эту неделю закрыт. Новый цикл откроется в понедельник.';
       }else{
-        const requested=Number(myRow.request_splus_businesses||0);
         myStatus.textContent=requested>0
           ?'Заявка сохранена. До дедлайна её можно изменить.'
           :'Выберите количество — заявка сохранится автоматически.';
@@ -2326,9 +2345,11 @@
           const player=row.unverified
             ?'<b>'+safe(row.nickname)+'</b><br><small>Ник выбран вручную · подтвердите личность: '+safe(row.claimant)+' (Telegram ID: '+safe(row.submitted_by)+')</small>'
             :clanShopPlayerHtml(row);
-          const qty=Number(row.request_splus_businesses||0);
+          const qty=Math.min(Number(row.request_splus_businesses||0),clanShopPlayerLimit('splus_businesses'));
+          const original=Number(row.original_request_splus_businesses||row.request_splus_businesses||0);
+          const note=original>qty?'<small>Было '+original+', по лимиту '+qty+'</small>':'';
           const accepted=Number(row.splus_businesses||0)===qty;
-          const requestCell='<div class="clanshop-request-cell"><span class="clanshop-request-label">Запрос: <b class="clanshop-qty">'+qty+'</b></span>'+
+          const requestCell='<div class="clanshop-request-cell"><span class="clanshop-request-label">Запрос: <b class="clanshop-qty">'+qty+'</b>'+note+'</span>'+
             '<button class="clanshop-request-add" type="button" data-clanshop-accept="splus_businesses" data-player-key="'+safe(row.player_key)+'" '+(accepted?'disabled':'')+'>'+
             (accepted?'✓ Добавлено':row.unverified?'Подтвердить и добавить':'+ Добавить')+'</button></div>';
           return '<tr><td>'+player+'</td><td>'+requestCell+'</td></tr>';
@@ -2368,8 +2389,8 @@
       if(data.can_manage){
         return '<tr data-clanshop-player="'+safe(row.player_key)+'">'+rank+
           '<td>'+player+'</td>'+
-          '<td><select class="clanshop-select" data-clanshop-field="idol_orbs" data-player-key="'+safe(row.player_key)+'">'+clanShopOptionList(row.idol_orbs)+'</select>'+clanShopPlanFactHtml(row,'idol_orbs')+'</td>'+
-          '<td><select class="clanshop-select" data-clanshop-field="splus_businesses" data-player-key="'+safe(row.player_key)+'">'+clanShopOptionList(row.splus_businesses)+'</select>'+clanShopPlanFactHtml(row,'splus_businesses')+'</td>'+
+          '<td><select class="clanshop-select" data-clanshop-field="idol_orbs" data-player-key="'+safe(row.player_key)+'">'+clanShopOptionList(row.idol_orbs,'idol_orbs')+'</select>'+clanShopPlanFactHtml(row,'idol_orbs')+'</td>'+
+          '<td><select class="clanshop-select" data-clanshop-field="splus_businesses" data-player-key="'+safe(row.player_key)+'">'+clanShopOptionList(row.splus_businesses,'splus_businesses')+'</select>'+clanShopPlanFactHtml(row,'splus_businesses')+'</td>'+
         '</tr>';
       }
       return '<tr>'+rank+'<td>'+player+'</td>'+
@@ -2585,11 +2606,17 @@
     const requestInput=event.target.closest('[data-clanshop-request-field]');
     if(requestInput&&clanShopData&&!clanShopEdits.length){
       const myBusinesses=$('clanshop-my-businesses');
+      const quantity=Number(myBusinesses?.value);
+      if(!myBusinesses?.value||!Number.isInteger(quantity)||quantity<0||quantity>clanShopPlayerLimit('splus_businesses')){
+        renderClanShop();
+        setMessage('clanshop-message','На игрока доступно до 2 бизнесов S+ в неделю.','bad');
+        return;
+      }
       requestInput.disabled=true;
       setMessage('clanshop-message','Сохраняю вашу заявку…');
       try{
         clanShopData=await clanShopAction('/clan-shop/request',{method:'POST',body:JSON.stringify({
-          splus_businesses:Number(myBusinesses?.value||0),
+          splus_businesses:quantity,
           nickname_claim:!$('clanshop-my-nickname-label')?.classList.contains('hidden'),
           player_key:$('clanshop-my-nickname')?.value||''
         })});
@@ -2598,7 +2625,9 @@
         setMessage('clanshop-message','Заявка сохранена.','good');
       }catch(error){
         await loadClanShop(true);
-        const msg=error.code==='player_link_required'
+        const msg=error.code==='invalid_quantity'
+          ?'На игрока доступно до 2 бизнесов S+ в неделю.'
+          :error.code==='player_link_required'
           ?'Сначала привяжите игровой ID во вкладке «Обзор».'
           :error.code==='clan_shop_requests_closed'
             ?'Приём заявок уже закрыт.'

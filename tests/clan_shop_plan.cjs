@@ -60,6 +60,11 @@ const fixture=part('  const $=','  const HK_GAME_CITY_KEYS')+part('  function se
     const respond=async()=>{await p.waitForFunction(()=>!!window.reply);await p.evaluate(()=>reply())};
     const idle=()=>p.waitForFunction(()=>!clanShopEdits.length&&!clanShopWriting);
     const a=input('p0','idol_orbs'), b=input('p0','splus_businesses');
+    const choices=el=>el.locator('option').evaluateAll(options=>options.map(o=>o.value));
+    const own=p.locator('#clanshop-my-businesses');
+    assert.deepEqual(await choices(own),['0','1','2']);
+    assert.deepEqual(await choices(b),['0','1','2']);
+    assert.deepEqual(await choices(a),['0','1','2','3']);
     assert.match(await a.locator('..').textContent(),/Всего куплено: 9/);
     const elapsed=await a.evaluate(el=>{
       el.value='3';
@@ -93,12 +98,45 @@ const fixture=part('  const $=','  const HK_GAME_CITY_KEYS')+part('  function se
     ]);
     assert.equal(await p.locator('#clanshop-publish').isEnabled(),true);
     await p.evaluate(()=>window.failNext=true);
-    await b.selectOption('3');
+    await b.selectOption('1');
     await respond();
     await idle();
     assert.equal(await b.inputValue(),'2');
     assert.equal(await count('businesses'),'2 / 30');
     assert.match(await p.locator('#clanshop-save-state').textContent(),/не сохранено/);
+    // Neither a stale page nor an injected option can queue a third lot.
+    const injectThird=el=>el.evaluate(select=>{
+      select.add(new Option('3','3'));
+      select.value='3';
+      select.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+    await injectThird(b);
+    assert.equal(await b.inputValue(),'2');
+    assert.equal(await p.evaluate(()=>clanShopEdits.length),0);
+    await p.evaluate(()=>{
+      clanShopData.my_player_id='1';
+      clanShopData.requests_open=true;
+      clanShopData.participants[0].request_splus_businesses=2;
+      clanShopData.participants[0].original_request_splus_businesses=3;
+      clanShopData.nickname_requests_supported=true;
+      clanShopData.nickname_requests=[{player_key:'claim:one',nickname:'Игрок 1',
+        request_splus_businesses:2,original_request_splus_businesses:3,unverified:true}];
+      renderClanShop();
+    });
+    assert.equal(await own.inputValue(),'2');
+    assert.match(await p.locator('#clanshop-my-request-status').textContent(),/запросили 3/);
+    assert.match(await p.locator('#clanshop-requests-body').textContent(),/Было 3, по лимиту 2/);
+    await injectThird(own);
+    assert.equal(await own.inputValue(),'2');
+    assert.deepEqual(await choices(own),['0','1','2']);
+    await p.evaluate(()=>{
+      clanShopData.my_player_id='';
+      clanShopData.my_nickname_request={player_key:'p1',quantity:2,original_quantity:3};
+      renderClanShop();
+    });
+    assert.equal(await own.inputValue(),'2');
+    assert.deepEqual(await choices(own),['0','1','2']);
+    assert.match(await p.locator('#clanshop-my-request-status').textContent(),/запросили 3/);
     await p.fill('#clanshop-search','');
     await p.evaluate(()=>{
       for(const row of clanShopData.participants.slice(2,7))row.idol_orbs=2;
