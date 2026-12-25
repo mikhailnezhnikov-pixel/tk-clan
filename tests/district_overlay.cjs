@@ -6,7 +6,7 @@ const path=require('node:path');
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium'});
  try{
   const p=await browser.newPage({locale:'ru-RU',isMobile:true,hasTouch:true,viewport:{width:375,height:720}});
-  const game='https://app.hamsterking.games',area='city_name_moscow_02';
+  const game='https://app.hamsterking.games',area=process.env.HK_TEST_DISTRICT||'city_name_moscow_02';
   const slot='regional_war_plan_slot';
   const errors=[],actions=[];
   let assignments=0;
@@ -19,8 +19,8 @@ const path=require('node:path');
   const node=(node_index,battle_type,multiplier)=>({node_index,battle_type,finished:false,
     unlock_state:node_index===3?'LOCKED':'OPENED',conditions:{min_start_level:0,min_levels_to_win:1,multiplier}});
   const plan={id:'fixture',region_id:area,graph,config:{nodes:[[node(1,'PIT',75),node(2,'PIT_2',75)],[node(3,'PIT_PVE',50)]]},
-    leaderboard_type:area+'_clan_lb_2026-12-15T12:00:00.000Z'};
-  await p.clock.install({time:new Date('2026-12-19T15:00:00Z')});
+    leaderboard_type:area+'_clan_lb_2026-12-22T12:00:00.000Z'};
+  await p.clock.install({time:new Date('2026-12-26T15:00:00Z')});
   p.setDefaultTimeout(9000);
   p.on('pageerror',e=>errors.push(e.message));
   await p.route('**/*',r=>{
@@ -34,7 +34,7 @@ const path=require('node:path');
       player_war_plan_slots:[{...plan,id:slot,war_plan_id:plan.id,end_timer:10000}]});
     if(route==='/region/war_plan')return ok({region_war_plan:plan});
     if(route==='/api/v1/check')return ok({allowed:true,token:'fixture',pit_capacity_sync:true});
-    if(route==='/api/v1/district-route'){assignments++;return ok({ok:true,route:{region:area,starts_at:1797336000,ends_at:1797940800,days:[[2],[3],[],[],[],[],[]]}});}
+    if(route==='/api/v1/district-route'){assignments++;return ok({ok:true,route:{region:area,starts_at:1797940800,ends_at:1798545600,days:[[2],[3],[],[],[],[],[]]}});}
     if(url.hostname==='hk-api.tk-clan.ru')return ok({ok:true,wait:600});
     if(req.method()==='POST'&&url.hostname==='hk-game-api.hwgame.cloud'&&route!=='/leaderboard')actions.push(route);
     return r.fulfill({status:403,headers,json:{error:'fixture-only'}});
@@ -132,7 +132,7 @@ const path=require('node:path');
   assert.equal(await advice.locator('div b').count(),3);
   assert.match(await advice.textContent(),/Старт 40 .*×75/);
   assert.ok(await advice.evaluate(el=>el.clientWidth>200&&el.scrollWidth<=el.clientWidth+1));
-  assert.match(await card.textContent(),/22.12 · 21:00 Якутск/);
+  assert.match(await card.textContent(),/29\.12 · 21:00 Якутск/);
   assert.match(await card.textContent(),/Хватит бесплатных входов/);
   assert.match(await card.textContent(),/2 × 100/);
   assert.ok(await card.evaluate(el=>el.clientWidth>200&&el.scrollWidth<=el.clientWidth+1));

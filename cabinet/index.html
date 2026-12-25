@@ -3434,7 +3434,7 @@
     if(event.target.closest('[data-open-player-stats]'))setCabTab('players');
   });
 
-  const siteScriptVersion='1.18.387';
+  const siteScriptVersion='1.18.388';
   function siteScriptNewer(version){
     if(!/^\d+\.\d+\.\d+$/.test(version||''))return false;
     const remote=version.split('.').map(Number),local=siteScriptVersion.split('.').map(Number);
