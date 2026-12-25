@@ -2,7 +2,7 @@
 // @name         Hamster King Mobile
 // @namespace    hamsterking.local
 // @version      1.18.388
-// @release-note Округа. Добавлены Мануфактура «Красная нить», Стальной узел и Ворота ночного рынка. Доступны расчёт веток, подсветка на карте и сведения для сайта.
+// @release-note Округа. Добавлены Мануфактура «Красная нить», Стальной узел и Ворота ночного рынка. Расчёт веток и подсветка с отдельными проходками Охоты на крыс.
 // @release-day  2026-12-25
 // @description  Mobile panel for Pit battles, businesses, fairs, shops and community recipes.
 // @match        https://app.hamsterking.games/*
@@ -944,7 +944,7 @@ const hkPassive=(()=>{
 })();
 
 function hkBattleHistoryCapture(url,body,context){try{hkPassive.observe(body,context)}catch(_){}try{hkRerolls.observe(url,body,context)}catch(_){}try{hkEventPassObserve(url,body,context)}catch(error){recordDiagnostic("event-pass-observe",{error:error?.message})}try{hkBossPassObserve(url,body,context)}catch(error){recordDiagnostic("boss-pass-observe",{error:error?.message})}try{hkPitEmpiricalCapture(url,body,context)}catch(error){recordDiagnostic("pit-statistics-capture",{error:error?.message})}if(hkFullyClosed||!licenseState.allowed||!context||context.realm!==apiBase||context.player!==String(playerDocument?.player?.id||""))return;try{hkPvpObserve(url,body,context)}catch(error){recordDiagnostic("pvp-observe-error",{error:error?.message})}try{hkNativeShopObserve(url,body,context)}catch(error){recordDiagnostic("shop-ui-observe",{error:error?.message})}try{hkPitLedgerCapture(url,body,context)}catch(error){recordDiagnostic("pit-ledger-capture-error",{error:error?.message})}let path;try{const u=new URL(url,location.href);if(u.origin!==apiBase)return;path=u.pathname}catch(_){return}if(!/^\/(?:player\/(?:pit|boss_pit|pit_pve)|pit_generals|bosses|(?:player\/)?regional_boss)\/battle$/.test(path)&&path!=="/alliance_war/fight")return;const data={};for(const key of["pit","pit2","pit_pve","pit_preview","pit2_preview","battle_result"]){const value=hkBattleHistoryProject(body?.[key]);if(Object.keys(value).length)data[key]=value}if(!Object.keys(data).length)return;const prefix=hkBattleHistoryPrefix();if(!prefix)return;try{if(hkBattleHistoryKeys(prefix).length>=1e3)throw new Error("Очередь истории боёв заполнена; сохранённые записи не удалены");const event={id:crypto.randomUUID(),at:Date.now(),realm:apiBase,version:String(body.version||hkPitAdvisorState?.version||"unknown"),path,result_source:body.battle_result?"explicit":"transition_only",data};localStorage.setItem(prefix+event.id,JSON.stringify(event))}catch(error){recordDiagnostic("history-queue-error",{error:error?.message})}}async function hkBattleHistoryFlush(){if(hkFullyClosed||!licenseState.allowed||hkBattleHistoryBusy||Date.now()<hkBattleHistoryRetryAt)return;if(licenseState.playerId&&String(licenseState.playerId)!==String(playerDocument?.player?.id||""))return;const prefix=hkBattleHistoryPrefix();if(!prefix)return;hkBattleHistoryBusy=true;try{const batch=hkBattleHistoryKeys(prefix).slice(0,20).map(key=>({key,raw:localStorage.getItem(key)}));if(!batch.length)return;const events=batch.map(row=>JSON.parse(row.raw));const ack=await licensedServerJson(CLAN_SHOP_FACT_API_BASE,"/battle-history/submit",{events},false,"battle-history");if(hkFullyClosed||hkBattleHistoryPrefix()!==prefix)return;if(ack?.ok!==true||JSON.stringify(ack.accepted)!==JSON.stringify(events.map(e=>e.id)))throw new Error("Сервер не подтвердил записи истории");for(const row of batch)if(localStorage.getItem(row.key)===row.raw)localStorage.removeItem(row.key);hkBattleHistoryFailures=0;hkBattleHistoryRetryAt=0}catch(error){hkBattleHistoryFailures++;hkBattleHistoryRetryAt=Date.now()+Math.min(36e5,3e4*2**Math.min(hkBattleHistoryFailures-1,7));recordDiagnostic("history-sync-error",{error:error?.message})}finally{hkBattleHistoryBusy=false}}async function hkPitLedgerShow(button){const box=root?.querySelector("#hk-pit-ledger-history");if(!box||!licenseState.allowed)return;if(licenseState.playerId&&String(licenseState.playerId)!==String(playerDocument?.player?.id||""))return;const prefix=hkBattleHistoryPrefix(),realm=apiBase;if(!prefix)return;button.disabled=true;box.textContent=either("Загружаю нашу историю…","Loading our history…");try{const reply=await licensedServerJson(CLAN_SHOP_FACT_API_BASE,"/battle-history/view",{realm,kind:"pit-lifecycle"},false,"pit-ledger-view");if(hkFullyClosed||hkBattleHistoryPrefix()!==prefix)return;if(reply?.ok!==true||!Array.isArray(reply.events))throw new Error("Некорректная история");const rows=new Map(reply.events.filter(row=>row.kind==="pit-lifecycle"&&row.realm===realm).map(row=>[row.id,{...row,pending:false}]));for(const key of hkBattleHistoryKeys(prefix)){try{const row=JSON.parse(localStorage.getItem(key));if(row.kind==="pit-lifecycle"&&row.realm===realm&&!rows.has(row.id))rows.set(row.id,{...row,pending:true})}catch(_){}}const labels={start:either("Вход","Entry"),pass:either("Вход/пропуск","Entry/pass"),respawn:either("Восстановление","Restore"),finish:either("Завершение","Finish"),buy:either("Покупка","Purchase")};const events=[...rows.values()].sort((a,b)=>b.at-a.at).slice(0,100);box.innerHTML="<p>"+either("Последние 100 наблюдаемых событий. Это не полный архив до установки скрипта. Изменение сумки не доказывает цену отдельного действия.","Latest 100 observed events. No pre-installation history. Inventory changes are not a proven transaction price.")+"</p>"+events.map(row=>{const action=String(row.path).split("/").pop(),purchase=row.data?.purchase;const details=HK_PIT_LEDGER_ITEMS.map(id=>{const before=row.data?.before?.[id],after=row.data?.after?.[id];if(before==null&&after==null)return"";const label=id==="item_pit_pass_ticket"?"🎟":id==="item_pit_health_ticket"?"🐾":"□";return label+" "+(before??"—")+" → "+(after??"—")}).filter(Boolean).join(" · ");return'<div class="hk-cardbox"><b>'+escapeHtml(labels[action]||action)+"</b> · "+escapeHtml(new Date(row.at).toLocaleString(locale()))+"<small> "+escapeHtml(row.path)+(row.pending?" · "+either("ожидает синхронизации","pending sync"):"")+"</small><div>"+escapeHtml(details||either("Расход неизвестен","Cost unknown"))+"</div>"+(row.data?.requested_payment?"<small>"+either("Запрошенный способ входа/покупки: ","Requested payment: ")+escapeHtml(row.data.requested_payment)+"</small>":"")+(purchase?"<small>"+escapeHtml(purchase.lot_id)+"</small>":"")+"</div>"}).join("")+(events.length?"":"<p>"+either("Записей пока нет.","No records yet.")+"</p>")}catch(error){if(hkBattleHistoryPrefix()===prefix)box.textContent=either("История пока недоступна: ","History unavailable: ")+String(error?.message||error)}finally{button.disabled=false}}let hkPitAdvisorState=null,hkPitAdvisorDefinitions=null,hkPitRequestSerial=0;let hkPitEmpiricalCache=null;function hkPitEmpiricalStore(){if(hkPitEmpiricalCache)return hkPitEmpiricalCache;try{const v=JSON.parse(localStorage.getItem(STORE+":pit-empirical-v1")||"{}");hkPitEmpiricalCache=v&&typeof v==="object"&&!Array.isArray(v)?v:{}}catch(_){hkPitEmpiricalCache={}}return hkPitEmpiricalCache}function hkPitEmpiricalKey(s,pit=s?.pit,preview=s?.preview){if(typeof apiBase==="undefined"||typeof playerDocument==="undefined"||s?.scope!==apiBase+"|"+String(playerDocument?.player?.id||""))return null;if(!s?.complete||!preview||pit?.is_finish===true||pit?.mass_multiplier!==1||!Number.isSafeInteger(pit.level)||!Number.isSafeInteger(pit.enemy_power)||pit.enemy_power<=0)return null;const rules=hkPitAdvisorDefinitions?.version===s.version?hkPitAdvisorDefinitions.rules:null;const powers=hkAdvisor_reconstructPitPowers(s.factions,s.generals,preview,rules);const active=powers?.get(pit.active_enemy_faction);if(powers?.size!==8||active?.power!==preview.power||!active.players.includes(pit.active_player_faction)||preview.enemy_power!==pit.enemy_power)return null;return JSON.stringify([s.scope,s.version,pit.leaderboard_id||"",pit.level,pit.enemy_power,1,[...powers].map(([id,row])=>[id,row.power]).sort()])}function hkPitEmpiricalContext(){const s=hkPitAdvisorState,key=hkPitEmpiricalKey(s);return key&&Number.isInteger(s.pit.health)&&s.pit.health>0?{key,level:s.pit.level,health:s.pit.health,enemy:s.pit.enemy_power}:null}function hkPitEmpiricalCapture(url,body,context){if(body?.display_only_extra||context?.display_only_extra)return;if(hkFullyClosed||!licenseState.allowed||!context?.pitBefore||context.realm!==apiBase||context.player!==String(playerDocument?.player?.id||"")||body?.type!=="success")return;let u;try{u=new URL(url,location.href)}catch(_){return}if(u.origin!==apiBase||u.pathname!=="/player/pit/battle")return;const before=context.pitBefore,after=body.pit,s=hkPitAdvisorState;if(!after||body.player?.id!=null&&String(body.player.id)!==context.player||body.version!==s?.version||after.mass_multiplier!==1||hkPitEmpiricalKey(s)!==before.key)return;const won=after.level===before.level+1&&Number.isInteger(after.health)&&(after.health===before.health||after.health===before.health-1);const lost=after.level===before.level&&after.health===before.health-1&&after.enemy_power===before.enemy;if(!won&&!lost)return;const receipt=String(body.timestamp||"");if(!/^\d+$/.test(receipt))return;const store=hkPitEmpiricalStore(),row=store[before.key]||{attempts:0,wins:0,receipts:[]};if(row.receipts.includes(receipt)||Number(receipt)<=Number(row.lastReceipt||0))return;row.attempts++;if(won)row.wins++;row.receipts.push(receipt);row.receipts=row.receipts.slice(-64);row.lastReceipt=Number(receipt);row.at=Date.now();store[before.key]=row;const keys=Object.keys(store).sort((a,b)=>(store[b].at||0)-(store[a].at||0));for(const key of keys.slice(120))delete store[key];try{localStorage.setItem(STORE+":pit-empirical-v1",JSON.stringify(store))}catch(error){recordDiagnostic("pit-statistics-storage",{error:error?.message})}}function hkPitLogLikelihood(wins,losses,p){if(!Number.isFinite(wins)||!Number.isFinite(losses)||wins<0||losses<0||!Number.isFinite(p)||p<0||p>1)return NaN;return(wins===0?0:wins*Math.log(p))+(losses===0?0:losses*Math.log1p(-p))}function hkPitProbabilitySummary(wins,attempts){if(!Number.isSafeInteger(attempts)||attempts<=0||!Number.isSafeInteger(wins)||wins<0||wins>attempts)return null;const p=wins/attempts,z=1.959963984540054,z2=z*z,den=1+z2/attempts;const center=(p+z2/(2*attempts))/den,half=z*Math.sqrt(p*(1-p)/attempts+z2/(4*attempts*attempts))/den;return{wins,attempts,probability:p,logLikelihood:hkPitLogLikelihood(wins,attempts-wins,p),method:"bernoulli-mle",low:wins===0?0:Math.max(0,center-half),high:wins===attempts?1:Math.min(1,center+half),usable:attempts>=30&&wins>=3&&attempts-wins>=3}}function hkPitEmpiricalEstimate(s,level=s?.pit?.level,enemy=s?.pit?.enemy_power){if(!hkPitEmpiricalKey(s)||!Number.isSafeInteger(level)||level<0||!Number.isSafeInteger(enemy)||enemy<=0)return null;const key=hkPitEmpiricalKey(s,{...s.pit,level,enemy_power:enemy},{...s.preview,enemy_power:enemy}),row=key?hkPitEmpiricalStore()[key]:null;return row?hkPitProbabilitySummary(row.wins,row.attempts):null}function hkPitCostEstimate(p,freeAttempts=0){if(!Number.isFinite(p)||p<=0||p>1||!Number.isSafeInteger(freeAttempts)||freeAttempts<0)return null;const q=1-p,attempts90=p===1?1:Math.ceil(Math.log(.1)/Math.log1p(-p));return{attempts:1/p,equivalentPaws:(1-p)/(5*p),attempts90,paws90:Math.ceil(Math.max(0,attempts90-freeAttempts)/5),paidRestores:p===1?freeAttempts?0:1:Math.exp(freeAttempts*Math.log1p(-p))/-Math.expm1(5*Math.log1p(-p))}}let hkPitAdvisorRulesBusy=false,hkPitAdvisorRulesRetry=0,hkPitAdvisorNativeUI=null;function hkPitAdvisorClearUI(){document.getElementById("hk-pit-advisor")?.remove();const ui=hkPitAdvisorNativeUI;hkPitAdvisorNativeUI=null;if(ui){if(ui.value.textContent===ui.installed)ui.value.textContent=ui.original;ui.value.style.fontSize=ui.fontSize;if(ui.widgetStyle!==undefined)ui.widget.style.cssText=ui.widgetStyle;ui.widget.title=ui.title}}async function hkPitAdvisorEnsureRules(version){if(!version||hkPitAdvisorDefinitions?.version===version||hkPitAdvisorRulesBusy||Date.now()<hkPitAdvisorRulesRetry)return;const cached=load().pitAdvisorRulesCache;if(cached?.version===version){const rules=hkAdvisor_pitRules(cached.rules);if(rules){hkPitAdvisorDefinitions={version,rules};return}}hkPitAdvisorRulesBusy=true;hkPitAdvisorRulesRetry=Date.now()+3e5;try{const base=/-ru(?:[.-]|$)|\/\/ru[.-]/.test(apiBase)?"https://cdn-ru-prod-static-api.hwgame.cloud":GROWTH_STATIC_API;const request=nativeNetworkFetch||window.fetch.bind(window);const{response,text}=await gameFetchText(request,base+"/hamsters/view",{cache:"force-cache"},15e3);if(!response.ok)throw new Error("HTTP "+response.status);const body=JSON.parse(text),rules=hkAdvisor_pitRules(body);if(body.version!==version||!rules)throw new Error("Версия или структура правил не совпадает");if(hkFullyClosed)return;hkPitAdvisorDefinitions={version,rules};try{save({pitAdvisorRulesCache:{version,rules}})}catch(_){}if(root?.querySelector("#hk-pit-forecast"))renderPitForecast()}catch(error){recordDiagnostic("pit-advisor-rules",{error:error?.message})}finally{hkPitAdvisorRulesBusy=false}}function hkPitAdvisorHydrate(s,snapshot){if(!s||String(snapshot?.player?.id||"")!==s.scope.split("|").pop())return;if(snapshot.version&&snapshot.version!==s.version)return;if(s.factions.size!==8&&Array.isArray(snapshot.playerFactions)){s.modelCache=null;for(const row of snapshot.playerFactions){const value=hkAdvisor_pitFaction(row);if(value&&hkAdvisor_HPIT_ENEMIES.has(row.id))s.factions.set(row.id,value)}}if(!s.complete&&Array.isArray(snapshot.player_hamster_generals)){s.modelCache=null;s.generals.clear();for(const row of snapshot.player_hamster_generals){const value=hkAdvisor_pitGeneral(row);if(value.id)s.generals.set(value.id,value)}s.complete=true}for(const[field,key]of[["pit","pit"],["boss","pit2"]]){const row=snapshot[key];if(row?.level===s[field].level&&row?.active_enemy_faction===s[field].active_enemy_faction&&Number.isSafeInteger(row?.enemy_power)&&row.enemy_power>0&&!s[field].enemy_power)s[field].enemy_power=row.enemy_power}}function hkPitAdvisorObserve(url,body,requestContext=null){if(!body||typeof body!=="object"||hkFullyClosed)return;const path=new URL(url,location.href).pathname;if(path==="/hamsters/view"){if(typeof growthHamstersStaticDocument!=="undefined"&&Array.isArray(body.hamsters)&&body.hamsters.length<=2e4)growthHamstersStaticDocument=body;const rules=hkAdvisor_pitRules(body);if(rules&&typeof body.version==="string")hkPitAdvisorDefinitions={version:body.version,rules};return}const player=String(body.player?.id||playerDocument?.player?.id||"");if(!player||!apiBase)return;if(requestContext){const activePlayer=String(playerDocument?.player?.id||"");if(requestContext.realm!==apiBase||requestContext.player&&requestContext.player!==player||activePlayer&&activePlayer!==player)return false}if(path.endsWith('/start'))try{hkRoute.noteStart(path,body)}catch{}
-if(requestContext?.lapland)try{hkRoute.lapland.observeFinish(path,body,requestContext)}catch{}
+if(requestContext?.lapland)try{(requestContext.lapland.districtHunt?hkRoute.huntSample:hkRoute.lapland.observeFinish)(path,body,requestContext)}catch{}
 const scope=apiBase+"|"+player,version=typeof body.version==="string"?body.version:null;if(typeof hkBusinessTimerObserve==="function")hkBusinessTimerObserve(path,body,scope,requestContext);if(requestContext&&hkPitAdvisorState&&scope!==hkPitAdvisorState.scope&&requestContext.sequence<(hkPitAdvisorState.scopeSequence||0))return false;if(requestContext&&hkPitAdvisorState?.scope===scope&&version&&version!==hkPitAdvisorState.version&&requestContext.sequence<Math.max(0,...Object.values(hkPitAdvisorState.inputSequences||{})))return false;if(!hkPitAdvisorState||hkPitAdvisorState.scope!==scope||version&&hkPitAdvisorState.version!==version){hkPitAdvisorState={scope,scopeSequence:requestContext?.sequence||0,version:version||"",factions:new Map,generals:new Map,complete:false,pit:{},boss:{},preview:null,bossPreview:null}}const s=hkPitAdvisorState;const mutation=/\/(?:battle|start|respawn|finish|change_preset)$/.test(path);if(requestContext&&mutation&&requestContext.sequence<Math.max(0,...Object.values(s.inputSequences||{})))return false;if(requestContext&&Number.isSafeInteger(requestContext.sequence)){s.inputSequences||={};const fields=["player","playerFactions","player_hamster_generals","player_hamsteresses_skill_line","pit","pit2","pit_pve","pit_preview","pit2_preview","pit_pve_preview"];const accepted={...body};for(const key of fields)if(Object.prototype.hasOwnProperty.call(body,key)){const rosterSequence=Math.max(s.inputSequences.playerFactions||0,s.inputSequences.player_hamster_generals||0);if(requestContext.sequence<Math.max(s.inputSequences[key]||0,key.endsWith("_preview")?rosterSequence:0))delete accepted[key];else s.inputSequences[key]=requestContext.sequence}for(const[key,preview]of[["pit","pit_preview"],["pit2","pit2_preview"],["pit_pve","pit_pve_preview"]]){if(body[key]&&!accepted[key])delete accepted[preview];if(accepted[key])s.inputSequences[preview]=Math.max(s.inputSequences[preview]||0,requestContext.sequence)}if(fields.some(key=>Object.prototype.hasOwnProperty.call(body,key))&&!fields.some(key=>Object.prototype.hasOwnProperty.call(accepted,key)))return false;body=accepted}s.modelCache=null;if(path==="/pit/view"&&body.version===s.version&&Number.isInteger(body.maxHealth)&&body.maxHealth>=1&&body.maxHealth<=100&&Number.isInteger(body.maxHealthVIP)&&body.maxHealthVIP>=1&&body.maxHealthVIP<=100)s.healthCatalogue={version:s.version,realm:apiBase,normal:body.maxHealth,vip:body.maxHealthVIP};if(path==="/player/me")s.budgetVip=null;if(body.player&&typeof body.player.vip_status_applied==="boolean"){const applied=body.player.vip_status_applied,timer=body.player.vip_status_end_timer;s.budgetVip={applied,endsAt:applied&&Number.isSafeInteger(timer)&&timer>0?Date.now()+timer:null}}if(path==="/player/me"||Array.isArray(body.player_hamsteresses_skill_line)){if(path==="/player/me")s.budgetSkills=Array.isArray(body.player_hamsteresses_skill_line)?new Map:null;if(s.budgetSkills&&Array.isArray(body.player_hamsteresses_skill_line)){const seen=new Set;for(const row of body.player_hamsteresses_skill_line){if(!/^hamsteress_pits_0[12]_line_01$/.test(row?.id||""))continue;if(seen.has(row.id)||!Number.isInteger(row.level)||row.level<-1||row.level>100){s.budgetSkills=null;break}seen.add(row.id);s.budgetSkills.set(row.id,row.level)}}}if(Array.isArray(body.playerFactions)||Array.isArray(body.player_hamster_generals)){s.preview=null;s.bossPreview=null}if(Array.isArray(body.playerFactions)){for(const row of body.playerFactions){if(hkAdvisor_HPIT_ENEMIES.has(row?.id)){const value=hkAdvisor_pitFaction(row);if(value)s.factions.set(row.id,value);else s.factions.delete(row.id)}}}if(Array.isArray(body.player_hamster_generals)){if(path==="/player/me"&&Array.isArray(body.playerFactions)&&body.player?.id){s.generals.clear();s.complete=true}for(const row of body.player_hamster_generals){const value=hkAdvisor_pitGeneral(row);if(value.id)s.generals.set(value.id,value)}}for(const[key,previewKey,stateKey]of[["pit","pit_preview","preview"],["pit2","pit2_preview","bossPreview"]]){const field=key==="pit"?"pit":"boss",next=body[key];if(next&&typeof next==="object"){if(next.is_finish===true||["level","enemy_power","active_enemy_faction","active_player_faction","mass_multiplier"].some(name=>next[name]!=null&&s[field][name]!==next[name]))s[stateKey]=null;if(next.level!=null&&s[field].level!==next.level)s[field]={};s[field]={...s[field],...next}}if(hkAdvisor_validPitPreview(body[previewKey]))s[stateKey]={...body[previewKey]}}if(mutation){if(!body.pit_preview)s.preview=null;if(!body.pit2_preview)s.bossPreview=null}if(body.pit_preview||body.pit2_preview||body.pit_pve_preview||body.pit||body.pit2||body.pit_pve||body.playerFactions||body.player_hamster_generals)try{hkRoute.rememberDistrictPreview(s,body)}catch{}
 if(typeof requestAnimationFrame==="function"&&!hkPitAdvisorRender.queued){hkPitAdvisorRender.queued=true;requestAnimationFrame(()=>{hkPitAdvisorRender.queued=false;if(hkFullyClosed||hkPitAdvisorState!==s)return;try{hkPitAdvisorRender()}catch(error){recordDiagnostic("pit-advisor-render",{error:error?.message})}})}}function hkPitAdvisorValues(s,mode,definitions){const boss=mode==="boss_pit",preview=boss?s?.bossPreview:s?.preview,pit=boss?s?.boss:s?.pit;if(!preview||pit?.is_finish===true)return null;const rules=definitions?.version===s.version?definitions.rules:null;const key=JSON.stringify([mode,s.version,s.complete,s.factions?.size,s.generals?.size,preview.power,preview.enemy_power,preview.winrate,preview.player_subfactions,pit.level,pit.enemy_power,pit.active_enemy_faction,pit.active_player_faction,pit.mass_multiplier]);const cached=s.modelCache?.key===key&&s.modelCache.rules===rules?s.modelCache:null;const estimate=cached?cached.estimate:hkAdvisor_estimatePit(preview,pit,s.version,mode);if(!estimate)return null;let average=cached?cached.average:null;if(!cached&&!boss&&s.complete&&estimate.source==="model"){const powers=hkAdvisor_reconstructPitPowers(s.factions,s.generals,preview,rules),native=powers?.get(pit.active_enemy_faction);if(native?.power===preview.power&&native.players.includes(pit.active_player_faction)){const rows=[...powers.values()].map(row=>hkAdvisor_estimatePitProbability(row.power,preview.enemy_power??pit.enemy_power,s.version));if(rows.length===8&&rows.every(Boolean))average=rows.reduce((sum,row)=>sum+row.percent,0)/8}}if(cached)s.modelCacheHits=(s.modelCacheHits||0)+1;else{s.modelCacheMisses=(s.modelCacheMisses||0)+1;s.modelCache={key,rules,estimate,average}}const empirical=!boss?hkPitEmpiricalEstimate(s):null;const empiricalBasis=average===null&&empirical?.usable===true;if(empiricalBasis)average=100*empirical.probability;const basis=boss?estimate.percent:average;let missing="";const reasons={version:"Версия игры вне проверенной модели","fractional-api":"Дробный шанс игры известен только для текущего боя","upper-tail":"Верхняя граница шанса не подтверждена",power:"Не хватает силы отряда или противника",domain:"Сила противника вне проверенного диапазона",branch:"Для этого соотношения сил модель не подтверждена",mismatch:"Модель расходится с игровым превью"};if(average===null&&!boss)missing=!rules?"Правила картелей ещё не загружены":s.factions.size!==8?"Нет полного состава 8 картелей":!s.complete?"Нет полного списка генералов":!(preview.enemy_power??pit.enemy_power)?"Игра ещё не передала силу противника":estimate.source!=="model"?reasons[estimate.reason]||"Модель не подтверждена: "+String(estimate.reason||""):"Сила отряда не совпала с игровым превью";const approximate=estimate.source==="model"&&(estimate.approximate||average!==null&&average<1);const pawInputs=hkPitPawInputs(s,mode);return{current:estimate.percent,source:estimate.source,reason:estimate.reason,average,paws:hkPitPawEquivalent(basis,pawInputs.cap,pawInputs.skills),pawInputs,missing,empirical,empiricalBasis,approximate,uncertaintyFactor:null}}function hkPitAdvisorFormatPercent(value){if(!Number.isFinite(value))return"—";const magnitude=Math.abs(value);const digits=magnitude>0&&magnitude<.01?Math.max(2,Math.ceil(-Math.log10(magnitude))):2;if(digits>20)return value.toLocaleString("ru-RU",{notation:"scientific",maximumSignificantDigits:2});return value.toLocaleString("ru-RU",{minimumFractionDigits:digits,maximumFractionDigits:digits})}function hkPitAdvisorDiagnostic(){const s=hkPitAdvisorState,scope=apiBase+"|"+String(playerDocument?.player?.id||"");if(!s||s.scope!==scope)return{available:false,reason:"Нет данных текущего аккаунта"};const whole=n=>Number.isSafeInteger(n)&&n>=0?n:null,finite=n=>Number.isFinite(n)?n:null;const values=hkPitAdvisorValues(s,"pit",hkPitAdvisorDefinitions);return{available:true,model:"ohk-3.3.33",pawInputs:values?.pawInputs?{healthPerPaw:values.pawInputs.cap,capacityKnown:values.pawInputs.capacityKnown,skillsKnown:values.pawInputs.skills!==null,save:finite(values.pawInputs.skills?.save),replenish:finite(values.pawInputs.skills?.replenish)}:null,gameVersion:String(s.version||"").slice(0,64),level:whole(s.pit?.level),health:whole(s.pit?.health),mass:whole(s.pit?.mass_multiplier),power:whole(s.preview?.power),enemyPower:whole(s.preview?.enemy_power??s.pit?.enemy_power),nativeChance:finite(s.preview?.winrate),factions:s.factions?.size||0,generals:s.generals?.size||0,rosterComplete:s.complete===true,rulesReady:hkPitAdvisorDefinitions?.version===s.version,source:values?.source||null,average:finite(values?.average),paws:finite(values?.paws),missing:values?values.missing:"Нет текущего превью",empirical:values?.empirical?{attempts:whole(values.empirical.attempts),wins:whole(values.empirical.wins),usable:values.empirical.usable===true}:null}}function hkPitAdvisorRender(){if(typeof hkInterfaceEnabled==="function"&&!hkInterfaceEnabled("pitChance")){hkPitAdvisorClearUI();return}let panel=document.getElementById("hk-pit-advisor");const mode=hkAdvisor_nativePitMode(document,window);if(mode&&!hkPitAdvisorState&&(hkStateStore.snapshot||playerDocument))hkPitAdvisorObserve(apiBase+"/player/me",hkStateStore.snapshot||playerDocument);const s=hkPitAdvisorState;const scope=apiBase+"|"+String(playerDocument?.player?.id||"");const widget=document.querySelector(".pit-fight-buttons__aside.winrate-info:not(#ohk-pit-overall)");if(hkFullyClosed||!licenseState.allowed||!mode||!s||s.scope!==scope||!widget||!widget.getClientRects().length){hkPitAdvisorClearUI();return}hkPitAdvisorHydrate(s,hkStateStore.snapshot||playerDocument);void hkPitAdvisorEnsureRules(s.version);let values=hkPitAdvisorValues(s,mode,hkPitAdvisorDefinitions);if(!values&&(mode==="pit"?s.pit:s.boss)?.is_finish===true){hkPitAdvisorClearUI();return}const nativeValue=widget.querySelector(".winrate-info__value");if(!nativeValue){hkPitAdvisorClearUI();return}if(hkPitAdvisorNativeUI?.value!==nativeValue)hkPitAdvisorClearUI();let painted=nativeValue.textContent||"";if(hkPitAdvisorNativeUI&&painted===hkPitAdvisorNativeUI.installed)painted=hkPitAdvisorNativeUI.original;const nativeNumber=Number(painted.replace(/\s/g,"").replace(",",".").replace(/%/g,""));const preview=mode==="pit"?s.preview:s.bossPreview;if(painted.trim()&&!Number.isFinite(nativeNumber)){hkPitAdvisorClearUI();return}if(!values||painted.trim()&&Math.abs(nativeNumber-preview?.winrate)>1e-6)values={current:painted.trim()?nativeNumber:null,average:null,paws:null,source:"game",missing:"Ожидание актуального превью"};const root=widget.closest(".pit-fight-buttons")||widget.parentElement;panel=document.getElementById("hk-pit-advisor");if(!panel){panel=document.createElement("div");panel.id="hk-pit-advisor";panel.setAttribute("role","status");panel.style.cssText="position:relative;flex:0 0 96px;width:96px;min-width:96px;max-width:96px;height:60px;align-self:center;order:-1;margin-right:8px;padding:2px 4px;box-sizing:border-box;border:1px solid #ad9855;border-radius:4px;background:#171009;color:#d6c475;text-align:center;line-height:1.1";const paws=document.createElement("div");paws.dataset.hkPaws="1";paws.style.cssText="position:absolute;bottom:calc(100% + 7px);left:0;white-space:nowrap;font:600 16px/1.2 sans-serif;color:#d6c475";const average=document.createElement("strong");average.dataset.hkAverage="1";average.style.cssText="display:block;white-space:nowrap;font:700 32px/1.2 sans-serif";const label=document.createElement("small");label.textContent="% средний";label.style.cssText="display:block;font-size:9px";panel.append(paws,average,label)}if(panel.parentElement!==root)root.prepend(panel);const average=panel.querySelector("[data-hk-average]"),paws=panel.querySelector("[data-hk-paws]");const averageText=(values.average===null?"":"≈")+hkPitAdvisorFormatPercent(values.average),pawsText="🐾 на уровень "+(values.paws===null?"—":"≈"+values.paws.toLocaleString("ru-RU",{minimumFractionDigits:1,maximumFractionDigits:1}));if(average.textContent!==averageText)average.textContent=averageText;if(paws.textContent!==pawsText)paws.textContent=pawsText;average.style.fontSize=Math.min(32,Math.max(10,Math.floor(140/averageText.length)))+"px";panel.querySelector("small").textContent=values.empiricalBasis?"по боям":"средний";let stats=panel.querySelector("[data-hk-statistics]");if(!stats){stats=document.createElement("small");stats.dataset.hkStatistics="1";stats.style.cssText="display:block;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";panel.append(stats)}const e=values.empirical;stats.textContent=(values.average===null&&values.missing?values.missing+". ":"")+(e?e.wins+"/"+e.attempts+" побед · 95%: "+hkPitAdvisorFormatPercent(100*e.low)+"–"+hkPitAdvisorFormatPercent(100*e.high)+"%"+(e.usable?" · 🐾 ≈"+hkPitPawEquivalent(100*e.high,values.pawInputs?.cap||5,values.pawInputs?.skills).toFixed(1)+"–"+hkPitPawEquivalent(100*e.low,values.pawInputs?.cap||5,values.pawInputs?.skills).toFixed(1):" · мало боёв"):"");if(values.approximate)stats.textContent+=" · Низкий шанс: оценка OHK 3.3.33 по исходам боёв; неопределённость растёт при редких победах (не доверительный интервал).";const statisticsDetails=stats.textContent;stats.textContent="";stats.style.display="none";stats.title=statisticsDetails;if(!hkPitAdvisorNativeUI)hkPitAdvisorNativeUI={value:nativeValue,widget,original:painted,title:widget.title,fontSize:nativeValue.style.fontSize,widgetStyle:widget.style.cssText,installed:null};widget.style.cssText=(hkPitAdvisorNativeUI.widgetStyle||"")+";flex:0 0 96px;width:96px;min-width:96px;max-width:96px;height:60px;box-sizing:border-box;align-self:center;white-space:nowrap";hkPitAdvisorNativeUI.original=painted;const currentText=(values.source==="model"?"≈":"")+hkPitAdvisorFormatPercent(values.current)+(painted.includes("%")?"%":"");if(nativeValue.textContent!==currentText)nativeValue.textContent=currentText;nativeValue.style.fontSize=Math.min(32,Math.max(10,Math.floor(140/currentText.length)))+"px";hkPitAdvisorNativeUI.installed=currentText;panel.title=(values.missing?values.missing+". ":"")+"Оценка, не гарантия. Среднее — по всем 8 картелям с проверкой текущего превью. Лапки = max(0, (1−p)×(1−сохранение)/p − восстановление) / HP за лапку: победа здоровье не расходует. Независимые попытки, равномерный выбор картелей и неизменная сила предполагаются. Текущее бесплатное здоровье и округление до целых восстановлений в показателе на уровень не учтены.";if(values.pawInputs)panel.title+=" HP за лапку: "+values.pawInputs.cap+(values.pawInputs.capacityKnown?" из каталога.":" — базовое допущение OHK, каталог ещё не подтверждён.")+(values.pawInputs.skills?" Известные навыки сохранения и восстановления HP учтены.":" Навыки не подтверждены: показана базовая оценка без бонусов.");if(values.approximate)panel.title+=" Ниже 1% используется аппроксимация OHK 3.3.33 по исходам боёв, не точный шанс сервера; универсального множителя неопределённости нет.";if(e)panel.title+=" Личная статистика только этого уровня, версии, турнира и неизменного набора сил. Диапазон 95% — статистическая оценка при независимых неизменных условиях, не гарантия. Ноль побед не означает нулевую вероятность.";if(statisticsDetails)panel.title+=" "+statisticsDetails;if(values.empiricalBasis){const cost=hkPitCostEstimate(e.probability,Number.isSafeInteger(s.pit.health)?s.pit.health:0);panel.title="По фактической частоте побед этого уровня и неизменного отряда. Не точная формула игры. 95%: "+hkPitAdvisorFormatPercent(100*e.low)+"–"+hkPitAdvisorFormatPercent(100*e.high)+"%. Среднее "+cost.attempts.toFixed(1)+" попыток; ориентир 90% при постоянном шансе: "+cost.attempts90+" попыток (до "+cost.paws90+" пакетов по 5 после текущего здоровья)."}widget.title=values.source==="model"?"Приближённый дробный шанс по модели, сверенной с игровым превью.":"Значение игры, оформленное с двумя знаками. Нулевое значение может быть округлено сервером; дробный шанс пока не подтверждён."}function acceptPitDocument(url,documentValue,requestContext=null){try{if(hkPitAdvisorObserve(url,documentValue,requestContext)===false)return}catch(error){recordDiagnostic("pit-advisor-observe",{error:error?.message})}if(!documentValue||typeof documentValue!=="object")return;const path=new URL(url||location.href,location.href).pathname;const runtime={...load().pitRuntimeLevels||{}};const visit=(pitType,value,inheritedLevel=null)=>{if(!value||typeof value!=="object")return;if(Array.isArray(value)){value.forEach(row=>visit(pitType,row,inheritedLevel));return}const rawLevel=number(value.level??value.round??value.pit_level);const level=rawLevel!==null?pitDisplayedLevel(rawLevel):inheritedLevel||runtime[pitType]||null;if(level)runtime[pitType]=level;const rounds=Array.isArray(value.rounds)?value.rounds.filter(row=>number(row?.enemy_power)>0):[];if(rounds.length){const directEnemyPower=number(value.enemy_power??value.enemyPower);const roundEnemyPowers=rounds.map(row=>Number(row.enemy_power));const enemyPower=Math.round(pitType==="gang"?Math.min(...roundEnemyPowers):directEnemyPower||roundEnemyPowers.reduce((sum,power)=>sum+power,0)/roundEnemyPowers.length);const powered=rounds.filter(row=>number(row.power)>0);const playerPower=powered.length?Math.round(powered.reduce((sum,row)=>sum+Number(row.power),0)/powered.length):pitCombinedPlayerPower(value);const roundFactionPowers=pitType==="gang"&&powered.length>=8?powered.slice(0,8).map(row=>Number(row.power)):[];const roundChances=rounds.map(row=>normalizePitChance(row.winrate));const validChances=roundChances.filter(row=>row!==null);const winrate=normalizePitChance(value.winrate)??(validChances.length===rounds.length?pitAtLeastWins(validChances,5):null);rememberPitObservation(pitType,{level,enemyPower,playerPower,winrate,supportPower:pitSupportPower(value),factionPowers:roundFactionPowers.length?roundFactionPowers:pitFactionPowers(value,pitType),roundEnemyPowers,roundChances,source:"network"});return}const enemyPower=number(value.enemy_power??value.enemyPower);if(enemyPower&&level)rememberPitObservation(pitType,{level,enemyPower,playerPower:pitCombinedPlayerPower(value),winrate:value.winrate,supportPower:pitSupportPower(value),factionPowers:pitFactionPowers(value,pitType),source:"network"});Object.values(value).forEach(child=>visit(pitType,child,level))};if(path==="/player/me"){const roots=[documentValue,documentValue.player,documentValue.data].filter(Boolean);for(const base of roots){const context={player_factions:base?.player_factions,player_subfactions:base?.player_subfactions};const normal=base?.pit,boss=base?.pit2??base?.boss_pit,gang=base?.pit_pve;const normalLevel=pitDisplayedLevel(normal?.level??normal?.round??normal?.pit_level);const bossLevel=pitDisplayedLevel(boss?.level??boss?.round??boss?.pit_level);const gangLevel=pitDisplayedLevel(gang?.level??gang?.round??gang?.pit_level);visit("normal",normal&&{...context,...normal});visit("normal",base?.pit_preview&&{...context,...base.pit_preview},normalLevel);visit("boss",boss&&{...context,...boss});visit("boss",base?.pit2_preview&&{...context,...base.pit2_preview},bossLevel);visit("gang",gang&&{...context,...gang});visit("gang",base?.pit_pve_preview&&{...context,...base.pit_pve_preview},gangLevel)}}else{const pitType=pitApiType(path);if(pitType){lastNetworkPitContext={pitType,at:Date.now()};const roots=[documentValue,documentValue.player,documentValue.data].filter(Boolean);const explicit=[];for(const base of roots){const state=pitType==="normal"?base?.pit:pitType==="boss"?base?.pit2??base?.boss_pit:base?.pit_pve;const preview=pitType==="normal"?base?.pit_preview:pitType==="boss"?base?.pit2_preview:base?.pit_pve_preview;const inheritedLevel=pitDisplayedLevel(state?.level??state?.round??state?.pit_level)||runtime[pitType]||null;const context={player_factions:base?.player_factions,player_subfactions:base?.player_subfactions};if(state)explicit.push({value:{...context,...state},level:null});if(preview)explicit.push({value:{...context,...preview},level:inheritedLevel})}if(explicit.length)explicit.forEach(row=>visit(pitType,row.value,row.level));else visit(pitType,documentValue)}}hkWriteState({...load(),pitRuntimeLevels:runtime})}function isGameApiRequest(url){try{const target=new URL(String(url||""),location.href),origins=new Set([new URL(GAME_API_FALLBACK).origin]);if(apiBase)origins.add(new URL(apiBase).origin);return origins.has(target.origin)}catch(_){return false}}function acceptSharedGameResponse(url,documentValue){if(!documentValue||typeof documentValue!=="object"||!isGameApiRequest(url))return;let path="";try{path=new URL(String(url||""),location.href).pathname}catch(_){}if(path==="/player/me")return;if(path==="/war_plans")syncDistrictNodes(documentValue);const before=hkStateStore.revision,merged=hkStateStore.merge(documentValue,`game-ui:${path||"response"}`);if(hkStateStore.revision!==before&&merged){playerDocument=merged;if(hkBusinessUiVisible())try{refreshBusinessData()}catch(_){}}}const HK_NATIVE_GAME_PRIORITY_REV="native-game-priority-no-bridge-race-20260921-r1";const HK_CLAN_SHOP_PURCHASE_HISTORY_CAPTURE_REV="clan-shop-purchase-history-capture-20260922-r1";let clanShopPurchaseHistoryLastFingerprint="";function clanShopHistoryTextValue(value){if(value==null)return"";if(typeof value==="string"||typeof value==="number")return String(value);return""}function clanShopHistoryObjectText(row){if(!row||typeof row!=="object")return"";const nested=[row,row.shop_lot,row.shopLot,row.lot,row.item,row.reward,row.view,row.lot_view,row.lotView].filter(Boolean);const keys=["shop_lot_id","shopLotId","lot_id","lotId","id","name","title","label","text","lot_name","lotName","shop_lot_name","shopLotName","reward_id","rewardId"];return nested.flatMap(obj=>keys.map(key=>clanShopHistoryTextValue(obj?.[key]))).filter(Boolean).join(" ").toLowerCase()}function clanShopHistoryItemType(row){const text=clanShopHistoryObjectText(row);if(!text)return"";if(text.includes("mf_clan_shoplot_lvl20_bonus_hballs")||/шар.{0,32}идол|идол.{0,32}шар|idol.{0,32}ball|ball.{0,32}idol/.test(text))return"idol_orbs";if(text.includes("mf_clan_shoplot_random_business_r3_lvl_15")||/случайн.{0,24}s\s*\+.{0,24}бизнес|s\s*\+.{0,24}бизнес|s\s*\+.{0,24}business|business.{0,24}s\s*\+/.test(text))return"splus_businesses";return""}const HK_CLAN_SHOP_PURCHASE_HISTORY_PARSER_REV="clan-shop-purchase-history-parser-20260922-r2";function clanShopHistoryTimestamp(row){if(!row||typeof row!=="object")return 0;const values=[row.purchased_at,row.purchasedAt,row.created_at,row.createdAt,row.timestamp,row.purchase_time,row.purchaseTime,row.datetime,row.date_time,row.dateTime,row.purchase_date_time,row.purchaseDateTime];for(const value of values){if(value==null||value==="")continue;if(typeof value==="number"){const ms=value>1e11?value:value*1e3;if(Number.isFinite(ms)&&ms>9e11)return Math.floor(ms/1e3)}const text=String(value).trim();if(/^\d+(?:\.\d+)?$/.test(text)){let n=Number(text);if(n>1e11)n/=1e3;if(Number.isFinite(n)&&n>1e9)return Math.floor(n)}const parsed=Date.parse(text);if(Number.isFinite(parsed)&&parsed>0)return Math.floor(parsed/1e3)}const dateText=String(row.date??row.purchase_date??row.purchaseDate??row.created_date??row.createdDate??"").trim();const timeText=String(row.time??row.purchase_time_text??row.purchaseTimeText??row.created_time??row.createdTime??"").trim();if(dateText){const match=dateText.match(/^(\d{1,2})[.\/-](\d{1,2})(?:[.\/-](\d{2,4}))?$/);if(match){const day=Number(match[1]),month=Number(match[2]);let year=match[3]?Number(match[3]):(new Date).getFullYear();if(year<100)year+=2e3;let hour=0,minute=0,second=0;const tm=timeText.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);if(tm){hour=Number(tm[1]);minute=Number(tm[2]);second=Number(tm[3]||0)}const local=new Date(year,month-1,day,hour,minute,second,0);if(Number.isFinite(local.getTime())&&local.getFullYear()===year&&local.getMonth()===month-1&&local.getDate()===day){return Math.floor(local.getTime()/1e3)}}}return 0}function clanShopHistoryBuyer(row){if(!row||typeof row!=="object")return{player_id:"",nickname:""};const objectNodes=[row,row.player,row.buyer,row.purchaser,row.member,row.clan_member,row.clanMember,row.user&&typeof row.user==="object"?row.user:null,row.author&&typeof row.author==="object"?row.author:null].filter(Boolean);const idKeys=["player_id","playerId","buyer_player_id","buyerPlayerId","user_id","userId","purchaser_id","purchaserId","member_id","memberId","author_id","authorId"];const nameKeys=["nickname","name","username","user_name","userName","player_name","playerName","display_name","displayName","buyer_name","buyerName","purchaser_name","purchaserName"];let playerId="",nickname="";for(const node of objectNodes){if(!playerId){for(const key of idKeys){const value=String(node?.[key]??"").trim();if(/^\d{5,20}$/.test(value)){playerId=value;break}}if(!playerId){const value=String(node?.id??"").trim();if(/^\d{5,20}$/.test(value))playerId=value}}if(!nickname){for(const key of nameKeys){const value=String(node?.[key]??"").trim();if(value&&!/^\d+$/.test(value)){nickname=value;break}}}}if(!nickname){for(const key of["user","author","buyer","purchaser"]){const value=row?.[key];if(typeof value==="string"&&value.trim()&&!/^\d+$/.test(value.trim())){nickname=value.trim();break}}}return{player_id:playerId,nickname}}function clanShopHistoryLot(row){const nodes=[row,row.shop_lot,row.shopLot,row.lot,row.item,row.reward,row.view,row.lot_view,row.lotView].filter(Boolean);let lotId="",lotName="";for(const node of nodes){if(!lotId){for(const key of["shop_lot_id","shopLotId","lot_id","lotId"]){const value=String(node?.[key]??"").trim();if(value){lotId=value;break}}if(!lotId){const value=String(node?.id??"").trim();if(value&&/shoplot|shop_lot|clan_shop/i.test(value))lotId=value}}if(!lotName){for(const key of["lot_name","lotName","shop_lot_name","shopLotName","name","title"]){const value=String(node?.[key]??"").trim();if(value){lotName=value;break}}}}return{lot_id:lotId,lot_name:lotName}}function clanShopHistoryHash(text){let hash=2166136261;for(let i=0;i<text.length;i++){hash^=text.charCodeAt(i);hash=Math.imul(hash,16777619)}return(hash>>>0).toString(16).padStart(8,"0")}function clanShopPurchaseHistoryRows(path,documentValue){if(!documentValue||typeof documentValue!=="object")return[];if(["/player/me","/shop/view","/shop/buy","/player/battle/fast","/buildings"].includes(path)||
  /^\/player\/building(?:\/|$)|^\/game_area\/[^/]+\/buildings$/.test(path))return[];const structured=path==="/clan/shop_history"&&Array.isArray(documentValue.clan_shop_lot_history);const roots=structured?documentValue.clan_shop_lot_history.filter(row=>{const id=String(row?.shop_lot_id||"");return id?id==="mf_clan_shoplot_lvl20_bonus_hballs"||id==="mf_clan_shoplot_random_business_r3_lvl_15":!!clanShopHistoryItemType(row)}).map(row=>({row,at:clanShopHistoryTimestamp(row)})).sort((a,b)=>b.at-a.at).slice(0,1e3).map(entry=>entry.row):[documentValue];const result=[],seenObjects=new Set,stack=[...roots].reverse(),occurrences=new Map;while(stack.length&&seenObjects.size<4e3){const row=stack.pop();if(!row||typeof row!=="object"||seenObjects.has(row))continue;seenObjects.add(row);if(Array.isArray(row)){for(const child of row)if(child&&typeof child==="object")stack.push(child);continue}const itemType=clanShopHistoryItemType(row);const purchasedAt=itemType?clanShopHistoryTimestamp(row):0;if(itemType&&purchasedAt){const buyer=clanShopHistoryBuyer(row);if(path==="/clan/shop_history"){const memberId=String(row.member_id??row.memberId??"").trim();if(/^[A-Za-z0-9_-]{1,80}$/.test(memberId))buyer.player_id=memberId}const lot=clanShopHistoryLot(row);const explicit=String(row.event_id??row.eventId??row.history_id??row.historyId??row.transaction_id??row.transactionId??"").trim();const stable=explicit||clanShopHistoryHash(JSON.stringify(row));const occurrence=(occurrences.get(stable)||0)+1;occurrences.set(stable,occurrence);result.push({event_key:String(path||"unknown")+":"+stable+(explicit?"":":"+occurrence),purchased_at:purchasedAt,buyer_player_id:buyer.player_id,buyer_nickname:buyer.nickname,lot_id:lot.lot_id,item_type:itemType,lot_name:lot.lot_name,source_path:String(path||"")})}for(const child of Object.values(row))if(child&&typeof child==="object")stack.push(child)}const unique=new Map;for(const row of result)unique.set(row.event_key,row);return[...unique.values()].sort((a,b)=>b.purchased_at-a.purchased_at).slice(0,500)}async function acceptClanShopPurchaseHistory(url,documentValue){if(!licenseState.allowed||!documentValue||typeof documentValue!=="object")return;let path="";try{path=new URL(String(url||""),location.href).pathname}catch(_){}const rows=clanShopPurchaseHistoryRows(path,documentValue);if(!rows.length)return;const fingerprint=JSON.stringify(rows.map(row=>[row.event_key,row.buyer_player_id,row.item_type,row.purchased_at]));if(fingerprint===clanShopPurchaseHistoryLastFingerprint)return;try{const result=await licensedServerJson(CLAN_SHOP_FACT_API_BASE,"/clan-shop-events/submit",{rows},false,"clan-shop-events");clanShopPurchaseHistoryLastFingerprint=fingerprint;recordDiagnostic("clan-shop-purchase-history",{path,rows:rows.length,accepted:Number(result?.accepted||0),unresolved:Number(result?.unresolved||0)})}catch(error){console.warn("[HK] Clan Shop purchase history sync failed",error)}}const HK_CLAN_SHOP_DOM_HISTORY_CAPTURE_REV="clan-shop-dom-history-capture-20260922-r3";let clanShopDomHistoryTimer=null;let clanShopDomHistoryFingerprint="";function clanShopDomPlayerId(row){if(!row)return"";const nodes=[row,...row.querySelectorAll?.("*")||[]].slice(0,180);for(const node of nodes){for(const attr of[...node?.attributes||[]]){const name=String(attr.name||"").toLowerCase();if(!/(player|user|member).*(id)|(^|-)id$/.test(name))continue;const value=String(attr.value||"").trim();const match=value.match(/(?:^|\D)(\d{5,20})(?:\D|$)/);if(match)return match[1]}const href=String(node?.getAttribute?.("href")||"");const match=href.match(/(?:player_id|playerId|user_id|userId|member_id|memberId)[=/:](\d{5,20})/i);if(match)return match[1]}return""}function clanShopDomLotTypeAndName(text){const value=String(text||"").replace(/\s+/g," ").trim();const idol=value.match(/(?:Хомячий\s+Шар\s+Идолов(?:\s*x\s*\d+)?|Hamster\s+Idol\s+Ball(?:\s*x\s*\d+)?)/i);if(idol)return{item_type:"idol_orbs",lot_name:idol[0]};const business=value.match(/(?:Случайный\s+S\s*\+\s*Бизнес|Random\s+S\s*\+\s*Business)/i);if(business)return{item_type:"splus_businesses",lot_name:business[0]};return null}function clanShopDomHistoryRows(){const body=document.body;if(!body)return[];const pageText=String(body.textContent||"");if(!/(Показывать\s+только\s+лоты\s+с\s+лимитом|Название\s+лота|Clan\s+Shop|lot\s+name)/i.test(pageText))return[];if(!/(Хомячий\s+Шар\s+Идолов|Случайный\s+S\s*\+\s*Бизнес|Hamster\s+Idol\s+Ball|Random\s+S\s*\+\s*Business)/i.test(pageText))return[];const itemNodes=[...body.querySelectorAll("*")].filter(node=>{if(!node||node.children?.length>12)return false;const text=String(node.textContent||"");return/(Хомячий\s+Шар\s+Идолов|Случайный\s+S\s*\+\s*Бизнес|Hamster\s+Idol\s+Ball|Random\s+S\s*\+\s*Business)/i.test(text)}).slice(0,500);const candidates=[];const seen=new Set;for(const leaf of itemNodes){let node=leaf,best=null;for(let depth=0;node&&node!==body&&depth<9;depth+=1,node=node.parentElement){const text=String(node.innerText||node.textContent||"").replace(/\s+/g," ").trim();if(text.length>700)break;if(/\b\d{1,2}[.\/-]\d{1,2}(?:[.\/-]\d{2,4})?\b/.test(text)&&/\b\d{1,2}:\d{2}(?::\d{2})?\b/.test(text)){best=node;break}}if(best&&!seen.has(best)){seen.add(best);candidates.push(best)}}const signatures=new Map;const result=[];for(const row of candidates){const raw=String(row.innerText||row.textContent||"").replace(/\u00a0/g," ").replace(/[ \t]+/g," ").trim();const oneLine=raw.replace(/\s*\n\s*/g," ").replace(/\s+/g," ").trim();const lot=clanShopDomLotTypeAndName(oneLine);if(!lot)continue;const dateMatch=oneLine.match(/\b(\d{1,2}[.\/-]\d{1,2}(?:[.\/-]\d{2,4})?)\b/);const timeMatch=oneLine.match(/\b(\d{1,2}:\d{2}(?::\d{2})?)\b/);if(!dateMatch||!timeMatch)continue;const purchasedAt=clanShopHistoryTimestamp({date:dateMatch[1],time:timeMatch[1]});if(!purchasedAt)continue;const lotPos=oneLine.toLowerCase().indexOf(lot.lot_name.toLowerCase());const timeEnd=(timeMatch.index||0)+timeMatch[0].length;let nickname=lotPos>timeEnd?oneLine.slice(timeEnd,lotPos).trim():"";nickname=nickname.replace(/^(?:Пользователь|User)\s*/i,"").replace(/\s+/g," ").trim();if(!nickname){const parts=raw.split(/\n+/).map(value=>value.replace(/\s+/g," ").trim()).filter(Boolean);const lotIndex=parts.findIndex(value=>clanShopDomLotTypeAndName(value));const timeIndex=parts.findIndex(value=>/^\d{1,2}:\d{2}(?::\d{2})?$/.test(value));if(lotIndex>timeIndex&&timeIndex>=0){nickname=parts.slice(timeIndex+1,lotIndex).join(" ").trim()}}if(!nickname||/^(?:Дата|Время|Пользователь|Название\s+лота|Date|Time|User|Lot\s+name)$/i.test(nickname))continue;const playerId=clanShopDomPlayerId(row);const signature=[dateMatch[1],timeMatch[1],nickname,lot.item_type,lot.lot_name].join("|");const occurrence=(signatures.get(signature)||0)+1;signatures.set(signature,occurrence);const explicitId=[...row.attributes||[]].map(attr=>String(attr.value||"")).find(value=>/(?:history|transaction|purchase|event)[-_:]?[A-Za-z0-9_-]{4,}/i.test(value))||"";const stable=explicitId||signature+"|"+occurrence;result.push({event_key:"dom:"+clanShopHistoryHash(stable),purchased_at:purchasedAt,buyer_player_id:playerId,buyer_nickname:nickname,lot_id:"",item_type:lot.item_type,lot_name:lot.lot_name,source_path:"dom:clan-shop-history"})}return result.slice(0,500)}let clanActivityHistoryFingerprint="";let clanActivityAutoBusy=false;function clanActivityDailySlot(now=Date.now()){return new Date(now+9*36e5-20*36e5).toISOString().slice(0,10)}// Only send the personal KSP lot limits. The game may vary access and bonuses by account.
@@ -3130,7 +3130,7 @@ box.innerHTML='<div class="hk-clan-head"><div><small>'+either("Этап «Сег
   if(!String(url).includes('/finish'))return null;
   try{
     const target=new URL(url,location.href);
-    if(target.origin===apiBase)return hkRoute.lapland.beforeFinish(target.pathname);
+    if(target.origin===apiBase)return hkRoute.lapland.beforeFinish(target.pathname)||hkRoute.huntBefore(target.pathname);
   }catch{}
   return null;
 }
@@ -3141,7 +3141,7 @@ const hkRoute = (() => {
     city_name_lapland_03:'Деревня Санты',city_name_lapland_04:'Берег фонарей',city_name_lapland_05:'Оленьи тропы'};
 
   const regions = lapland?eventRegions:{"city_name_berlin_03": "Берлин — Кварталы без номеров", "city_name_berlin_01": "Берлин — Улицы без вывесок", "city_name_boston_02": "Бостон — Гавань сухого закона", "city_name_washington_07": "Вашингтон — Земли ручных шерифов", "city_name_washington_01": "Вашингтон — Имения серых кардиналов", "city_name_dubai_04": "Дубай — Алмазный берег", "city_name_dubai_01": "Дубай — Свободная гавань", "city_name_lagos_01": "Лагос — Моторный базар", "city_name_london_06": "Лондон — Имения старых семей", "city_name_london_04": "Лондон — Кварталы букмекеров", "city_name_los_angeles_06": "Лос-Анджелес — Игорное побережье", "city_name_los_angeles_02": "Лос-Анджелес — Холмы каскадёров", "city_name_minsk_03": "Минск — Дачи под крышей", "city_name_moscow_04": "Москва — Гаражный кооператив", "city_name_moscow_02": "Москва — Тихие дворы", "city_name_moscow_05": "Москва — Мануфактура «Красная нить»", "city_name_new_york_05": "Нью-Йорк — Берег закрытых складов", "city_name_new_york_08": "Нью-Йорк — Кирпичные кварталы", "city_name_new_york_04": "Нью-Йорк — Стальной узел", "city_name_auckland_03": "Окленд — Берег двойного дна", "city_name_paris_05": "Париж — Бульвары ростовщиков", "city_name_paris_03": "Париж — Улицы двойников", "city_name_rio_de_janeiro_03": "Рио-де-Жанейро — Кварталы краденых масок", "city_name_rio_de_janeiro_01": "Рио-де-Жанейро — Холмы беглецов", "city_name_saint_petersburg_01": "Санкт-Петербург — Берег тихих причалов", "city_name_saint_petersburg_04": "Санкт-Петербург — Кварталы цепных псов", "city_name_seoul_03": "Сеул — Ворота ночного рынка", "city_name_sydney_03": "Сидней — Залив частных сделок", "city_name_sydney_01": "Сидней — Улицы ночных курьеров", "city_name_singapore_07": "Сингапур — Берег тайных грузов", "city_name_singapore_04": "Сингапур — Терминалы ночной смены", "city_name_tokyo_01": "Токио — Дворы тайных союзов", "city_name_tokyo_05": "Токио — Кошачий неон"};
-  const modes = lapland?{PIT:'normal',PIT_2:'boss',PIT_GENERALS:'rats'}:{PIT:'normal', PIT_2:'boss', PIT_PVE:'gang'};
+  const modes = lapland?{PIT:'normal',PIT_2:'boss',PIT_GENERALS:'rats'}:{PIT:'normal', PIT_2:'boss', PIT_PVE:'gang', PIT_GENERALS:'rats'};
   const slotId = lapland?'event_regional_war_plan_slot':'regional_war_plan_slot';
   const panel = () => root?.querySelector(lapland?'#hk-lapland':'#hk-route');
   const stale = () => new Error(either('Состояние изменилось. Обновите маршрут.', 'State changed. Refresh your route.'));
@@ -3149,16 +3149,17 @@ const hkRoute = (() => {
   const id = () => String(playerIdentity(playerDocument?.player || {}));
   const esc = escapeHtml;
   const title = () => lapland?either('Лапландия','Lapland'):either('Округа','Districts');
-  const defs = () => lapland?[...HK_PITS_CANON_DEFINITIONS.filter(x=>['normal','boss'].includes(x.id)),
-    {id:'rats',currencyId:'cur_pit_generals_pass'}]:HK_PITS_CANON_DEFINITIONS;
+  const huntDef={id:'rats',currencyId:'cur_pit_generals_pass'};
+  const defs = (hunt=false) => lapland?[...HK_PITS_CANON_DEFINITIONS.filter(x=>['normal','boss'].includes(x.id)),huntDef]:
+    hunt?[...HK_PITS_CANON_DEFINITIONS,huntDef]:HK_PITS_CANON_DEFINITIONS;
   const pitState=(k,d)=>k==='rats'?d?.pit_generals:pitRaceSnapshot(k,d);
   const activeState=(k,d)=>k==='rats'?(d?.pit_generals?.is_finish===false?d.pit_generals:null):pitCanonActiveState(k,d);
-  const definitionName=d=>lapland?lapLabels[d.id]:pitCanonDefinitionName(d);
+  const definitionName=d=>lapland||d.id==='rats'?lapLabels[d.id]:pitCanonDefinitionName(d);
   // Map 2 is a read-only reference, never a source of node IDs for POSTs.
   const reference='B15 H25 H35 H35 H75 H75 H75 H75 B75 B75 R15 B100 B100 B100 B75 R35 R25 R50 R35 R50'
     .split(' ').map(t=>({pit:({B:'boss',H:'normal',R:'rats'})[t[0]],qty:Number(t.slice(1))}));
-  const lapLabels={normal:'Хомячья яма',boss:'Яма боссов',...(lapland?{rats:'Охота на крыс'}:{gang:'Яма банд'})};
-  const units=Object.keys(lapLabels);
+  const lapLabels={normal:'Хомячья яма',boss:'Яма боссов',...(lapland?{}:{gang:'Яма банд'}),rats:'Охота на крыс'};
+  const units=Object.keys(lapLabels).filter(k=>lapland||k!=='rats');
   let rates={},byPoints=false;
   // The game credits a whole pit run at finish. Keep actual awards separate
   // from per-node personal records, which can survive a route reset.
@@ -3577,6 +3578,7 @@ const hkRoute = (() => {
   }
   function districtCard(scope,n){
     if(!n?.pit)return '';
+    if(n.pit==='rats')return '<small>Охота на крыс · '+(n.presetBlocked?'выберите подходящую сложность в игре':esc(fightLabel(n,1)))+'</small>';
     districtAdvice(scope,{});
     const model=levelCache.models[n.pit],profile=model?.profile;
     const min=n.start+1;
@@ -3626,7 +3628,76 @@ const hkRoute = (() => {
       out.set(el,{settings:(lapland?'❄ Lap · ':'Округ · ')+hint+note});
     }
   }
-  function rateAt(k,round){
+  // Only ordinary district rewards may estimate an ordinary Rat Hunt. Keep
+  // finish samples separate by account, tournament and selected preset.
+  let huntLog=null;
+  function huntLogFor(scope,start,preset,area){
+    const key='hk-district-hunt:'+scope;
+    if(huntLog?.key!==key||huntLog.start!==start){
+      huntLog={key,start,samples:[]};
+      try{
+        const saved=JSON.parse(localStorage.getItem(key)||'null');
+        if(saved?.start===start&&Array.isArray(saved.samples))
+          huntLog.samples=saved.samples.slice(-120).filter(r=>r&&typeof r.group==='string'&&validCount(r.qty)&&validAward(r.score));
+      }catch{}
+    }
+    const group=preset?'preset:'+preset:'area:'+area;
+    return {log:huntLog,group};
+  }
+  function huntBefore(path){
+    if(path!=='/pit_generals/finish'||!licenseState.allowed)return null;
+    const state=activeState('rats',playerDocument),area=state?.region_id;
+    if(!state||state.war_plan_slot!==slotId||!Object.hasOwn(regions,area)||
+        !validCount(state.mass_multiplier)||!validCount(state.war_plan_node_index))return null;
+    const scope=shopHiddenScope();
+    if(!scope)return null;
+    return {districtHunt:true,scope,area,start:districtWeek(now()),preset:String(state.preset_id||''),
+      qty:state.mass_multiplier,node:state.war_plan_node_index};
+  }
+  function huntSample(path,body,ctx){
+    const h=ctx?.lapland;
+    if(!h?.districtHunt||path!=='/pit_generals/finish'||observed.has(ctx)||!licenseState.allowed||
+       !h.scope||h.scope!==shopHiddenScope()||ctx.player!==String(playerDocument?.player?.id||'')||
+       h.start!==districtWeek(now())||!Object.hasOwn(regions,h.area)||!validCount(h.qty)||
+       body?.display_only_extra||body?.type&&body.type!=='success')return;
+    const points=body?.pit_generals_reward?.war_plan_points;
+    if(!Array.isArray(points))return;
+    const earned=points.filter(r=>r?.id===slotId);
+    if(earned.length!==1||!validAward(earned[0].quantity))return;
+    observed.add(ctx);
+    const {log,group}=huntLogFor(h.scope,h.start,h.preset,h.area);
+    log.samples.push({group,qty:h.qty,score:earned[0].quantity});
+    log.samples=log.samples.slice(-120);
+    try{localStorage.setItem(log.key,JSON.stringify({start:log.start,samples:log.samples}))}catch{}
+    nativeCache=null;
+    if(!busy&&account===h.scope&&snapshot?.area===h.area){
+      snapshot=null;choice='';message='Получены очки охоты. Обновите маршрут.';render();
+    }
+  }
+  function huntAllowed(ids,preset){
+    return ids==null||Array.isArray(ids)&&(!ids.length||!!preset&&ids.includes(preset));
+  }
+  function huntEstimate(scope,start,area,preset,rows){
+    const {log,group}=huntLogFor(scope,start,preset,area);
+    const earned=log.samples.filter(r=>r.group===group).slice(-20);
+    const use=earned.length?earned:rows.filter(n=>n.battle_type==='PIT_GENERALS'&&n.finished&&
+      validCount(n.conditions?.multiplier)&&validAward(n.best_score)&&n.best_score>0&&
+      huntAllowed(n.conditions?.filter_id,preset)).map(n=>({qty:n.conditions.multiplier,score:n.best_score}));
+    const qty=use.reduce((v,r)=>v+r.qty,0);
+    if(qty)return {rate:use.reduce((v,r)=>v+r.score,0)/qty,source:earned.length?'по наградам округа':'по рекордам охоты'};
+    return {rate:null,source:'ожидается результат охоты'};
+  }
+  function huntOptions(levels,scope,doc,start,area,setting,rows){
+    if(lapland||!rows.some(n=>n.battle_type==='PIT_GENERALS'))return;
+    const preset=String(setting||doc?.pit_generals?.preset_id||'');
+    levels.rats=1;
+    levels.huntPreset=preset;
+    levels.hunt=huntEstimate(scope,start,area,preset,rows);
+  }
+
+
+  function rateAt(k,round,levels=rounds){
+    if(!lapland&&k==='rats')return levels?.hunt??{rate:null,source:'ожидается результат охоты'};
     if(!lapland)return {rate:units.includes(k)&&validRound(round)?lapBasePoints[round]??null:null,source:'по уровню Ямы'};
     const rows=samples.filter(s=>s.pit===k);
     const actual=rows.filter(s=>!s.record);
@@ -3651,10 +3722,10 @@ const hkRoute = (() => {
     }
     byPoints=units.every(completeRate);
   }
-  function fightLabel(n,round,compact=false){
+  function fightLabel(n,round,compact=false,levels=rounds){
     if(!validRound(round))return 'Старт неизвестен';
-    const {rate,source}=rateAt(n.pit,round);
-    const start='Ур. '+round;
+    const {rate,source}=rateAt(n.pit,round,levels);
+    const start=!lapland&&n.pit==='rats'?'Охота':'Ур. '+round;
     const blocked=validRound(round)&&round<=n.start;
     const estimate=blocked?'нужен ур. '+(n.start+1):rate==null?'нет замеров':'≈ '+Math.round(rate*n.qty).toLocaleString('ru')+' очк.';
     if(blocked||rate==null)return start+' · '+estimate;
@@ -3784,7 +3855,7 @@ const hkRoute = (() => {
         pending++;
         if(due)todayKnown=false;
         gaps.add(!n.pit?'Неизвестный режим':lapLabels[n.pit]+' · '+
-          (lapland&&n.pit==='rats'?'нет замеров или рекордов':!validRound(n.round)?'старт неизвестен':n.round<=n.start?'нужен ур. '+(n.start+1):'нет замера на ур. '+n.round));
+          (n.pit==='rats'?(n.presetBlocked?'нужна другая сложность':'нет замеров или рекордов'):!validRound(n.round)?'старт неизвестен':n.round<=n.start?'нужен ур. '+(n.start+1):'нет замера на ур. '+n.round));
         continue;
       }
       known++;
@@ -3800,7 +3871,7 @@ const hkRoute = (() => {
   const scoreText=v=>v==null?'—':v.toLocaleString('ru');
   function personalCard(row,day,details,recommended=false){
     const p=personalForecast(row,day);
-    const partial=recommended&&p.gain==null&&p.known>0;
+    const partial=(recommended||!lapland&&row.path.some(n=>n.pit==='rats'))&&p.gain==null&&p.known>0;
     const cell=(title,v,sign='')=>'<div><span>'+title+'</span><b>'+(v==null?'—':sign+scoreText(v))+'</b></div>';
     let text='<section class="hk-lap-personal" aria-label="Личные очки округа"><strong>Личные очки округа</strong><div>'+
       cell('Набрано',p.earned)+cell(partial?'Часть прироста':'Прирост',partial?p.knownGain:p.gain,'+')+
@@ -4212,7 +4283,7 @@ const hkRoute = (() => {
     }finally{book?.flush();growthBusy=false;report(message);renderGrowth()}
   }
 
-  const def = node => defs().find(x => x.id === node.pit);
+  const def = node => node.pit==='rats'?huntDef:defs().find(x => x.id === node.pit);
   const name = node => node.pit ? definitionName(def(node)) : node.mode;
   const funds = (doc, d) => pitCanonResourceQuantity(doc,d.currencyId,'currency');
   const signature = path => path.map(n=>n.id).join('-');
@@ -4221,14 +4292,15 @@ const hkRoute = (() => {
 
   // Enumerate only connected paths whose completed prefix matches the player's real choices.
   const dayMs=86400000;
-  const emptyPits=()=>({normal:0,boss:0,gang:0});
+  const emptyPits=hunt=>hunt?{normal:0,boss:0,gang:0,rats:0}:{normal:0,boss:0,gang:0};
+  const huntTicketId='item_pit_generals_pass_ticket';
   const ticketId='item_pit_pass_ticket';
   const timerEpoch=new WeakMap();
   function timerStart(row,at){
     if(!timerEpoch.has(row))timerEpoch.set(row,at);
     return timerEpoch.get(row);
   }
-  function entryPrice(state,available){
+  function entryPrice(state,available,token=ticketId){
     // pass_costs quotes the missing part of the selected multiplier.
     // Never count premium offers or convert a ticket at an unknown price.
     const rates=new Set();
@@ -4236,7 +4308,7 @@ const hkRoute = (() => {
       if(row?.is_prem!==false||!validCount(row.mass_multiplier))continue;
       const items=row.cost?.items;
       if(!Array.isArray(items)||items.length!==1||row.cost.currencies?.length||
-         row.cost.clan_currency_cost?.length||(items[0]?.id??items[0]?.item_id)!==ticketId)continue;
+         row.cost.clan_currency_cost?.length||(items[0]?.id??items[0]?.item_id)!==token)continue;
       const quantity=items[0].quantity;
       const missing=row.mass_multiplier-available;
       if(!validCount(quantity))continue;
@@ -4245,7 +4317,7 @@ const hkRoute = (() => {
     }
     return rates.size===1?[...rates][0]:null;
   }
-  function districtBudget(doc,day,at=Date.now()){
+  function districtBudget(doc,day,at=Date.now(),hunt=!!doc?.pit_generals){
     // The Tuesday reset at 12 UTC belongs to the new tournament.
     const nextNoon=(Math.floor((at-dayMs/2)/dayMs)+1)*dayMs+dayMs/2;
     const end=nextNoon+(6-day)*dayMs;
@@ -4256,30 +4328,35 @@ const hkRoute = (() => {
     const vipEnd=vip&&Number.isFinite(player.vip_status_end_timer)?
       anchor+Math.max(0,player.vip_status_end_timer):vip?end:0;
     const bonus=doc?.bonuses||{};
-    const income=Array.isArray(bonus.passive_income_item)?bonus.passive_income_item.find(r=>r?.id===ticketId):null;
-    const buffer=doc?.building_passive_income;
-    const stored=Array.isArray(buffer?.items)?buffer.items.find(r=>r?.id===ticketId):null;
     const whole=v=>Number.isSafeInteger(v)&&v>0?v:0;
-    const unclaimed=player.passive_income_buffer_ticks_count===0?0:whole(stored?.quantity??stored?.count);
-    const stock=whole(pitCanonResourceQuantity(doc,ticketId,'item'));
-    const nonnegative=v=>Number.isFinite(v)&&v>0?v:0;
-    const hourly=nonnegative(income?.initial)+nonnegative(income?.bonus)+nonnegative(income?.bonus_building);
-    const vipRate=vip?nonnegative(income?.vip):0;
-    const tick=buffer?.passive_income_tick,delay=player.next_passive_income_timer;
-    function passive(until){
-      // Collect through the last game tick strictly before this window closes.
-      function hours(stop){
-        if(!income||stop<=anchor)return 0;
-        if(Number.isSafeInteger(tick)&&tick>0&&Number.isSafeInteger(delay)&&delay>=0){
-          const elapsed=stop-1-anchor-delay;
-          return elapsed<0?0:(1+Math.floor(elapsed/tick))*tick/3600000;
+    function supply(token){
+      const income=Array.isArray(bonus.passive_income_item)?bonus.passive_income_item.find(r=>r?.id===token):null;
+      const buffer=doc?.building_passive_income;
+      const stored=Array.isArray(buffer?.items)?buffer.items.find(r=>r?.id===token):null;
+      const unclaimed=player.passive_income_buffer_ticks_count===0?0:whole(stored?.quantity??stored?.count);
+      const stock=whole(pitCanonResourceQuantity(doc,token,'item'));
+      const nonnegative=v=>Number.isFinite(v)&&v>0?v:0;
+      const hourly=nonnegative(income?.initial)+nonnegative(income?.bonus)+nonnegative(income?.bonus_building);
+      const vipRate=vip?nonnegative(income?.vip):0;
+      const tick=buffer?.passive_income_tick,delay=player.next_passive_income_timer;
+      function passive(until){
+        // Collect through the last game tick strictly before this window closes.
+        function hours(stop){
+          if(!income||stop<=anchor)return 0;
+          if(Number.isSafeInteger(tick)&&tick>0&&Number.isSafeInteger(delay)&&delay>=0){
+            const elapsed=stop-1-anchor-delay;
+            return elapsed<0?0:(1+Math.floor(elapsed/tick))*tick/3600000;
+          }
+          return Math.max(0,stop-1-anchor)/3600000;
         }
-        return Math.max(0,stop-1-anchor)/3600000;
+        return Math.floor(hourly*hours(until)+vipRate*hours(Math.min(until,vipEnd))+1e-9);
       }
-      return Math.floor(hourly*hours(until)+vipRate*hours(Math.min(until,vipEnd))+1e-9);
+      return {stock,unclaimed,passive};
     }
-    const available=emptyPits(),byPit={},events=new Map([[at,{}]]);
-    for(const d of defs()){
+    const {stock,unclaimed,passive}=supply(ticketId);
+    const huntSupply=hunt?supply(huntTicketId):null;
+    const available=emptyPits(hunt),byPit={},events=new Map([[at,{}]]);
+    for(const d of defs(hunt)){
       const k=d.id;
       const state=pitState(k,doc);
       const cap=pitCanonCurrencyMax(doc,d.currencyId);
@@ -4287,7 +4364,7 @@ const hkRoute = (() => {
       const extra=vip?whole(vipBonus):0;
       const limit=t=>Math.max(0,cap-(t>=vipEnd?extra:0));
       available[k]=funds(doc,d);
-      const price=entryPrice(state,available[k]);
+      const price=entryPrice(state,available[k],k==='rats'?huntTicketId:ticketId);
       const timer=state?.refresh_pit_timer;
       const sampledAt=state?timerStart(state,sampled):anchor;
       let first=(Math.floor((sampledAt-dayMs/2)/dayMs)+1)*dayMs+dayMs/2;
@@ -4314,30 +4391,39 @@ const hkRoute = (() => {
     const windows=times.map((time,i)=>({
       day:day+1+Math.floor((time-nextNoon)/dayMs),
       refill:events.get(time),
-      pool:stock+unclaimed+passive(times[i+1]??end)
+      pool:stock+unclaimed+passive(times[i+1]??end),
+      ...(hunt?{huntPool:huntSupply.stock+huntSupply.unclaimed+huntSupply.passive(times[i+1]??end)}:{})
     }));
-    return {available,byPit,windows,stock,unclaimed,passive:passive(end),end};
+    const tickets=hunt?{huntStock:huntSupply.stock,huntIncome:huntSupply.unclaimed+huntSupply.passive(end)}:{};
+    return {available,byPit,windows,stock,unclaimed,passive:passive(end),end,...tickets};
   }
 
   // Preserve alternatives with different shared ticket balances at every refresh.
   // Unused entries only carry over above the new cap. A single node cannot
-  // be split over multiple days. The three pits share one refill inventory.
+  // be split over multiple days. A hunt never borrows tickets from the three ordinary pits.
   // Evaluate shared prefixes once. Each window can either consume the next
   // node, or inherit the same prefix at the next refill. Retain the tradeoff
   // between missing entries and shared tickets until the end of the branch.
+  // Three pits share common tickets. Rat Hunt has its own currency, its
+  // own reset and a separate supply of tickets. A quote never crosses pools.
+  function ticketsLeft(w,spent,huntSpent,hunt){
+    return hunt?(w.huntPool||0)-huntSpent:w.pool-spent+huntSpent;
+  }
   function districtPrefixBudget(budget,day){
     const stages=budget.windows.map(w=>({
-      a:w.refill.normal||0,b:w.refill.boss||0,c:w.refill.gang||0,pool:w.pool,day:w.day
+      a:w.refill.normal||0,b:w.refill.boss||0,c:w.refill.gang||0,d:w.refill.rats||0,
+      pool:w.pool,huntPool:w.huntPool||0,day:w.day
     }));
     const cells=[];
-    let {normal:a,boss:b,gang:c}=budget.available;
+    let {normal:a,boss:b,gang:c,rats:d=0}=budget.available;
     for(const w of stages){
-      a=Math.max(a,w.a);b=Math.max(b,w.b);c=Math.max(c,w.c);
-      cells.push([{a,b,c,spent:0,missing:0,order:'',ready:false}]);
+      a=Math.max(a,w.a);b=Math.max(b,w.b);c=Math.max(c,w.c);d=Math.max(d,w.d);
+      cells.push([{a,b,c,d,spent:0,huntSpent:0,missing:0,order:'',ready:false}]);
     }
     const root={cells,spent:0,missing:0,count:0,ready:false};
     function dominates(x,y){
-      return x.a===y.a&&x.b===y.b&&x.c===y.c&&x.spent<=y.spent&&
+      return x.a===y.a&&x.b===y.b&&x.c===y.c&&x.d===y.d&&
+        x.huntSpent<=y.huntSpent&&x.spent-x.huntSpent<=y.spent-y.huntSpent&&
         (x.missing<y.missing||x.missing===y.missing&&(x.spent<y.spent||x.order<=y.order));
     }
     function insert(pool,s){
@@ -4348,19 +4434,20 @@ const hkRoute = (() => {
     }
     function advance(prev,pit,cost){
       if(!prev||!pit)return null;
-      const price=budget.byPit[pit].price,slot=pit==='normal'?'a':pit==='boss'?'b':'c';
+      const hunt=pit==='rats',price=budget.byPit[pit]?.price,slot=hunt?'d':pit==='normal'?'a':pit==='boss'?'b':'c';
       const next=[];
       let incoming=[];
       for(let i=0;i<stages.length;i++){
         const w=stages[i],current=[];
         for(const x of incoming)insert(current,{
-          a:Math.max(w.a,x.a),b:Math.max(w.b,x.b),c:Math.max(w.c,x.c),
-          spent:x.spent,missing:x.missing,order:x.order,ready:x.ready
+          a:Math.max(w.a,x.a),b:Math.max(w.b,x.b),c:Math.max(w.c,x.c),d:Math.max(w.d,x.d),
+          spent:x.spent,huntSpent:x.huntSpent,missing:x.missing,order:x.order,ready:x.ready
         });
         for(const x of prev.cells[i]){
           const rem=x[slot]-cost,extra=rem<0?-rem:0;
-          const paid=extra&&price?Math.min(extra,Math.floor((w.pool-x.spent)/price)):0;
-          const s={a:x.a,b:x.b,c:x.c,spent:x.spent+paid*(price||0),missing:x.missing+extra-paid,
+          const paid=extra&&price?Math.min(extra,Math.floor(ticketsLeft(w,x.spent,x.huntSpent,hunt)/price)):0;
+          const tickets=paid*(price||0);
+          const s={a:x.a,b:x.b,c:x.c,d:x.d,spent:x.spent+tickets,huntSpent:x.huntSpent+(hunt?tickets:0),missing:x.missing+extra-paid,
             order:x.order+w.day,ready:x.order?x.ready:w.day===day&&!paid};
           s[slot]=rem>0?rem:0;
           current.push(s);
@@ -4383,15 +4470,15 @@ const hkRoute = (() => {
     for(let i=stages.length-1;i>=0;i--){
       extra[i]=replenish;
       const w=stages[i];
-      replenish+=w.a+w.b+w.c;
+      replenish+=w.a+w.b+w.c+w.d;
     }
-    const pool=stages.at(-1).pool;
+    const pool=stages.at(-1).pool+stages.at(-1).huntPool;
     const minPrice=Math.min(...Object.values(budget.byPit).map(x=>x.price||Infinity));
     function capacity(state){
       if(state.available!=null)return state;
       let available=0,net=-Infinity;
       for(let i=0;i<stages.length;i++)for(const x of state.cells[i]){
-        const spare=x.a+x.b+x.c+extra[i]+Math.floor((pool-x.spent)/minPrice);
+        const spare=x.a+x.b+x.c+x.d+extra[i]+Math.floor((pool-x.spent)/minPrice);
         if(!x.missing)available=Math.max(available,spare);
         net=Math.max(net,spare-x.missing);
       }
@@ -4420,7 +4507,7 @@ const hkRoute = (() => {
         if(!n.pit||!n.cost)canBound=false;
         else maxRate=Math.max(maxRate,Math.ceil(gain/n.cost));
       }
-      const k=JSON.stringify([n.done,n.pit,n.cost,n.qty,n.status,gain,n.projected==null,n.id===planned[n.depth],
+      const k=JSON.stringify([n.done,n.pit,n.cost,n.qty,n.status,gain,n.projected==null,n.presetBlocked,n.id===planned[n.depth],
         children.map(c=>indexed.get(c).type).sort()]);
       if(!types.has(k))types.set(k,types.size);
       indexed.set(n,{children,ceiling,minCost,gain,type:types.get(k)});
@@ -4455,7 +4542,7 @@ const hkRoute = (() => {
         }
         const state=node.done?prior:fast.advance(prior,node.pit,node.cost);
         stack.push(node);
-        const priced=known&&(node.done||node.projected!=null);
+        const priced=known&&(node.done||node.projected!=null||node.pit==='rats'&&!node.presetBlocked);
         const projected=value+(priced&&state&&!state.missing?info.gain:0);
         if(info.search.length)bestOf(info.search,state,projected,priced,matches);
         else{
@@ -4559,9 +4646,10 @@ const hkRoute = (() => {
       const active=activeState(n.pit,doc);
       return active&&samePit(active,area,n)?0:n.qty;
     });
-    const need=emptyPits();
+    const hunt=!!budget.byPit.rats||steps.some(n=>n.pit==='rats');
+    const need=emptyPits(hunt);
     steps.forEach((n,i)=>{need[n.pit]+=costs[i]});
-    const initial={at:0,free:budget.available,spent:0,missing:0,days:[],gaps:[],tickets:[]};
+    const initial={at:0,free:hunt?{rats:0,...budget.available}:budget.available,spent:0,huntSpent:0,missing:0,days:[],gaps:[],tickets:[]};
     let states=[initial],reachable=initial,full=null;
     function better(a,b){
       if(!b)return true;
@@ -4575,7 +4663,7 @@ const hkRoute = (() => {
       for(const prev of states){
         const free={...prev.free};
         for(const [k,cap] of Object.entries(window.refill))free[k]=Math.max(free[k],cap);
-        const key=[prev.at,free.normal,free.boss,free.gang].join('/');
+        const key=[prev.at,free.normal,free.boss,free.gang,free.rats,prev.huntSpent].join('/');
         const options=starts.get(key)||[];
         // A smaller current gap may have cost more shared tickets. Only
         // discard it if another schedule also leaves at least as many.
@@ -4588,12 +4676,12 @@ const hkRoute = (() => {
       for(const choices of starts.values())for(let state of choices){
         states.push(state);
         for(let i=state.at;i<steps.length;i++){
-          const k=steps[i].pit,price=budget.byPit[k].price;
+          const k=steps[i].pit,price=budget.byPit[k]?.price;
           const extra=Math.max(0,costs[i]-state.free[k]);
-          const paid=price?Math.min(extra,Math.floor((window.pool-state.spent)/price)):0;
+          const paid=price?Math.min(extra,Math.floor(ticketsLeft(window,state.spent,state.huntSpent,k==='rats')/price)):0;
           const gap=extra-paid,tickets=paid*(price||0);
           state={at:i+1,free:{...state.free,[k]:Math.max(0,state.free[k]-costs[i])},
-            spent:state.spent+tickets,missing:state.missing+gap,
+            spent:state.spent+tickets,huntSpent:state.huntSpent+(k==='rats'?tickets:0),missing:state.missing+gap,
             days:[...state.days,window.day],gaps:[...state.gaps,gap],tickets:[...state.tickets,tickets]};
           if(!state.missing&&(state.at>reachable.at||state.at===reachable.at&&better(state,reachable)))reachable=state;
           if(state.at===steps.length){
@@ -4603,28 +4691,33 @@ const hkRoute = (() => {
       }
     }
     full??=initial;
-    const gaps=emptyPits(),tickets=emptyPits(),restored=emptyPits();
+    const gaps=emptyPits(hunt),tickets=emptyPits(hunt),restored=emptyPits(hunt);
     steps.forEach((n,i)=>{gaps[n.pit]+=full.gaps[i];tickets[n.pit]+=full.tickets[i]});
-    for(const k of units){
+    for(const k of Object.keys(need)){
       const replenished=tickets[k]?(tickets[k]/budget.byPit[k].price):0;
-      restored[k]=Math.max(0,need[k]-budget.available[k]-gaps[k]-replenished);
+      restored[k]=Math.max(0,need[k]-(budget.available[k]||0)-gaps[k]-replenished);
     }
     return {budget,need,gaps,tickets,restored,missing:full.missing,spent:full.spent,
       days:reachable.days,used:reachable.tickets,count:reachable.at};
+  }
+  function usedTickets(p){
+    const rats=p.tickets.rats||0,common=p.spent-rats;
+    return rats?(common?'Ямы '+scoreText(common)+' · ':'')+'Крысы '+scoreText(rats):scoreText(common);
   }
   function entrySummary(row){
     const p=row.entries;
     if(!p||!row.next)return '';
     return p.missing?'Не хватает '+scoreText(p.missing)+(p.missing%10===1&&p.missing%100!==11?' входа':' входов'):
-      p.spent?'Хватит с жетонами · '+scoreText(p.spent):'Хватит бесплатных входов';
+      p.spent?'Хватит с жетонами · '+usedTickets(p):'Хватит бесплатных входов';
   }
   function entryCard(row){
     const p=row.entries;
     if(!p||!row.next)return '';
     const b=p.budget,date=new Date(b.end+9*3600000);
     const stamp=[date.getUTCDate(),date.getUTCMonth()+1].map(n=>String(n).padStart(2,'0')).join('.');
-    const names={normal:'Хомяки',boss:'Боссы',gang:'Банды'};
-    const body=units.map(k=>{
+    const names={normal:'Хомяки',boss:'Боссы',gang:'Банды',rats:'Крысы'};
+    const kinds=Object.keys(b.byPit);
+    const body=kinds.map(k=>{
       const pit=b.byPit[k],reset=pit.resets;
       const refill=!reset.length?'—':!pit.cap?'?':reset.every(n=>n===reset[0])?
         reset.length+' × '+reset[0]:reset.join(' / ');
@@ -4632,7 +4725,7 @@ const hkRoute = (() => {
         '</td><td>'+p.need[k]+'</td><td class="'+(p.gaps[k]?'short':'ok')+'">'+p.gaps[k]+'</td></tr>';
     }).join('');
     const paid=units.filter(k=>p.tickets[k]).map(k=>names[k]+' '+scoreText(p.tickets[k]));
-    const unknown=units.filter(k=>p.gaps[k]&&b.byPit[k].price==null);
+    const unknown=kinds.filter(k=>p.gaps[k]&&b.byPit[k].price==null);
     const pool=b.stock+b.unclaimed+b.passive;
     return '<section class="hk-entry-plan"><strong>Проходки до вт, '+stamp+' · 21:00 Якутск</strong>'+
       '<b class="'+(p.missing?'short':'ok')+'">'+entrySummary(row)+'</b>'+
@@ -4641,8 +4734,10 @@ const hkRoute = (() => {
       '<small>Общие жетоны · '+scoreText(b.stock)+' в запасе'+(b.unclaimed?' + '+scoreText(b.unclaimed)+' к сбору':'')+
       (b.passive?' + ≈ '+scoreText(b.passive)+' при регулярном сборе':'')+
       (paid.length?'. На ветку · '+paid.join(', ')+'. Пополнять вручную.':'')+'</small>'+
-      (unknown.length&&pool?'<small class="short">Цена пополнения неизвестна · '+unknown.map(k=>names[k]).join(', ')+'. Для них показан дефицит без жетонов.</small>':'')+
-      (units.some(k=>!b.byPit[k].cap&&b.byPit[k].resets.length&&p.need[k])?'<small class="short">Лимит со знаком ? игра не передала. Пополнения этой ямы не учтены.</small>':'')+
+      (b.byPit.rats?'<small>Билеты охоты · '+scoreText(b.huntStock)+' в запасе'+(b.huntIncome?' + ≈ '+scoreText(b.huntIncome)+' к сбору':'')+
+        (p.tickets.rats?'. На ветку · '+scoreText(p.tickets.rats)+'. Пополнять вручную.':'')+'</small>':'')+
+      (unknown.length&&(pool||b.huntStock||b.huntIncome)?'<small class="short">Цена пополнения неизвестна · '+unknown.map(k=>names[k]).join(', ')+'. Для них показан дефицит без жетонов.</small>':'')+
+      (kinds.some(k=>!b.byPit[k].cap&&b.byPit[k].resets.length&&p.need[k])?'<small class="short">Лимит со знаком ? игра не передала. Пополнения этой ямы не учтены.</small>':'')+
       (p.missing?'<small>По запасу пройдёшь '+p.count+' из '+(row.path.length-row.finished)+' оставшихся узлов. Первая остановка · №'+row.path[row.finished+p.count].id+'.</small>':'')+
       '</section>';
   }
@@ -4653,7 +4748,9 @@ const hkRoute = (() => {
     const map=new Map(), graph=personal.graph?.length?personal.graph:plan.graph;
     need(Array.isArray(graph) && graph.length===rows.length);
     for(const n of rows){
-      const c=lapland?{min_start_level:0,min_levels_to_win:0,...n.conditions}:n.conditions, pit=Object.hasOwn(modes,n.battle_type)?modes[n.battle_type]:null;
+      const pit=Object.hasOwn(modes,n.battle_type)?modes[n.battle_type]:null;
+      const c=lapland||pit==='rats'?{...n.conditions,min_start_level:n.conditions?.min_start_level??0,
+        min_levels_to_win:n.conditions?.min_levels_to_win??0}:n.conditions;
       need(Number.isSafeInteger(n.node_index) && n.node_index>0 && !map.has(n.node_index) && typeof n.finished==='boolean');
       if(pit)need(Number.isSafeInteger(c?.multiplier) && c.multiplier>0 && c.multiplier<=10000 &&
         Number.isSafeInteger(c.min_start_level) && c.min_start_level>=0 &&
@@ -4670,7 +4767,11 @@ const hkRoute = (() => {
       if(earned!=null)earned+=n.best;
       if(n.done||!n.pit)continue;
       const actual=n.pit&&runStart&&area?runRound(shopHiddenScope(),n.pit,area,n.id,n.qty,doc):null;
-      n.round=actual??rounds[n.pit];
+      n.round=n.pit==='rats'?1:actual??rounds[n.pit];
+      if(!lapland&&n.pit==='rats'){
+        n.presetBlocked=!huntAllowed(src.conditions?.filter_id,rounds.huntPreset)&&!samePit(activeState('rats',doc),area,n);
+        if(n.presetBlocked)continue;
+      }
       const perEntry=!lapland||actual?rateAt(n.pit,n.round).rate:rates[n.pit];
       if(validRound(n.round)&&n.round>n.start&&Number.isFinite(perEntry)&&perEntry>=0)
         n.projected=Math.round(n.qty*perEntry);
@@ -4684,14 +4785,15 @@ const hkRoute = (() => {
     const finished=rows.filter(n=>n.finished).length;
     const planned=assigned?.days.flat()||[], due=assigned?.days.slice(0,day+1).flat()||[];
     const paths=[];
-    if(!lapland)budget??=districtBudget(doc,day);
+    const hasHunt=!lapland&&rows.some(n=>n.battle_type==='PIT_GENERALS');
+    if(!lapland)budget??=districtBudget(doc,day,Date.now(),hasHunt);
     const available={},maximum={};
     if(lapland)for(const d of defs()){
       available[d.id]=funds(doc,d);
       maximum[d.id]=Math.max(available[d.id],pitCanonCurrencyMax(doc,d.currencyId));
     }
     const activeIndex=personal.config.active_node_index;
-    const running=defs().map(d=>activeState(d.id,doc)).find(p=>p?.war_plan_slot===slotId);
+    const running=defs(hasHunt).map(d=>activeState(d.id,doc)).find(p=>p?.war_plan_slot===slotId&&(!p.region_id||p.region_id===area));
     const active=running?.war_plan_node_index??(activeIndex>0?activeIndex:null);
     const size=lapland?0:districtSize(map,finished,active);
     const fast=size>40?districtPrefixBudget(budget,day):null;
@@ -4728,7 +4830,7 @@ const hkRoute = (() => {
         days.push(when);count++;
       }
       const matches=planned.length>0 && planned.every((v,i)=>path[i]?.id===v);
-      const ready=!!next?.pit && next.status==='OPENED' && days[0]===day && !entries?.used[0];
+      const ready=!!next?.pit && !next.presetBlocked && next.status==='OPENED' && days[0]===day && !entries?.used[0];
       const estimate=lapland?forecast(path.slice(finished)):null;
       paths.push({path,next,days,count,ready,matches,due,finished,key:signature(path),
         estimate,entries,earned,value:0});
@@ -4740,7 +4842,10 @@ const hkRoute = (() => {
       row.future=0;
       for(let i=row.finished;i<row.path.length;i++){
         const n=row.path[i];
-        if(n.projected==null)break;
+        if(n.projected==null){
+          if(n.pit==='rats'&&!n.presetBlocked)continue;
+          break;
+        }
         const delta=Math.max(0,n.projected-n.best);
         row.future+=delta;
         if(i-row.finished<row.count)row.value+=delta;
@@ -4750,7 +4855,7 @@ const hkRoute = (() => {
     function lightRow(path,state){
       const next=path[finished];
       return districtScore({__proto__:details,path,next,count:state?.count||0,
-        ready:!!state?.ready&&next?.status==='OPENED',
+        ready:!!state?.ready&&!next?.presetBlocked&&next?.status==='OPENED',
         matches:planned.length>0&&planned.every((v,i)=>path[i]?.id===v),due,finished,key:signature(path),
         estimate:null,earned,value:0,missing:state?.missing||0,spent:state?.spent||0});
     }
@@ -4852,6 +4957,7 @@ const hkRoute = (() => {
     }
     const personal=bound?slot:plan;
     if(!lapland)need(now()<start+(base.day+1)*86400);
+    if(!lapland)huntOptions(rounds,ctx.key,doc,start,area,game.player_war_plan_settings?.pit_generals_preset,personal.config.nodes.flat());
     const paths=routes(plan,personal,doc,base.day,linked?.region===area?linked:null);
     return {...base,planId:plan.id,paths,finished:personal.config.nodes.flat().filter(n=>n.finished).map(n=>n.node_index)};
   }
@@ -4862,6 +4968,7 @@ const hkRoute = (() => {
     if(!n.pit)return either('Этот режим проходится вручную.','Play this mode manually.');
     const active=activeState(n.pit,data.doc);
     if(active)return samePit(active,data.area,n)?'':either('Уже открыта другая Яма этого типа.','Another pit of this type is active.');
+    if(n.presetBlocked)return either('В настройках операции выберите подходящую сложность охоты.','Select a compatible hunt difficulty in operation settings.');
     if(n.status!=='OPENED')return either('Узел пока не открыт игрой.','The game has not unlocked this node.');
     if(validRound(data.rounds?.[n.pit])&&data.rounds[n.pit]<=n.start)
       return 'В настройках операции нужен раунд '+(n.start+1)+' или выше.';
@@ -5018,6 +5125,7 @@ const hkRoute = (() => {
       need(d.start===before.start && d.day===before.day && before.area===d.area && before.bound===d.bound && before.planId===d.planId &&
         live && JSON.stringify(live.next)===JSON.stringify(n) && !checkStep(d,live) &&
         before.rounds[n.pit]===d.rounds[n.pit] &&
+        (n.pit!=='rats'||before.rounds.huntPreset===d.rounds.huntPreset) &&
         resume===!!activeState(n.pit,d.doc));
       const api=n.pit==='rats'?{start:'/pit_generals/start',battle:'/pit_generals/battle',finish:'/pit_generals/finish'}:PIT_DAILY_API[n.pit], region=d.area;
       const verify=()=>{
@@ -5039,7 +5147,7 @@ const hkRoute = (() => {
         const result=await apiJson(path,'POST',body,false,0,25000,'district:pit',guard);
         verify();
         if(result?.type && result.type!=='success')throw new Error(result.description||either('Игра отклонила действие','Game declined action'));
-        if(n.pit==='rats')ratHuntAcceptResponse(result,'lapland:rats');
+        if(n.pit==='rats')ratHuntAcceptResponse(result,lapland?'lapland:rats':'district:rats');
         return result;
       }
       if(!resume)await send(api.start,{mass_multiplier:n.qty,war_plan_slot:slotId,war_plan_node_index:n.id,region_id:region});
@@ -5114,7 +5222,7 @@ const hkRoute = (() => {
     if(plan?.slotId!==slotId||!Object.hasOwn(regions,area)||!Array.isArray(plan.nodes)||!view.settings)return;
     const levels={normal:view.settings.pitStartRound,boss:view.settings.bossPitStartRound,
       ...(lapland?{rats:1}:{gang:view.settings.pvePitStartRound})};
-    const types={pit:'PIT',bossPit:'PIT_2',...(lapland?{generalsPit:'PIT_GENERALS'}:{pvePit:'PIT_PVE'})};
+    const types={pit:'PIT',bossPit:'PIT_2',generalsPit:'PIT_GENERALS',...(lapland?{}:{pvePit:'PIT_PVE'})};
     const links=[];
     const nodes=plan.nodes.map((floor,level)=>floor.map(x=>{
       need(x.type in types&&Array.isArray(x.next)&&[0,1,2,3].includes(x.status));
@@ -5122,7 +5230,7 @@ const hkRoute = (() => {
       return {node_index:x.index,battle_type:types[x.type],finished:x.status===2,best_score:x.score,
         unlock_state:['LOCKED','OPENED','FINISHED','BLOCKED_BY_CHOICE'][x.status],
         conditions:{multiplier:x.conditions.multiplier,min_start_level:(x.conditions.minStartRound||1)-1,
-          min_levels_to_win:x.conditions.minLevelsDelta||0}};
+          min_levels_to_win:x.conditions.minLevelsDelta||0,filter_id:x.conditions.presets}};
     }));
     const doc=playerDocument,current=now(),start=lapland?eventStart-84600:districtWeek(current);
     const day=Math.floor((current-start)/86400);
@@ -5132,8 +5240,9 @@ const hkRoute = (() => {
     const assigned=linked?.region===area?linked:null;
     const waiting=!lapland&&!sameWeek&&mapAssignment?.scope===scope&&mapAssignment.pending;
     const slot={id:slotId,region_id:area,graph:links,config:{nodes,active_node_index:plan.activeIndex}};
-    const balance=defs().map(d=>[funds(doc,d),pitCanonCurrencyMax(doc,d.currencyId),activeState(d.id,doc)?.war_plan_node_index]);
-    const budget=lapland?null:districtBudget(doc,day);
+    if(!lapland)huntOptions(levels,scope,doc,start,area,view.settings.generalsPitPresetId,nodes.flat());
+    const balance=defs(!!levels.hunt).map(d=>[funds(doc,d),pitCanonCurrencyMax(doc,d.currencyId),activeState(d.id,doc)?.war_plan_node_index]);
+    const budget=lapland?null:districtBudget(doc,day,Date.now(),!!levels.hunt);
     const key=JSON.stringify([scope,plan.id,slot,levels,start,day,pick,assigned,balance,manual,runStart,budget]);
     if(nativeCache?.key!==key||nativeCache.samples!==samples){
       if(lapland)fromSlot(slot);
@@ -5152,7 +5261,7 @@ const hkRoute = (() => {
       const label=p.earned==null&&p.gross!=null?'За бои ≈ '+scoreText(p.gross)+' очк.':personalHint(p,!row.next);
       const shortage=row.entries?.missing;
       const hint=shortage?(p.known===row.count?'До вт ≈ '+scoreText(p.subtotal)+' очк. · ':'')+'Не хватает '+shortage+' вх.':
-        row.entries?.spent?label+' · 🎟 '+row.entries.spent:label;
+        row.entries?.spent?label+' · 🎟 '+usedTickets(row.entries):label;
       out.set(fringe,{kind:'personal',label:hint});
     }
     const route=new Set(row?.path.slice(row.finished,row.entries?row.finished+row.count:undefined).map(n=>n.id));
@@ -5164,19 +5273,21 @@ const hkRoute = (() => {
       if(!el||!el.querySelector('.war-plan-node'))continue;
       const pit=modes[node.battle_type],qty=node.conditions.multiplier,min=node.conditions.min_start_level+1;
       const level=runRound(scope,pit,area,node.node_index,qty,doc)??levels[pit];
-      const warning=el.querySelector('.war-plan-node_warning')||!validRound(level)||level<min||
+      const presetBlocked=!lapland&&pit==='rats'&&!huntAllowed(node.conditions.filter_id,levels.huntPreset)&&
+        !samePit(activeState('rats',doc),area,{id:node.node_index,qty});
+      const warning=presetBlocked||el.querySelector('.war-plan-node_warning')||!validRound(level)||level<min||
         row?.entries&&(row.count===0||row.days[0]!==day||row.entries.used[0]>0);
       const blocked=row?.entries?.missing&&row.path[row.finished+row.count]?.id===node.node_index;
       const kind=blocked?'short':row?.next?.id===node.node_index?(warning?'check':'next'):route.has(node.node_index)?'path':null;
       let score=labels.get(node.node_index);
       if(!score){
-        const rate=validRound(level)?rateAt(pit,level).rate:null;
+        const rate=validRound(level)&&!presetBlocked?rateAt(pit,level,levels).rate:null;
         const points=level<min&&validRound(level)?0:rate==null?null:Math.round(qty*rate);
-        score={label:fightLabel({pit,qty,start:min-1},level,true),
+        score={label:presetBlocked?'Нужна другая сложность охоты':fightLabel({pit,qty,start:min-1},level,true,levels),
           points:points==null?'—':points===0?'0':'≈'+lapCompact(points)};
         labels.set(node.node_index,score);
       }
-      const hint=lapland?{triple:pit==='rats'?null:lapTriple(advice[pit],min)}:
+      const hint=pit==='rats'?{triple:lapland?null:'Крысы ×'+qty}:lapland?{triple:lapTriple(advice[pit],min)}:
         districtLevels(advice[pit],level,min);
       out.set(el,{kind,...hint,...score});
     }
@@ -5189,9 +5300,14 @@ const hkRoute = (() => {
     const mode=view?.mode;
     if(mode?.type!=='war-plan'||mode.payload?.slotId!==slotId||!Object.hasOwn(regions,mode.payload.regionId))return;
     const pit=({faction:'normal',boss:'boss',generals:'rats',pve:'gang'})[view.pit.type];
-    if(!units.includes(pit)||!validCount(mode.multiplier))return;
+    if(!units.includes(pit)&&pit!=='rats'||!validCount(mode.multiplier))return;
     const n={pit,qty:mode.multiplier};
-    out.set(action,{kind:'fight',label:fightLabel(n,pit==='rats'?1:mode.startRound)});
+    if(!lapland&&pit==='rats'){
+      const current={},region=mode.payload.regionId;
+      huntOptions(current,shopHiddenScope(),playerDocument,districtWeek(now()),region,playerDocument?.pit_generals?.preset_id,
+        [{battle_type:'PIT_GENERALS'}]);
+      out.set(action,{kind:'fight',label:fightLabel(n,1,false,current)});
+    }else out.set(action,{kind:'fight',label:fightLabel(n,pit==='rats'?1:mode.startRound)});
   }
   // One owner for all DOM attributes. React may reuse the same elements
   // when switching between a regular operation and the seasonal one.
@@ -5229,13 +5345,15 @@ const hkRoute = (() => {
     finally{updateMarks(out)}
   }
   if(lapland)Object.assign(capture,{upgrade:lapUpgrade,beforeFinish,observeFinish,noteStart,nativeTick,dispose:()=>updateMarks(new Map())});
-  else Object.assign(district,{rememberDistrictPreview,noteStart,markGraph,markFight,settingsAdvice,clear:()=>{nativeCache=null}});
+  else Object.assign(district,{rememberDistrictPreview,huntBefore,huntSample,noteStart,markGraph,markFight,settingsAdvice,clear:()=>{nativeCache=null}});
   return {open,render};
  }
  const capture={},district={};
  const main=create();
  main.lapland=Object.assign(create(true),capture);
  main.rememberDistrictPreview=district.rememberDistrictPreview;
+ main.huntBefore=district.huntBefore;
+ main.huntSample=district.huntSample;
  main.noteStart=(path,body)=>{district.noteStart(path,body);capture.noteStart(path,body)};
  return main;
 })();
