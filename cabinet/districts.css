@@ -89,7 +89,12 @@
 .dc-strategy-players select{flex:1 1 200px;max-width:100%}
 .dc-strategy-settings summary,.dc-strategy-steps summary{cursor:pointer;color:#efce8b;font-size:13px}
 .dc-strategy-branch{min-width:0;border-top:1px solid #34404e;padding-top:8px}
-.dc-strategy-branch-control select{flex:1 1 auto;width:100%;max-width:100%}
+.dc-strategy-branch-control select{flex:1 1 auto;width:100%;min-width:0;max-width:100%;text-overflow:ellipsis}
+.dc-strategy-branch-control .dc-route-pages{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;flex:1 0 100%;font-size:13px;font-variant-numeric:tabular-nums}
+.dc-strategy-branch-control .dc-route-pages input{flex:0 0 64px;width:64px;min-width:0;padding:7px 4px;text-align:center}
+.dc-strategy-branch-control .dc-route-pages button{width:38px;min-width:38px;min-height:36px;padding:3px 6px;font-size:20px;line-height:1}
+.dc-route-pages button:disabled{opacity:.42}
+.dc-strategy-info .dc-route-count{color:#efce8b;font-variant-numeric:tabular-nums}
 .dc-strategy-steps ol,.dc-strategy-team{padding-left:22px;font-size:13px}
 .dc-strategy-branch h5{margin:10px 0 0;color:#83dfac}
 .dc-strategy-team li{margin:6px 0;overflow-wrap:anywhere}

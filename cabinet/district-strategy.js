@@ -26,10 +26,154 @@
     return node;
   }
 
+  // Share the graph and computed budgets across filtering, paging and team edits.
+  const indexedGraphs = new WeakMap();
   function branchesFor(row) {
-    const nodes = new Map(row.graph.nodes.map(node => [node.id, node]));
-    return row.graph.routes.map(ids => ids.map(id => nodes.get(id)));
+    const graph = row.graph;
+    if (indexedGraphs.has(graph)) return indexedGraphs.get(graph);
+    const nodes = new Map(graph.nodes.map(node => [node.id, node]));
+    const routes = graph.routes.map(ids => ids.map(id => nodes.get(id)));
+    routes.total = BigInt(routes.length);
+    routes.budgets = new Map();
+    routes.results = new Map();
+    if (graph.compact || routes.length > 256) {
+      const edges = new Map(), layers = new Map();
+      for (const n of nodes.values()) {
+        edges.set(n, new Set());
+        if (graph.compact) {
+          layers.set(n, n.depth);
+          for (const child of n.next) edges.get(n).add(nodes.get(child));
+        }
+      }
+      if (!graph.compact) {
+        for (const path of routes) path.forEach((node, depth) => {
+          layers.set(node, depth);
+          if (path[depth + 1]) edges.get(node).add(path[depth + 1]);
+        });
+      }
+      const ordered = [...nodes.values()].sort((a,b) => layers.get(a)-layers.get(b) || a.id-b.id);
+      const roots = ordered.filter(n => layers.get(n) === 0);
+      const counts = new Map(), cheapest = new Map();
+      for (let i=ordered.length-1;i>=0;i--) {
+        const node=ordered[i], next=[...edges.get(node)].sort((a,b)=>a.id-b.id);
+        edges.set(node,next);
+        counts.set(node,next.reduce((sum,n)=>sum+counts.get(n),0n)||1n);
+        cheapest.set(node,(node.entries||10001)+(next.length?Math.min(...next.map(n=>cheapest.get(n))):0));
+      }
+      routes.dag={roots,edges,ordered,layers,cheapest};
+      if (graph.compact) {
+        routes.total = roots.reduce((sum,n)=>sum+counts.get(n),0n);
+        let offset=0n, list=roots;
+        for (const n of routes[0]) {
+          for (const candidate of list) {
+            if (candidate===n) break;
+            offset+=counts.get(candidate);
+          }
+          list=edges.get(n);
+        }
+        // The cheapest route is always at position zero, as on smaller maps.
+        routes.read = index => {
+          if (index===0n) return routes[0];
+          let rank=index<=offset?index-1n:index;
+          const path=[];
+          let options=roots;
+          while (options.length) {
+            const node=options.find(n=>{
+              if (rank<counts.get(n)) return true;
+              rank-=counts.get(n);
+              return false;
+            });
+            path.push(node);
+            options=edges.get(node);
+          }
+          return path;
+        };
+      }
+    }
+    indexedGraphs.set(graph,routes);
+    return routes;
   }
+
+  function branchAt(routes,index) {
+    if (index==null || index<0n || index>=routes.total) return null;
+    return routes.read ? routes.read(index) : routes[Number(index)];
+  }
+
+  function budgetKey(budget) {
+    return [budget.entries,budget.start,budget.rounds].join('/');
+  }
+
+  // At a merge, paths with the same entries and level requirements give
+  // exactly the same projection. Keep one such budget per node.
+  function graphBudgets(dag,finished,exact) {
+    if (exact&&!finished.size) return [];
+    const reaching=new Map(), answers=new Map();
+    const start={entries:[0,0,0],start:[0,0,0],rounds:[0,0,0],total:0};
+    for (const root of dag.roots) reaching.set(root,new Map([['',start]]));
+    for (const node of dag.ordered) {
+      const depth=dag.layers.get(node);
+      if (node.kind===null || depth<finished.size&&!finished.has(node.id)) continue;
+      const next=dag.edges.get(node);
+      for (const prefix of reaching.get(node)?.values()||[]) {
+        const {kind}=node;
+        const budget={entries:[...prefix.entries],start:[...prefix.start],rounds:[...prefix.rounds],
+          total:prefix.total+node.entries};
+        budget.entries[kind]+=node.entries;
+        budget.start[kind]=Math.max(budget.start[kind],node.start_round);
+        budget.rounds[kind]=Math.max(budget.rounds[kind],node.rounds);
+        const key=budgetKey(budget);
+        if (exact ? depth+1===finished.size : !next.length&&depth+1>=finished.size) {
+          answers.set(key,budget);
+        } else for (const child of next) {
+          if (!reaching.has(child)) reaching.set(child,new Map());
+          reaching.get(child).set(key,budget);
+        }
+      }
+      reaching.delete(node);
+    }
+    return [...answers.values()];
+  }
+
+  function bestReachable(routes,budget) {
+    const key=budgetKey(budget);
+    if (routes.results?.has(key)) return routes.results.get(key);
+    let best={used:0,nodes:[]};
+    if (!routes.dag) {
+      for (const route of routes) {
+        const path=reachable(route,budget);
+        if (path.used>best.used||path.used===best.used&&path.nodes.length>best.nodes.length) best=path;
+      }
+    } else {
+      const {roots,edges,cheapest}=routes.dag, memo=new Map();
+      function visit(node,remaining) {
+        const id=node.id+'/'+remaining.join(',');
+        if (memo.has(id)) return memo.get(id);
+        const k=node.kind;
+        if (k===null || node.entries>remaining[k] || node.start_round>budget.start[k] || node.rounds>budget.rounds[k]) {
+          return {used:0,nodes:[],cost:cheapest.get(node)};
+        }
+        const rest=[...remaining];
+        rest[k]-=node.entries;
+        const tail=choose(edges.get(node),rest);
+        const path={used:node.entries+tail.used,nodes:[node.id,...tail.nodes],cost:node.entries+tail.cost};
+        memo.set(id,path);
+        return path;
+      }
+      function choose(nodes,remaining) {
+        let winner=null;
+        for (const node of nodes) {
+          const path=visit(node,remaining);
+          if (!winner||path.used>winner.used||path.used===winner.used&&
+            (path.nodes.length>winner.nodes.length||path.nodes.length===winner.nodes.length&&path.cost<winner.cost)) winner=path;
+        }
+        return winner||{used:0,nodes:[],cost:0};
+      }
+      best=choose(roots,budget.entries);
+    }
+    if (routes.results?.size<4096) routes.results.set(key,best);
+    return best;
+  }
+
 
   function fullBudget(path) {
     const entries = [0,0,0], start = [0,0,0], rounds = [0,0,0];
@@ -45,6 +189,11 @@
 
   function comparableBudgets(player, routes) {
     const finished = new Set(player.finished);
+    if (routes.dag) {
+      const key=Number(player.exact)+'/'+[...finished].sort((a,b)=>a-b).join(',');
+      if (!routes.budgets.has(key)) routes.budgets.set(key,graphBudgets(routes.dag,finished,player.exact));
+      return routes.budgets.get(key);
+    }
     const valid = routes.filter(path => path.length >= finished.size && path.slice(0,finished.size).every(node=>finished.has(node.id)));
     const distinct = new Map();
     for (const path of valid) {
@@ -74,11 +223,7 @@
     if (!budgets.length) return {player, missing:true};
     let low = null, high = null;
     for (const budget of budgets) {
-      let best = {used:0,nodes:[]};
-      for (const route of routes) {
-        const path = reachable(route,budget);
-        if (path.used>best.used || path.used===best.used && path.nodes.length>best.nodes.length) best=path;
-      }
+      const best = bestReachable(routes,budget);
       const points = Number(BigInt(player.points) * BigInt(best.used) / BigInt(budget.total));
       if (!low || points < low.points) low = {points, nodes:best.nodes};
       if (!high || points > high.points) high = {points, nodes:best.nodes};
@@ -90,7 +235,8 @@
     const allRoutes = routesById.get(row.id);
     if (!allRoutes || !players.length) return null;
     const chosen = routeSelections.get(row.graph.operation + ':' + row.id);
-    const routes = allRoutes[chosen] ? [allRoutes[chosen]] : allRoutes;
+    const pinned=branchAt(allRoutes,chosen);
+    const routes=pinned?[pinned]:allRoutes;
     const contributions = players.map(player => comparePlayer(player,row,routes,routesById.get(player.district)));
     const known = contributions.filter(c=>!c.missing);
     if (!known.length) return {contributions,low:null,high:null};
@@ -155,20 +301,56 @@
     const controls = el('div', undefined, 'dc-controls dc-strategy-branch-control');
     const select = el('select');
     select.setAttribute('aria-label', 'Ветка округа ' + row.name);
-    select.append(new Option('Подобрать ветку каждому игроку', 'auto'));
-    for (let i=0; i<routes.length; i++) select.append(new Option(pathLabel(routes[i]), String(i)));
     const graphKey = graph.operation + ':' + row.id;
-    const chosen = routeSelections.get(graphKey);
-    select.value = String(chosen ?? 'auto');
-    select.onchange = () => {
-      if (select.value === 'auto') routeSelections.delete(graphKey);
-      else routeSelections.set(graphKey, Number(select.value));
+    const saved = routeSelections.get(graphKey);
+    const chosen = saved!=null && saved<routes.total ? saved : undefined;
+    const limit=40n;
+    let offset=(chosen??0n)/limit*limit;
+    const page=el('div',undefined,'dc-route-pages');
+    const previous=el('button','‹'), next=el('button','›');
+    previous.type=next.type='button';
+    previous.setAttribute('aria-label','Предыдущие ветки');
+    next.setAttribute('aria-label','Следующие ветки');
+    const number=el('input');
+    number.type='text';
+    number.inputMode='numeric';
+    number.setAttribute('aria-label','Номер страницы веток');
+    const pages=(routes.total+limit-1n)/limit;
+    number.maxLength=String(pages).length;
+    page.append(previous,el('span','Стр.'),number,el('span','из '+formatter.format(pages)),next);
+    function drawOptions() {
+      select.replaceChildren(new Option('Подобрать ветку каждому игроку','auto'));
+      function add(i) {
+        const label=(routes.total>limit?'№ '+formatter.format(i+1n)+' · ':'')+pathLabel(branchAt(routes,i));
+        select.append(new Option(label,String(i)));
+      }
+      if(chosen!=null&&(chosen<offset||chosen>=offset+limit)) add(chosen);
+      for(let i=offset;i<routes.total&&i<offset+limit;i++) add(i);
+      select.value=String(chosen??'auto');
+      number.value=String(offset/limit+1n);
+      previous.disabled=offset===0n;
+      next.disabled=offset+limit>=routes.total;
+    }
+    previous.onclick=()=>{offset-=limit;drawOptions();};
+    next.onclick=()=>{offset+=limit;drawOptions();};
+    number.onchange=()=>{
+      const n=/^[0-9]+$/.test(number.value)?BigInt(number.value):0n;
+      if (n>0n&&n<=pages) offset=(n-1n)*limit;
+      drawOptions();
+    };
+    number.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();number.blur();}};
+    drawOptions();
+    select.onchange=()=>{
+      if (select.value==='auto') routeSelections.delete(graphKey);
+      else routeSelections.set(graphKey,BigInt(select.value));
       render();
       scope.querySelector('.dc-strategy-branch-control select')?.focus({preventScroll:true});
     };
     controls.append(select);
-    box.append(el('p', score(routes.length) + ' веток · игровой снимок ' + stamp(graph.captured_at), 'dc-note'), controls);
-    const currentRoute = routes[chosen ?? 0];
+    if(routes.total>limit) controls.append(page);
+    box.append(el('p','Веток '+formatter.format(routes.total)+' · игровой снимок '+stamp(graph.captured_at),'dc-note'),controls);
+    const currentRoute=branchAt(routes,chosen??0n);
+
     if (currentRoute) {
       const note = el('details', undefined, 'dc-strategy-steps');
       note.append(el('summary', chosen === undefined ? 'Самая короткая по заходам ветка' : 'Узлы выбранной ветки'));
@@ -271,6 +453,8 @@
       if (row.gap !== null) info.append(el('b', row.gap ? 'До обгона ' + score(row.gap) + ' очков' : 'ТК впереди'));
       else info.append(el('span', row.fresh ? 'Очки для обгона уточняются' : 'Ожидаем свежий рейтинг'));
       info.append(el('span', 'Снимок ' + stamp(row.ranking_at)));
+      const branches=routesById.get(row.id);
+      if (branches) info.append(el('span','Веток '+formatter.format(branches.total),'dc-route-count'));
       const isExpanded = expanded === row.id, result = results.get(row.id);
       const summary = projectionInfo(result,row.gap);
       if (summary) info.append(el('strong',summary,'dc-strategy-estimate'));
