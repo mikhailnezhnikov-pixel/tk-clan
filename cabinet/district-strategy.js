@@ -38,21 +38,13 @@
     const routes = graph.routes.map(ids => ids.map(id => nodes.get(id)));
     routes.total = BigInt(routes.length);
     routes.budgets = new Map();
-    routes.results = new Map();
-    if (graph.compact || routes.length > 256) {
+    routes.results = new WeakMap();
+    if (graph.compact) {
       const edges = new Map(), layers = new Map();
       for (const n of nodes.values()) {
         edges.set(n, new Set());
-        if (graph.compact) {
-          layers.set(n, n.depth);
-          for (const child of n.next) edges.get(n).add(nodes.get(child));
-        }
-      }
-      if (!graph.compact) {
-        for (const path of routes) path.forEach((node, depth) => {
-          layers.set(node, depth);
-          if (path[depth + 1]) edges.get(node).add(path[depth + 1]);
-        });
+        layers.set(n,n.depth);
+        for (const child of n.next) edges.get(n).add(nodes.get(child));
       }
       const ordered = [...nodes.values()].sort((a,b) => layers.get(a)-layers.get(b) || a.id-b.id);
       const roots = ordered.filter(n => layers.get(n) === 0);
@@ -64,39 +56,40 @@
         cheapest.set(node,(node.entries||10001)+(next.length?Math.min(...next.map(n=>cheapest.get(n))):0));
       }
       routes.dag={roots,edges,ordered,layers,cheapest};
-      if (graph.compact) {
-        routes.total = roots.reduce((sum,n)=>sum+counts.get(n),0n);
-        let offset=0n, list=roots;
-        for (const n of routes[0]) {
-          for (const candidate of list) {
-            if (candidate===n) break;
-            offset+=counts.get(candidate);
-          }
-          list=edges.get(n);
+      routes.total = roots.reduce((sum,n)=>sum+counts.get(n),0n);
+      let offset=0n, list=roots;
+      for (const n of routes[0]) {
+        for (const candidate of list) {
+          if (candidate===n) break;
+          offset+=counts.get(candidate);
         }
-        // The cheapest route is always at position zero, as on smaller maps.
-        routes.read = index => {
-          if (index===0n) return routes[0];
-          let rank=index<=offset?index-1n:index;
-          const path=[];
-          let options=roots;
-          while (options.length) {
-            const node=options.find(n=>{
-              if (rank<counts.get(n)) return true;
-              rank-=counts.get(n);
-              return false;
-            });
-            path.push(node);
-            options=edges.get(node);
-          }
-          return path;
-        };
+        list=edges.get(n);
       }
+      // The cheapest route is always at position zero, as on smaller maps.
+      routes.read = index => {
+        if (index===0n) return routes[0];
+        let rank=index<=offset?index-1n:index;
+        const path=[];
+        let options=roots;
+        while (options.length) {
+          const node=options.find(n=>{
+            if (rank<counts.get(n)) return true;
+            rank-=counts.get(n);
+            return false;
+          });
+          path.push(node);
+          options=edges.get(node);
+        }
+        return path;
+      };
     }
     indexedGraphs.set(graph,routes);
     return routes;
   }
 
+  // The same operation may receive more precise costs which change its
+  // ordering. Never silently move a saved choice to another route.
+  const selectionKey = row => [row.id, row.graph.operation, row.graph.captured_at].join(':');
   function branchAt(routes,index) {
     if (index==null || index<0n || index>=routes.total) return null;
     return routes.read ? routes.read(index) : routes[Number(index)];
@@ -137,15 +130,62 @@
     return [...answers.values()];
   }
 
-  function bestReachable(routes,budget) {
-    const key=budgetKey(budget);
-    if (routes.results?.has(key)) return routes.results.get(key);
-    let best={used:0,nodes:[]};
-    if (!routes.dag) {
-      for (const route of routes) {
-        const path=reachable(route,budget);
-        if (path.used>best.used||path.used===best.used&&path.nodes.length>best.nodes.length) best=path;
+  // A transfer can stop at any prefix of a route. Build the prefix index
+  // once, keeping the server order for equal cost and length. The first
+  // matching prefix spends the most entries without borrowing from another pit.
+  function indexPrefixes(routes) {
+    const prefixes=[], visited=new Map();
+    for (const route of routes) {
+      const cost=new Int32Array(12);
+      let used=0, prefix=0;
+      for(let i=0;i<route.length;i++) {
+        const node=route[i];
+        if (!validPit(node)) break;
+        const k=node.kind;
+        cost[k]+=node.entries;
+        cost[k+4]=Math.max(cost[k+4],node.start_round);
+        cost[k+8]=Math.max(cost[k+8],node.rounds);
+        used+=node.entries;
+        // The API checks that node IDs are integers from 1 through 1000.
+        const edge=prefix*1024+node.id;
+        prefix=visited.get(edge);
+        if (prefix!==undefined) continue;
+        prefix=prefixes.length+1;
+        visited.set(edge,prefix);
+        prefixes.push({route,length:i+1,used,cost:cost.slice()});
       }
+    }
+    prefixes.sort((a,b)=>b.used-a.used||b.length-a.length);
+    const costs=new Int32Array(prefixes.length*12);
+    for(let i=0;i<prefixes.length;i++){
+      costs.set(prefixes[i].cost,i*12);
+      prefixes[i].cost=null;
+    }
+    const empty={used:0,nodes:[]};
+    return budget => {
+      const e=budget.entries, s=budget.start, r=budget.rounds;
+      const a=e[0], b=e[1], c=e[2], d=e[3]??0;
+      for(let i=0;i<costs.length;i+=12){
+        if(costs[i]>a||costs[i+1]>b||costs[i+2]>c||costs[i+3]>d||
+          costs[i+4]>s[0]||costs[i+5]>s[1]||costs[i+6]>s[2]||costs[i+7]>(s[3]??0)||
+          costs[i+8]>r[0]||costs[i+9]>r[1]||costs[i+10]>r[2]||costs[i+11]>(r[3]??0))continue;
+        const hit=prefixes[i/12];
+        return hit.result??={used:hit.used,nodes:hit.route.slice(0,hit.length).map(n=>n.id)};
+      }
+      return empty;
+    };
+  }
+
+
+  function bestReachable(routes,budget) {
+    const cached=routes.results?.get(budget);
+    if(cached) return cached;
+    let best;
+    if(!routes.read&&routes.length===1){
+      best=reachable(routes[0],budget);
+    } else if(!routes.read){
+      routes.lookup??=indexPrefixes(routes);
+      best=routes.lookup(budget);
     } else {
       const {roots,edges,cheapest}=routes.dag, memo=new Map();
       function visit(node,remaining) {
@@ -173,7 +213,7 @@
       }
       best=choose(roots,budget.entries);
     }
-    if (routes.results?.size<4096) routes.results.set(key,best);
+    routes.results?.set(budget,best);
     return best;
   }
 
@@ -192,18 +232,22 @@
 
   function comparableBudgets(player, routes) {
     const finished = new Set(player.finished);
-    if (routes.dag) {
-      const key=Number(player.exact)+'/'+[...finished].sort((a,b)=>a-b).join(',');
-      if (!routes.budgets.has(key)) routes.budgets.set(key,graphBudgets(routes.dag,finished,player.exact));
-      return routes.budgets.get(key);
+    const key=Number(player.exact)+'/'+[...finished].sort((a,b)=>a-b).join(',');
+    if (routes.budgets?.has(key)) return routes.budgets.get(key);
+    if (routes.read) {
+      const result=graphBudgets(routes.dag,finished,player.exact);
+      routes.budgets.set(key,result);
+      return result;
     }
     const valid = routes.filter(path => path.length >= finished.size && path.slice(0,finished.size).every(node=>finished.has(node.id)));
     const distinct = new Map();
     for (const path of valid) {
       const budget = fullBudget(player.exact ? path.slice(0,finished.size) : path);
-      if (budget) distinct.set(JSON.stringify(budget),budget);
+      if (budget) distinct.set(budgetKey(budget),budget);
     }
-    return [...distinct.values()];
+    const result=[...distinct.values()];
+    routes.budgets?.set(key,result);
+    return result;
   }
 
   function reachable(route, budget) {
@@ -237,10 +281,26 @@
   function scenario(row, players, routesById) {
     const allRoutes = routesById.get(row.id);
     if (!allRoutes || !players.length) return null;
-    const chosen = routeSelections.get(row.graph.operation + ':' + row.id);
+    const chosen = routeSelections.get(selectionKey(row));
     const pinned=branchAt(allRoutes,chosen);
-    const routes=pinned?[pinned]:allRoutes;
-    const contributions = players.map(player => comparePlayer(player,row,routes,routesById.get(player.district)));
+    let routes=allRoutes;
+    if (pinned) {
+      if (allRoutes.chosen?.index!==chosen) {
+        const single=[pinned];
+        single.results=new WeakMap();
+        allRoutes.chosen={index:chosen, routes:single};
+      }
+      routes=allRoutes.chosen.routes;
+    }
+    const cached=routes.contributions??=new WeakMap();
+    const contributions = players.map(player => {
+      const source=routesById.get(player.district);
+      const entry=cached.get(player);
+      if (entry && entry.source===source) return entry.value;
+      const value=comparePlayer(player,row,routes,source);
+      cached.set(player,{source,value});
+      return value;
+    });
     const known = contributions.filter(c=>!c.missing);
     if (!known.length) return {contributions,low:null,high:null};
     const low = known.reduce((sum,c)=>sum+c.low,0), high = known.reduce((sum,c)=>sum+c.high,0);
@@ -304,7 +364,7 @@
     const controls = el('div', undefined, 'dc-controls dc-strategy-branch-control');
     const select = el('select');
     select.setAttribute('aria-label', 'Ветка округа ' + row.name);
-    const graphKey = graph.operation + ':' + row.id;
+    const graphKey = selectionKey(row);
     const saved = routeSelections.get(graphKey);
     const chosen = saved!=null && saved<routes.total ? saved : undefined;
     const limit=40n;
@@ -502,8 +562,8 @@
       if (!active || epoch !== generation) return;
       if (next?.schema_version !== 1 || !Array.isArray(next.districts) || !Array.isArray(next.team_players)) throw Error('Invalid strategy');
       const changed = !data || JSON.stringify([next.districts,next.team_players,next.can_plan,next.preset]) !== JSON.stringify([data.districts,data.team_players,data.can_plan,data.preset]);
-      data = next;
       if (changed) {
+        data = next;
         if (!edited) selected=null;
         render();
       }
