@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="48" viewBox="0 0 520 48">
+  <defs>
+    <radialGradient id="glow">
+      <stop stop-color="#fff5a4" stop-opacity=".85"/>
+      <stop offset=".18" stop-color="#ffbf48" stop-opacity=".52"/>
+      <stop offset=".54" stop-color="#ff9a29" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#ffa331" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glass" x2="0" y2="1">
+      <stop stop-color="#ffa340"/><stop offset=".42" stop-color="#ffe690"/>
+      <stop offset=".8" stop-color="#fffbd2"/><stop offset="1" stop-color="#ffd463"/>
+    </linearGradient>
+    <g id="bulb">
+      <circle cy="7" r="17" fill="url(#glow)"/>
+      <path d="M-1.6-.7H1.6V4H-1.6Z" fill="#795636"/>
+      <path d="M-1.5 2H1.5" stroke="#f8d78e" stroke-width=".8"/>
+      <ellipse cy="6.8" rx="2.55" ry="3.9" fill="url(#glass)"/>
+      <ellipse cx="-.48" cy="6.7" rx=".8" ry="2.1" fill="#ffffec"/>
+    </g>
+    <g id="arc">
+      <path d="M0 10Q130 40 260 10" stroke="#271e19" stroke-width="2.3" fill="none"/>
+      <path d="M0 9Q130 39 260 9" stroke="#967347" stroke-width="1" fill="none"/>
+      <use href="#bulb" transform="translate(16 13) rotate(25)"/>
+      <use href="#bulb" transform="translate(49 19) rotate(-8) scale(.8)"/>
+      <use href="#bulb" transform="translate(81 23) rotate(16)"/>
+      <use href="#bulb" transform="translate(114 24) rotate(-16) scale(.72)"/>
+      <use href="#bulb" transform="translate(146 24) rotate(-4)"/>
+      <use href="#bulb" transform="translate(179 23) rotate(15) scale(.85)"/>
+      <use href="#bulb" transform="translate(211 19) rotate(-19)"/>
+      <use href="#bulb" transform="translate(244 13) rotate(-10) scale(.75)"/>
+    </g>
+  </defs>
+  <use href="#arc"/>
+  <use href="#arc" transform="translate(520) scale(-1 1)"/>
+</svg>

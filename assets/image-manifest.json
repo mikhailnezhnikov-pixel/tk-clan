@@ -1,7 +1,14 @@
 {
-  "version": 7,
+  "version": 8,
   "policy": "Only approved Hamster King game/site images may be used. Prefer original assets verified through the HAR catalog. New external candidates require user confirmation before placement. If uncertain, keep the current icon and present 3 visual candidates plus a fourth option for the user to provide their own.",
   "images": [
+    {"id":"home-new-year-2027","path":"assets/home/top-king-new-year-2027-hero.avif","status":"user-requested","role":["seasonal-site-background"],"based_on":"home-clan-bg-v2","until":"2027-01-14T00:00:00+03:00","notes":"Seasonal portrait of the clan. The original hero and game images are unchanged."},
+    {"id":"home-new-year-2027-webp","path":"assets/home/top-king-new-year-2027-hero.webp","status":"user-requested","role":["seasonal-site-background-fallback"],"based_on":"home-new-year-2027"},
+    {"id":"home-new-year-2027-phone","path":"assets/home/top-king-new-year-2027-small.avif","status":"user-requested","role":["seasonal-site-background-mobile"],"based_on":"home-new-year-2027"},
+    {"id":"home-new-year-2027-phone-webp","path":"assets/home/top-king-new-year-2027-small.webp","status":"user-requested","role":["seasonal-site-background-mobile-fallback"],"based_on":"home-new-year-2027"},
+    {"id":"new-year-lights","path":"assets/home/new-year-lights.svg","status":"user-requested","role":["decorative-header-lights"]},
+    {"id":"new-year-baubles","path":"assets/home/new-year-baubles.svg","status":"user-requested","role":["decorative-hanging-ornaments"]},
+    {"id":"new-year-snowflake","path":"assets/home/new-year-snowflake.svg","status":"user-requested","role":["seasonal-snow-control"]},
     {"id":"lapland-night-v1","path":"lapland/lapland-night-v1.webp","status":"approved-user-locked","role":["lapland-decorative-banner"],"approved_by_user":true,"locked":true,"notes":"Original decorative site background, not a Hamster King gameplay asset. User approved December 19, 2026."},
     {"id":"home-clan-bg-v2","path":"assets/home/top-king-clan-bg-v2.jpg","status":"approved-user-locked","role":["home-background","home-clan-participants-hero"],"approved_by_user":true,"locked":true},
     {"id":"home-clan-bg","path":"assets/home/top-king-clan-bg.jpg","status":"approved-existing","role":["home-background-alternative"]},

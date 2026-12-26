@@ -1,0 +1,484 @@
+/* This stylesheet is mounted for the holiday only. The existing page rules
+   are injected at language changes, some with !important, and stay intact. */
+html[data-tk-new-year] {
+  --ny-night: #071526;
+  --ny-gold: #ffda8b;
+  --ny-webp: url("home/top-king-new-year-2027-hero.webp");
+  --ny-avif: url("home/top-king-new-year-2027-hero.avif");
+  --ny-picture: var(--ny-webp);
+}
+@supports (background-image: image-set(url("a.avif") type("image/avif"))) {
+  html[data-tk-new-year] {
+    --ny-picture: image-set(var(--ny-avif) type("image/avif"), var(--ny-webp) type("image/webp"));
+  }
+}
+@media (max-width: 760px) {
+  html[data-tk-new-year] {
+    --ny-webp: url("home/top-king-new-year-2027-small.webp");
+    --ny-avif: url("home/top-king-new-year-2027-small.avif");
+  }
+}
+
+/* Shared navigation. No overlays over buttons or the game map. */
+html[data-tk-new-year] :is(.site-header, .topbar) {
+  background: linear-gradient(170deg, #10243cfb, #071422fb 58%, #11243afc) !important;
+  border-bottom: 1px solid #deb16b75 !important;
+  box-shadow: 0 2px 12px #02091660;
+}
+html[data-tk-new-year] :is(.site-header, .topbar)::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: auto 0 -29px;
+  height: 40px;
+  background: url("home/new-year-lights.svg") center top / auto 100% repeat-x;
+}
+html[data-tk-new-year] :is(.site-header, .topbar) .brand {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+html[data-tk-new-year] :is(.site-header, .topbar) .brand::after {
+  content: "TOP KING";
+  margin-inline-start: 12px;
+  color: #ffe4a3;
+  font: 700 20px/1 Georgia, "Times New Roman", serif;
+  letter-spacing: .075em;
+  white-space: nowrap;
+}
+html[data-tk-new-year] :is(.site-header, .topbar) .tk-clan-crest {
+  mix-blend-mode: screen;
+}
+html[data-tk-new-year] .tk-header-actions .tk-desktop-cabinet {
+  border-color: #efc1787d;
+  background: linear-gradient(140deg, #f8cc7821, #ffdb8308);
+  color: #ffe2ab !important;
+}
+html[data-tk-new-year] .nav-group-menu,
+html[data-tk-new-year] :is(.mobile-nav, .mobile-menu) {
+  background: #08182bfa !important;
+  border-color: #b7cde63d;
+}
+html[data-tk-new-year] .nav-group-menu a[data-site-nav="lapland"],
+html[data-tk-new-year] [data-mobile-nav] a[data-site-nav="lapland"] {
+  background: linear-gradient(100deg, #9b1438a8, #6615386b) !important;
+  color: #fff5dc !important;
+}
+html[data-tk-new-year] :is(.nav-group-menu, [data-mobile-nav]) a[data-site-nav="lapland"]::after {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  height: 17px;
+  width: 17px;
+  margin-inline-start: .55em;
+  background: url("home/new-year-snowflake.svg") center / contain no-repeat;
+}
+@media (max-width: 680px) {
+  html[data-tk-new-year] :is(.site-header, .topbar)::after { height: 31px; bottom: -23px; }
+  html[data-tk-new-year] :is(.site-header, .topbar) .brand::after {
+    font-size: 15px;
+    margin-inline-start: 7px;
+  }
+}
+@media (max-width: 420px) {
+  html[data-tk-new-year] :is(.site-header, .topbar) .brand::after { display: none; }
+}
+
+/* Keep Lapland's own snow-covered city. Give the data views a legible veil. */
+html[data-tk-new-year="inside"] body.tk-main-theme:not(.winter) {
+  background: linear-gradient(180deg, #00102477, #071426bc 55%, #061222ee 95%),
+              var(--ny-picture) 64% top / cover no-repeat fixed, #061326 !important;
+}
+html[data-tk-new-year] .calc-page .page-head.calc-head { padding-top: calc(var(--header) + 48px); }
+html[data-tk-new-year] body.tk-main-theme .page-head::before {
+  background: linear-gradient(90deg, #071527b3, #111b3100 75%);
+  mask-image: linear-gradient(black 74%, transparent);
+}
+html[data-tk-new-year] body.tk-main-theme .page-head::after {
+  background: linear-gradient(to right, #f4c16a, #ffe6aa, transparent);
+}
+html[data-tk-new-year] body.tk-main-theme :is(.card, .panel, .recipe-toolbar, .recipe, .exact-card) {
+  background: linear-gradient(143deg, #142945e8, #091628e6) !important;
+  border-color: #bbcfe33b !important;
+}
+html[data-tk-new-year] .tk-treasure-map .book-page > .hero {
+  background-image: linear-gradient(95deg, #07172cef, #07172c9e 42%, #07172c10), var(--ny-picture);
+}
+
+/* Home — restore the full group portrait, with the text on its quiet side. */
+html[data-tk-new-year] body.tk-home-backdrop {
+  background: var(--ny-night) !important;
+  color: #fffaf1;
+  --muted: #becde1;
+  --gold: #efbe6b;
+  --gold-light: var(--ny-gold);
+}
+html[data-tk-new-year="home"] main > .hero {
+  --ny-width: min(89%, 1860px);
+  position: relative;
+  min-height: max(704px, 52vw, min(100svh, 60vw + 76px)) !important;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--ny-night) !important;
+}
+.ny-scene {
+  position: absolute;
+  inset: var(--header) 0 0;
+  pointer-events: none;
+  z-index: -4;
+  background: var(--ny-picture) center top / 100% auto no-repeat;
+  mask-image: linear-gradient(#000 0, #000 43vw, transparent 56.25vw);
+}
+html[data-tk-new-year="home"] main > .hero::before {
+  position: absolute !important;
+  inset: 0 !important;
+  height: auto !important;
+  z-index: -3 !important;
+  pointer-events: none;
+  background:
+    linear-gradient(0deg, #071526 0%, #06152bc7 9%, transparent 28%),
+    linear-gradient(90deg, #0510239c 0%, #06122591 23%, #06122540 33%, transparent 46%) !important;
+  mask-image: none !important;
+}
+html[data-tk-new-year="home"] main > .hero::after {
+  position: absolute !important;
+  inset: var(--header) 0 0 !important;
+  z-index: -1 !important;
+  pointer-events: none;
+  animation: none !important;
+  mask-image: none !important;
+  background: url("home/new-year-baubles.svg") 0 top / clamp(70px, 7.3vw, 124px) auto no-repeat !important;
+}
+html[data-tk-new-year="home"] main > .hero > .hero-inner {
+  /* Keep the greeting on the dark side of the illustration on wide displays. */
+  width: max(80%, var(--ny-width));
+  padding: calc(var(--header) + 60px) 0 162px !important;
+  margin-inline: auto;
+}
+html[data-tk-new-year="home"] main > .hero .hero-copy {
+  width: min(39%, 580px) !important;
+}
+html[data-tk-new-year] .hero-copy #hero-title {
+  max-width: none !important;
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  text-shadow: none;
+  text-wrap: initial;
+  letter-spacing: 0 !important;
+}
+#hero-title .ny-year {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 21px;
+  color: var(--ny-gold);
+  font: 600 clamp(17px, 1.45vw, 25px)/1.15 Georgia, "Times New Roman", serif;
+  font-variant-numeric: lining-nums;
+  letter-spacing: .29em;
+  background: none;
+  text-shadow: 0 2px 16px #f5983699;
+}
+#hero-title .ny-year::before, #hero-title .ny-year::after {
+  content: "";
+  width: 66px;
+  height: 18px;
+  background:
+    url("home/new-year-snowflake.svg") left center / 16px no-repeat,
+    linear-gradient(90deg, #ffd48354, #ffda86) right center / 42px 1px no-repeat;
+}
+#hero-title .ny-year::after { transform: scaleX(-1); margin-inline-start: -.29em; }
+#hero-title .ny-wish {
+  display: block;
+  background: none;
+  color: #fff7e7;
+  font-size: clamp(32px, 3.78vw, 65px);
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -.038em;
+  text-shadow: 0 3px 20px #000915;
+}
+#hero-title .ny-name {
+  font-size: clamp(54px, 6vw, 110px);
+  line-height: 1.13;
+  letter-spacing: -.045em;
+  color: var(--ny-gold);
+  background: linear-gradient(175deg, #fff8cc 5%, #ffdb82 44%, #dc9338 74%, #ffdf97 91%);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  white-space: nowrap;
+  filter: drop-shadow(0 3px 8px #15090dd9);
+  padding-right: .04em;
+}
+html[data-tk-new-year="home"] main > .hero .lead {
+  margin: 16px 0 0 !important;
+  max-width: min(26.5vw, 439px) !important;
+  color: #e6edf7;
+  font-size: clamp(16px, 1.24vw, 20px) !important;
+  line-height: 1.58 !important;
+  text-wrap: pretty;
+  text-shadow: 0 2px 7px #020918, 0 1px 14px #020918;
+}
+html[data-tk-new-year] .hero-copy .hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 12px;
+  margin-top: 28px !important;
+}
+html[data-tk-new-year] .hero-copy .hero-actions :is(.button, .winter-tab) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 52px;
+  margin: 0;
+  font: 750 15px/1.2 system-ui, sans-serif;
+  text-decoration: none;
+  padding: 14px clamp(15px, 1.5vw, 28px);
+  border-radius: 12px;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+html[data-tk-new-year] .hero-copy .button.primary {
+  background: linear-gradient(170deg, #fff1bd 0%, #ffcf71 60%, #e79b3c 100%);
+  border: 1px solid #ffe4a9;
+  box-shadow: 0 8px 26px #e194332e, inset 0 1px #fff9d6;
+  color: #281600;
+}
+html[data-tk-new-year] .quick-link[href*="recipes"] img,
+html[data-tk-new-year] .portal-card[href*="recipes"] img { filter: brightness(2.4); }
+html[data-tk-new-year] .hero-copy .button.primary::before {
+  content: "";
+  width: 11px;
+  height: 13px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+html[data-tk-new-year] .winter-tab {
+  gap: 9px;
+  background: linear-gradient(145deg, #bb233b, #841331 72%, #670d2c);
+  border: 1px solid #f1b870b8;
+  color: #fff9ee;
+  box-shadow: inset 0 1px #ffcd8b30, 0 6px 21px #3c03238c;
+}
+html[data-tk-new-year] .winter-tab span:first-child {
+  font-size: 0;
+  width: 19px;
+  height: 19px;
+  background: url("home/new-year-snowflake.svg") center / contain no-repeat;
+}
+html[data-tk-new-year] .winter-tab span:last-child { display: none; }
+html[data-tk-new-year] .hero-actions > a:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 22px #ffc66b59;
+}
+
+
+/* Subtle snow. The two tiled layers move with transforms and never receive clicks. */
+html[data-tk-new-year] .hero > .embers {
+  z-index: -2;
+  inset: var(--header) 0 0;
+  pointer-events: none;
+  mask-image: linear-gradient(black 63%, transparent 98%);
+}
+html[data-tk-new-year] .hero > .embers i { display: none; animation: none; }
+.ny-snow-toggle {
+  position: absolute;
+  top: calc(var(--header) + 35px);
+  right: max(18px, 2.3vw);
+  width: 43px;
+  height: 43px;
+  border: 1px solid #fff3d061;
+  border-radius: 50%;
+  box-shadow: 0 3px 14px #0413274d;
+  background: #05152ab0 url("home/new-year-snowflake.svg") center / 22px no-repeat;
+  cursor: pointer;
+}
+.ny-snow-toggle[aria-pressed=false]::before {
+  content: "";
+  position: absolute;
+  inset: 20px 6px auto;
+  height: 2px;
+  transform: rotate(45deg);
+  background: #fff3d5;
+  box-shadow: 0 2px 1px #0e162a;
+}
+.ny-snow-toggle:is(:hover, :focus-visible) { border-color: #ffe4a5; background-color: #132d4f; }
+@media (prefers-reduced-motion: no-preference) {
+  .ny-snow .embers::before, .ny-snow .embers::after {
+    content: "";
+    position: absolute;
+    inset: -410px -70px 0;
+    background:
+      radial-gradient(circle at 8% 38%, #fff 1px, transparent 2px),
+      radial-gradient(circle at 28% 12%, #fff9db 1px, transparent 2.5px),
+      radial-gradient(circle at 76% 21%, #fffc .9px, transparent 1.8px),
+      radial-gradient(circle at 58% 64%, #fff 1px, transparent 3px),
+      radial-gradient(circle at 90% 94%, #fffb 1px, transparent 2px),
+      radial-gradient(circle at 41% 90%, #fffe 1px, transparent 2.2px);
+    background-size: 314px 264px;
+    opacity: .76;
+    animation: tk-snowfall 14s linear infinite;
+    --ny-drop: 264px;
+  }
+  .ny-snow .embers::after {
+    --ny-drop: 388px;
+    background-size: 467px 388px;
+    opacity: .53;
+    animation-duration: 10s;
+    animation-delay: -5.3s;
+  }
+  .ny-snow:is(.ny-away, .ny-hidden) .embers::before,
+  .ny-snow:is(.ny-away, .ny-hidden) .embers::after { animation-play-state: paused; }
+}
+@keyframes tk-snowfall {
+  0% { transform: translate(0, 0); }
+  35% { transform: translate(21px, calc(var(--ny-drop) * .35)); }
+  73% { transform: translate(-11px, calc(var(--ny-drop) * .73)); }
+  100% { transform: translate(0, var(--ny-drop)); }
+}
+@media (prefers-reduced-motion: reduce) { .ny-snow-toggle { display: none; } }
+
+/* Quick access and the directory */
+html[data-tk-new-year="home"] main > .hero .quick-panel {
+  width: var(--ny-width) !important;
+  bottom: 26px;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 14px;
+}
+html[data-tk-new-year="home"] main > .hero .quick-link {
+  min-height: 92px;
+  padding: clamp(13px, 1.35vw, 22px);
+  gap: clamp(10px, 1vw, 18px);
+  background: linear-gradient(115deg, #1a304de8, #07162bdb) !important;
+  border: 1px solid #b4d7f44d !important;
+  border-top-color: #ffe5ac87 !important;
+  border-radius: 17px;
+  box-shadow: inset 0 2px #fff1, 0 12px 25px #000b1d44 !important;
+  backdrop-filter: blur(12px);
+}
+html[data-tk-new-year] .quick-label { font-size: clamp(15px, 1.18vw, 19px); }
+html[data-tk-new-year] .quick-arrow { color: #ffe7b0; }
+html[data-tk-new-year][dir=rtl] .quick-arrow { transform: scaleX(-1); margin-inline: auto 0; }
+html[data-tk-new-year] .quick-description { white-space: normal; }
+html[data-tk-new-year] .quick-icon,
+html[data-tk-new-year] .card-icon {
+  border-color: #ffdd963d;
+  background: linear-gradient(150deg, #ffdb8826, #ffbe3505);
+}
+html[data-tk-new-year="home"] main > .hero .quick-link:hover,
+html[data-tk-new-year] .portal-card:hover {
+  border-color: var(--ny-gold) !important;
+}
+html[data-tk-new-year] main > #sections {
+  position: relative;
+  padding-top: clamp(52px, 5vw, 90px);
+  background: radial-gradient(ellipse at 60% 36%, #16365855, transparent 66%), var(--ny-night) !important;
+}
+html[data-tk-new-year] .section-head .section-title { color: #fff1cf; }
+html[data-tk-new-year] .portal-card {
+  background: linear-gradient(135deg, #142945, #0b1c31);
+  border-color: #bbd5f133;
+  box-shadow: 0 12px 38px #03102242;
+}
+html[data-tk-new-year] .portal-card::after {
+  background: radial-gradient(circle, #f8c46b21, transparent 69%);
+}
+html[data-tk-new-year] .tk-home-backdrop .footer {
+  color: #b6c4d6;
+  background: #05101f;
+  border-color: #efc17249;
+}
+html[data-tk-new-year][dir=rtl] .ny-scene { transform: scaleX(-1); }
+html[data-tk-new-year="home"][dir=rtl] .hero::after,
+html[data-tk-new-year="home"][dir=rtl] .hero::before { transform: scaleX(-1); }
+html[data-tk-new-year][dir=rtl] #hero-title .ny-wish { font-size: clamp(27px, 2.68vw, 48px); line-height: 1.6; font-style: normal; letter-spacing: 0; }
+html[data-tk-new-year][dir=rtl] #hero-title .ny-name { text-align: right; }
+html[data-tk-new-year][dir=rtl] .ny-snow-toggle { left: 18px; right: auto; }
+@media (min-width: 891px) and (max-width: 1210px) {
+  html[data-tk-new-year="home"] main > .hero { --ny-width: 92.5%; min-height: max(686px, min(100svh, 58vw + 76px)) !important; }
+  html[data-tk-new-year="home"] main > .hero > .hero-inner { padding-top: 148px !important; }
+  html[data-tk-new-year="home"] main > .hero .hero-copy { width: 40% !important; }
+  html[data-tk-new-year="home"] main > .hero .lead { max-width: 29vw !important; font-size: 15px !important; }
+  html[data-tk-new-year] .hero-copy .hero-actions { gap: 8px; }
+  html[data-tk-new-year] .hero-copy .hero-actions :is(.button, .winter-tab) { padding: 11px clamp(8px, 1.15vw, 14px); font-size: 14px; min-height: 47px; }
+  html[data-tk-new-year="home"] main > .hero .quick-link { min-height: 82px; }
+}
+@media (min-width: 891px) and (max-width: 1010px) {
+  html[data-tk-new-year] .hero-copy .hero-actions .button.primary::before { display: none; }
+  html[data-tk-new-year] .hero-copy .hero-actions :is(.button, .winter-tab) { padding-inline: 8px; gap: 6px; font-size: 13px; }
+}
+
+
+/* Stack the illustration, greeting and links on phones and portrait tablets. */
+@media (max-width: 890px) {
+  html[data-tk-new-year="home"] main > .hero {
+    --ny-art-height: min(76vw, 545px);
+    --ny-width: min(100% - 32px, 654px);
+    flex-direction: column;
+    align-items: center !important;
+    min-height: 0 !important;
+  }
+  html[data-tk-new-year] .ny-scene {
+    height: var(--ny-art-height);
+    background-size: cover;
+    background-position: right top;
+    mask-image: linear-gradient(black 68%, transparent);
+    transform: none !important;
+  }
+  html[data-tk-new-year] .hero > .embers { height: var(--ny-art-height); }
+  html[data-tk-new-year="home"] main > .hero::before { background: none !important; }
+  html[data-tk-new-year="home"] main > .hero::after { background-size: 59px auto !important; }
+  html[data-tk-new-year="home"] main > .hero > .hero-inner {
+    width: var(--ny-width) !important;
+    padding: calc(var(--header) + var(--ny-art-height) - 25px) 0 23px !important;
+  }
+  html[data-tk-new-year="home"] main > .hero .hero-copy { width: 100% !important; margin: auto; text-align: center; }
+  html[data-tk-new-year="home"] main > .hero #hero-title { text-align: center; font-size: 0 !important; }
+  html[data-tk-new-year] #hero-title .ny-year { justify-content: center; font-size: 16px; margin-bottom: 10px; }
+  html[data-tk-new-year] #hero-title .ny-wish { font-size: clamp(32px, 8.7vw, 50px); }
+  html[data-tk-new-year] #hero-title .ny-name { font-size: clamp(52px, 14.5vw, 76px); text-align: center !important; }
+  html[data-tk-new-year="home"] main > .hero .lead {
+    margin: 11px auto 0 !important;
+    max-width: 415px !important;
+    font-size: 15px !important;
+    line-height: 1.48 !important;
+    text-wrap: balance;
+  }
+  html[data-tk-new-year] .hero-copy .hero-actions {
+    display: grid;
+    grid-template-columns: 1.13fr 1fr;
+    max-width: 412px;
+    margin: 20px auto 0 !important;
+    gap: 10px;
+  }
+  html[data-tk-new-year] .hero-copy .hero-actions :is(.button, .winter-tab) {
+    width: auto !important;
+    padding: 11px 6px;
+    font-size: 14px;
+    gap: 7px;
+    min-height: 49px !important;
+  }
+  html[data-tk-new-year="home"] main > .hero .quick-panel {
+    position: relative;
+    left: auto;
+    bottom: auto !important;
+    transform: none;
+    margin-bottom: 20px;
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  html[data-tk-new-year="home"] main > .hero .quick-link { min-height: 64px; padding: 10px 14px; gap: 12px; }
+  .ny-snow-toggle { width: 40px; height: 40px; top: calc(var(--header) + 22px); right: 12px; }
+  html[data-tk-new-year] .tk-treasure-map .book-page > .hero {
+    background-image: linear-gradient(180deg, #07172c30, #07172c9e 42%, #07172cf2), var(--ny-picture);
+  }
+  html[data-tk-new-year="inside"] body.tk-main-theme:not(.winter) {
+    background-position: center, 72% top, center !important;
+  }
+}
+@media (max-width: 370px) {
+  html[data-tk-new-year] .hero-copy .hero-actions :is(.button, .winter-tab) { font-size: 13px; padding-inline: 5px; }
+  html[data-tk-new-year="home"] main > .hero .lead { font-size: 14px !important; }
+  html[data-tk-new-year] .hero-copy .button.primary::before { display: none; }
+}
