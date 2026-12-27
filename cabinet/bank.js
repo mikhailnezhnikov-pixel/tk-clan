@@ -93,8 +93,30 @@
         text.className = 'bank-reason';
         text.translate = false;
         text.textContent = entry.reason;
-        what.append(label, text);
-      } else what.textContent = titles.get(entry.kind);
+        const byline = document.createElement('small');
+        byline.className = 'bank-byline';
+        const author = document.createElement('bdi');
+        author.className = 'bank-author';
+        if (typeof entry.author === 'string' && entry.author.trim()) {
+          const caption = document.createElement('span');
+          caption.textContent = 'Автор записи';
+          author.translate = false;
+          author.textContent = entry.author;
+          byline.append(caption, ' · ', author);
+        } else {
+          author.textContent = 'Автор неизвестен';
+          byline.append(author);
+        }
+        what.append(label, text, byline);
+      } else {
+        what.textContent = titles.get(entry.kind);
+        if (entry.kind === 'development') {
+          const schedule = document.createElement('small');
+          schedule.className = 'bank-byline';
+          schedule.textContent = 'По расписанию';
+          what.append(schedule);
+        }
+      }
       stars(row.insertCell(), entry.amount, true);
       const closing = row.insertCell();
       const label = document.createElement('span');

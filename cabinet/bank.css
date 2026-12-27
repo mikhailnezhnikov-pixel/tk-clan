@@ -101,7 +101,12 @@
 }
 #bank .bank-income { color: #9af4c5; background: #2cbe7924; }
 #bank .bank-expense { color: #ffb2a1; background: #ee80681e; }
-#bank .bank-reason { overflow-wrap: anywhere; white-space: normal; }
+#bank .bank-reason, #bank .bank-byline { overflow-wrap: anywhere; white-space: normal; }
+#bank .bank-byline {
+  display: block; margin-block-start: 4px; font-size: 12px; font-weight: 500;
+  line-height: 1.4; color: #aab5c7;
+}
+#bank .bank-author { color: #d3dce9; font-weight: 620; }
 #bank .bank-value.bank-long { white-space: normal; overflow-wrap: anywhere; }
 #bank #bank-balance.bank-long { font-size: clamp(20px,3vw,34px); }
 #bank-notice, #bank-form-message { font-size: 14px; margin: 0 0 16px; color: #9ff1c0; }

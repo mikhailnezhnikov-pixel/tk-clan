@@ -96,6 +96,8 @@ class BankBrowser(unittest.TestCase):
         page.evaluate("window.rollover()")
         expect(page.locator("#bank-entries tr")).to_have_count(2)
         expect(page.locator("#bank-entries tr").first).to_contain_text("Развитие скрипта")
+        expect(page.locator("#bank-entries .bank-byline")).to_have_text("По расписанию")
+        expect(page.locator("#bank-entries .bank-author")).to_have_count(0)
         expect(page.locator("#bank-balance")).to_have_text("7 900")
         expect(page.locator("#bank-next-date")).to_have_text("01.04.2031")
         expect(page.locator("#bank-projection")).to_have_text("6 600")
@@ -151,7 +153,7 @@ class BankBrowser(unittest.TestCase):
         page = self.editor()
         day = "2031-02-16"
         reason = "Подарки <b>конкурс</b>"
-        entry = dict(kind="expense", date=day, amount=-1250, reason=reason, balance=7950)
+        entry = dict(kind="expense", date=day, amount=-1250, reason=reason, balance=7950, author="Ветер")
         posted = dict(self.bank, entries=[entry, FIRST], issued=1250, revision=1,
                       balance=7950, next=dict(ISSUE, balance=6650), replayed=True)
         self.post_results = ["disconnect", (200, posted)]
@@ -170,6 +172,7 @@ class BankBrowser(unittest.TestCase):
         expect(page.locator("#bank-entries tr")).to_have_count(2)
         expect(page.locator("#bank-entries .bank-reason")).to_have_text(reason)
         expect(page.locator("#bank-entries .bank-reason b")).to_have_count(0)
+        expect(page.locator("#bank-entries .bank-author")).to_have_text("Ветер")
         expect(page.locator("#bank-issued")).to_have_text("1 250")
         expect(page.locator("#bank-projection")).to_have_text("6 650")
         self.assertEqual(len(self.posts), 2)
@@ -203,6 +206,36 @@ class BankBrowser(unittest.TestCase):
         expect(page.locator("#bank-editor")).to_be_hidden()
         expect(page.locator("#bank-notice")).to_contain_text("только управляющие")
         expect(page.locator("#bank-balance")).to_have_text("9 200")
+        self.assertEqual(self.errors, [])
+
+    def test_authors_visible_to_readers_and_bound_to_their_rows(self):
+        page = self.page
+        nick = "<strong>Север</strong> " + "🐹" * 24
+        income = dict(kind="income", date="2031-02-26", amount=170, reason="Взнос", balance=9370, author="Обзор")
+        expense = dict(kind="expense", date="2031-02-26", amount=-30, reason="Приз", balance=9340, author=nick)
+        self.bank.update(revision=2, entries=[expense, income, FIRST], received=170, issued=30, balance=9340)
+        page.goto(SITE + "/cabinet/?tab=bank")
+        rows = page.locator("#bank-entries tr")
+        expect(rows).to_have_count(3)
+        expect(page.locator("#bank-add")).to_be_hidden()
+        expect(rows.first.locator(".bank-author")).to_have_text(nick)
+        expect(rows.first.locator("strong")).to_have_count(0)
+        expect(rows.nth(1).locator(".bank-byline")).to_have_text("Автор записи · Обзор")
+        expect(rows.last.locator(".bank-byline")).to_have_count(0)
+        for width in [320, 390, 768, 1210]:
+            page.set_viewport_size({"width":width, "height":920})
+            self.assertTrue(page.evaluate("document.querySelector('#bank').scrollWidth<=document.querySelector('#bank').clientWidth+1"))
+        page.evaluate("window.TopKingCabinetI18n.apply('en')")
+        expect(rows.nth(1).locator(".bank-byline")).to_have_text("Recorded by · Обзор")
+        page.evaluate("window.TopKingCabinetI18n.apply('fa')")
+        expect(rows.first.locator(".bank-author")).to_have_text(nick)
+        page.evaluate("window.TopKingCabinetI18n.apply('ru')")
+        self.bank["entries"] = [dict(expense, author=""), income, FIRST]
+        page.locator("#bank-refresh").click()
+        expect(rows.first.locator(".bank-byline")).to_have_text("Автор неизвестен")
+        self.status = 401
+        page.locator("#bank-refresh").click()
+        expect(page.locator("#bank-entries")).to_be_empty()
         self.assertEqual(self.errors, [])
 
     def test_conflict_requires_review_and_posted_reason_is_not_translated(self):
