@@ -708,7 +708,7 @@
     @media(max-width:680px){#gifts .wg-head{gap:4px}#gifts button,#gifts select{padding:8px;font-size:12px}#gifts h2{width:100%;font-size:21px}#gifts .wg-list li,#gifts summary{font-size:14px;grid-template-columns:20px 1fr auto;gap:5px}#gifts .wg-tag{font-size:12px}#gifts .wg-figures{gap:5px}#gifts .wg-figures div{padding:7px}#gifts .wg-day b{font-size:13px}}
 </style>
 <link rel="stylesheet" href="districts.css?v=20261225-1">
-<link rel="stylesheet" href="bank.css?v=20261227-1">
+<link rel="stylesheet" href="bank.css?v=20261227-2">
 <link rel="stylesheet" href="miniapp.css?v=20261207-1">
   <link rel="icon" type="image/png" href="../assets/brand/topking-clan-crest.png">
   <link rel="apple-touch-icon" href="../assets/brand/topking-clan-crest.png">
@@ -774,15 +774,50 @@
         <article class="panel cab-card">
           <header class="bank-heading">
             <h2 id="bank-title">Банк клана</h2>
-            <button type="button" id="bank-refresh"><span aria-hidden="true">↻</span> <span>Обновить</span></button>
+            <div class="bank-actions">
+              <button type="button" id="bank-add" class="bank-primary" aria-controls="bank-editor" hidden>＋ Внести</button>
+              <button type="button" id="bank-refresh" aria-label="Обновить"><span aria-hidden="true">↻</span> <span>Обновить</span></button>
+            </div>
           </header>
           <p id="bank-state" role="status" aria-live="polite">Загружаем операции…</p>
           <div id="bank-content" hidden>
+            <form id="bank-editor" autocomplete="off" hidden>
+              <fieldset id="bank-fields">
+                <legend>Новая операция</legend>
+                <div class="bank-grid">
+                  <div class="bank-kind" role="radiogroup" aria-label="Тип операции">
+                    <label><input type="radio" name="kind" value="income" checked><span>＋ Приход</span></label>
+                    <label><input type="radio" name="kind" value="expense"><span>− Расход</span></label>
+                  </div>
+                  <label class="bank-field"><span>Дата</span>
+                    <input type="date" id="bank-day" required>
+                  </label>
+                  <label class="bank-field"><span>Сумма в звёздах</span>
+                    <input type="text" inputmode="numeric" id="bank-amount" placeholder="0" dir="ltr" maxlength="24" required>
+                  </label>
+                  <label class="bank-field bank-purpose-field"><span>За что</span>
+                    <input type="text" id="bank-reason" placeholder="Пояснение для участников" dir="auto" maxlength="240" required>
+                  </label>
+                </div>
+                <p id="bank-form-message" role="alert" hidden></p>
+                <div class="bank-footer">
+                  <div class="bank-result" aria-live="polite"><span>Остаток после записи</span> <b id="bank-preview" dir="ltr">—</b></div>
+                  <div class="bank-actions">
+                    <button type="button" id="bank-cancel">Отмена</button>
+                    <button type="submit" class="bank-primary" id="bank-save">Сохранить</button>
+                  </div>
+                </div>
+              </fieldset>
+            </form>
+            <p id="bank-notice" role="status" hidden></p>
             <div class="bank-overview" role="group" aria-label="Баланс в звёздах">
               <div class="bank-current">
                 <div class="bank-label"><span>Остаток на</span> <time id="bank-date"></time></div>
                 <strong id="bank-balance" class="bank-value" dir="ltr"></strong>
-                <div class="bank-total"><span>Всего выдано</span> <b id="bank-issued" class="bank-value" dir="ltr"></b></div>
+                <div class="bank-totals">
+                  <div class="bank-total"><span>Приход</span> <b id="bank-received" class="bank-value" dir="ltr"></b></div>
+                  <div class="bank-total"><span>Расход</span> <b id="bank-issued" class="bank-value" dir="ltr"></b></div>
+                </div>
               </div>
               <div class="bank-schedule">
                 <div class="bank-label"><span>Следующая выдача</span><time id="bank-next-date"></time></div>
@@ -1346,10 +1381,10 @@
 <script src="../assets/district-freshness.js?v=20261215-8"></script>
 <script src="districts.js?v=20261222-1"></script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="bank.js?v=20261227-1"></script>
+<script src="bank.js?v=20261227-2"></script>
 <script src="miniapp.js?v=20261207-1"></script>
 <script>
-  const TK_CABINET_REV='20261227-bank';
+  const TK_CABINET_REV='20261227-bank2';
   if(!window.TKClanMiniApp?.active&&!new URLSearchParams(location.search).has('v')){
     const url=new URL(location.href);url.searchParams.set('v',TK_CABINET_REV);history.replaceState(null,'',url);
   }
@@ -4129,7 +4164,10 @@
     const currentSession=session;
     try{
       const data=await request('/dashboard');
-      if(session===currentSession)showDashboard(data);
+      if(session===currentSession){
+        showDashboard(data);
+        window.hkCabinetBank?.sync(!!data.member?.maps_manage);
+      }
     }catch(error){
       if(session===currentSession&&(error.status===401||error.status===403)){
         setSession('');
@@ -4139,7 +4177,7 @@
   },60000);
 </script>
 <script src="rewards.js?v=20261214-rewards"></script>
-<script src="../assets/cabinet-i18n.js?v=20261227-bank"></script>
+<script src="../assets/cabinet-i18n.js?v=20261227-bank2"></script>
 <script src="../assets/site-nav.js?v=20260920-11"></script>
 </body>
 </html>
