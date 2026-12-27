@@ -606,10 +606,18 @@
     .site-analytics-day:hover::after{content:attr(data-label);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;padding:5px 7px;border-radius:7px;background:#111722;color:#fff;font-size:11px;z-index:3}
     @media(max-width:760px){.site-analytics-grid{grid-template-columns:1fr 1fr}.site-analytics-kpi:last-child{grid-column:1/-1}.site-analytics-layout{grid-template-columns:1fr}.site-analytics-bar{grid-template-columns:minmax(80px,1fr) minmax(70px,1.5fr) auto}}
     @media(max-width:430px){.site-analytics-grid{grid-template-columns:1fr}.site-analytics-kpi:last-child{grid-column:auto}}
+    /* Six member actions, including Bank, should stay together on the smallest screens. */
+    @media(min-width:1200px){
+      .cab-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .cab-tab-group{gap:2px}
+      .cab-tab-group-label{padding-inline:4px}
+      .cab-tab{font-size:13px;padding-inline:4px}
+    }
+    body.tk-main-theme .cabinet-head::before{inset-inline:calc((100% - 100vw)/2)}
     /* MOBILE_MAP_CARDS_R1: readable values instead of 17 squeezed columns. */
     @media(max-width:680px){
       .cab-tabs{position:static;display:flex;flex-direction:column;gap:4px;padding:5px;margin-bottom:12px}
-      .cab-tab-group{display:flex;gap:3px;padding:3px;overflow-x:auto}
+      .cab-tab-group{display:flex;flex-wrap:wrap;gap:3px;padding:3px;overflow-x:auto}
       .cab-tab-group-label{display:none}
       .cab-tab{flex:1 0 auto;min-width:max-content;min-height:36px;padding:7px 4px;font-size:11px;white-space:nowrap}
       .hkmap-table,.hkmap-table tbody{display:block;width:100%}
@@ -625,6 +633,13 @@
       .hkmap-table .hkmap-toggle{font-size:11px;white-space:normal}
       .hkmap-authors{font-size:11px}.hkmap-authors div{left:auto;right:0;width:min(300px,80vw)}
       .hkmap-detail,.hkmap-detail>td{display:block;width:100%;box-sizing:border-box}
+    }
+    @media(max-width:500px){
+      .cab-tabs .cab-tab{flex:1 1 calc(33.333% - 3px);min-width:0;white-space:normal;overflow-wrap:anywhere;min-height:38px;font-size:12px}
+      .tk-miniapp .cab-tabs .cab-tab{font-size:12px}
+    }
+    @media(max-width:360px){
+      .tk-miniapp #dashboard .tk-miniapp-nav button{padding-inline:1px;font-size:12px}
     }
     @media(prefers-reduced-motion:reduce){.loading{animation:none}.expand-mark{transition:none}}
       #gifts{min-width:0;color:#ebeff5}
@@ -693,6 +708,7 @@
     @media(max-width:680px){#gifts .wg-head{gap:4px}#gifts button,#gifts select{padding:8px;font-size:12px}#gifts h2{width:100%;font-size:21px}#gifts .wg-list li,#gifts summary{font-size:14px;grid-template-columns:20px 1fr auto;gap:5px}#gifts .wg-tag{font-size:12px}#gifts .wg-figures{gap:5px}#gifts .wg-figures div{padding:7px}#gifts .wg-day b{font-size:13px}}
 </style>
 <link rel="stylesheet" href="districts.css?v=20261225-1">
+<link rel="stylesheet" href="bank.css?v=20261227-1">
 <link rel="stylesheet" href="miniapp.css?v=20261207-1">
   <link rel="icon" type="image/png" href="../assets/brand/topking-clan-crest.png">
   <link rel="apple-touch-icon" href="../assets/brand/topking-clan-crest.png">
@@ -740,6 +756,7 @@
           <button class="cab-tab active" type="button" data-cab-tab="overview">Обзор</button>
           <button class="cab-tab" type="button" data-cab-tab="players">Статистика</button>
           <button class="cab-tab" type="button" data-cab-tab="clan-shop">Clan Shop</button>
+          <button class="cab-tab" type="button" data-cab-tab="bank" aria-controls="bank">Банк</button>
           <button class="cab-tab" type="button" data-cab-tab="activity">Активность</button>
         </div>
         <div class="cab-tab-group" data-cab-group="sections">
@@ -753,6 +770,35 @@
         </div>
       </nav>
 
+      <section id="bank" class="cab-panel" data-cab-panel="bank" aria-labelledby="bank-title" hidden>
+        <article class="panel cab-card">
+          <header class="bank-heading">
+            <h2 id="bank-title">Банк клана</h2>
+            <button type="button" id="bank-refresh"><span aria-hidden="true">↻</span> <span>Обновить</span></button>
+          </header>
+          <p id="bank-state" role="status" aria-live="polite">Загружаем операции…</p>
+          <div id="bank-content" hidden>
+            <div class="bank-overview" role="group" aria-label="Баланс в звёздах">
+              <div class="bank-current">
+                <div class="bank-label"><span>Остаток на</span> <time id="bank-date"></time></div>
+                <strong id="bank-balance" class="bank-value" dir="ltr"></strong>
+                <div class="bank-total"><span>Всего выдано</span> <b id="bank-issued" class="bank-value" dir="ltr"></b></div>
+              </div>
+              <div class="bank-schedule">
+                <div class="bank-label"><span>Следующая выдача</span><time id="bank-next-date"></time></div>
+                <div class="bank-purpose"><span>Развитие скрипта</span><b id="bank-next-amount" class="bank-value" dir="ltr"></b></div>
+                <div class="bank-total"><span>После выдачи останется</span> <b id="bank-projection" class="bank-value" dir="ltr"></b></div>
+                <small>1-го числа каждого месяца по Москве</small>
+              </div>
+            </div>
+            <h3 id="bank-history">История операций</h3>
+            <table aria-labelledby="bank-history">
+              <thead><tr><th scope="col">Дата</th><th scope="col">Операция</th><th scope="col">Сумма</th><th scope="col">Остаток</th></tr></thead>
+              <tbody id="bank-entries"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
       <section class="cab-panel" data-cab-panel="weekly-gifts" hidden>
         <article class="card cab-card" id="gifts">
           <div class="wg-head"><h2>Подарки недели</h2><select id="wg-cycle" aria-label="Неделя выдачи"></select><select id="wg-tournament" aria-label="Неделя турнира" hidden></select><button type="button" id="wg-refresh">Обновить</button></div>
@@ -1300,9 +1346,10 @@
 <script src="../assets/district-freshness.js?v=20261215-8"></script>
 <script src="districts.js?v=20261222-1"></script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="bank.js?v=20261227-1"></script>
 <script src="miniapp.js?v=20261207-1"></script>
 <script>
-  const TK_CABINET_REV='20261222-groups';
+  const TK_CABINET_REV='20261227-bank';
   if(!window.TKClanMiniApp?.active&&!new URLSearchParams(location.search).has('v')){
     const url=new URL(location.href);url.searchParams.set('v',TK_CABINET_REV);history.replaceState(null,'',url);
   }
@@ -1350,7 +1397,7 @@
   let session='';
   if(!window.TKClanMiniApp?.active){try{session=localStorage.getItem(TOKEN_KEY)||''}catch{}}
   function setSession(value){
-    if(value!==session){supportLog.clear();weeklyGifts.clear()}
+    if(value!==session){supportLog.clear();weeklyGifts.clear();window.hkCabinetBank?.clear()}
     session=value||'';
     // Mini App tokens stay in memory and cannot leak across Telegram accounts.
     if(window.TKClanMiniApp?.active)return;
@@ -3422,6 +3469,13 @@
       loadMapsIndex();
     }
     if(name==='clan-shop')loadClanShop();
+    if(name==='bank'){
+      if(window.hkCabinetBank)window.hkCabinetBank.open(request);
+      else{
+        $('bank-state').textContent='Не удалось открыть банк. Обновите страницу.';
+        $('bank-refresh').onclick=()=>location.reload();
+      }
+    }else window.hkCabinetBank?.clear();
     if(name==='activity')loadActivity();
     if(name==='weekly-gifts')weeklyGifts.open();
     if(name==='rewards')window.hkRewardQueue?.open();
@@ -3552,7 +3606,8 @@
   });
 
   function showLogin(message='',bad=false){
-    supportLog.clear();weeklyGifts.clear();
+    supportLog.clear();weeklyGifts.clear();window.hkCabinetBank?.clear();
+    initialCabTabApplied=false;
     $('login').classList.remove('hidden');
     $('dashboard').classList.add('hidden');
     setMessage('login-message',message,bad?'bad':'');
@@ -3914,6 +3969,7 @@
       else if(requested==='install')setCabTab('install',false);
       else if(requested==='players')setCabTab('players',false);
       else if(requested==='clan-shop')setCabTab('clan-shop',false);
+      else if(requested==='bank')setCabTab('bank',false);
       else if(requested==='activity')setCabTab('activity',false);
       else if(requested==='weekly-gifts')setCabTab('weekly-gifts',false);
       else if(requested==='rewards')setCabTab('rewards',false);
@@ -3924,10 +3980,14 @@
   }
 
   async function loadDashboard(){
+    const currentSession=session;
     try{
-      showDashboard(await request('/dashboard'));
+      const data=await request('/dashboard');
+      if(currentSession!==session)return;
+      showDashboard(data);
       setMessage('profile-message');
     }catch(error){
+      if(currentSession!==session)return;
       if(error.status===401||error.status===403){
         setSession('');
         showLogin('Сессия закончилась. Войдите снова.',true);
@@ -4051,16 +4111,35 @@
     location.reload();
   };
 
+  // A sign-out in another browser tab also closes this copy of the cabinet.
+  window.addEventListener('storage',event=>{
+    if(window.TKClanMiniApp?.active||!session)return;
+    if((event.key===TOKEN_KEY||event.key===null)&&event.newValue!==session){
+      session='';
+      showLogin('Сессия закончилась. Войдите снова.',true);
+      location.reload();
+    }
+  });
+
   init();
 
   // Пока кабинет открыт, подтягиваем новый серверный snapshot автоматически.
   setInterval(async()=>{
     if(!session||document.hidden)return;
-    try{showDashboard(await request('/dashboard'))}catch{}
+    const currentSession=session;
+    try{
+      const data=await request('/dashboard');
+      if(session===currentSession)showDashboard(data);
+    }catch(error){
+      if(session===currentSession&&(error.status===401||error.status===403)){
+        setSession('');
+        showLogin('Сессия закончилась. Войдите снова.',true);
+      }
+    }
   },60000);
 </script>
 <script src="rewards.js?v=20261214-rewards"></script>
-<script src="../assets/cabinet-i18n.js?v=20261201-1"></script>
+<script src="../assets/cabinet-i18n.js?v=20261227-bank"></script>
 <script src="../assets/site-nav.js?v=20260920-11"></script>
 </body>
 </html>
