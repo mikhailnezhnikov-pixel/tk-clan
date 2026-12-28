@@ -6,8 +6,8 @@
     {name:'pages',url:'https://tk-clan.ru/baseline/topking/HamsterKingMobile.current.user.js'}
   ];
   const LOCK_KEY='__HK_BOOKMARKLET_RUNTIME__';
-  const LOADER_REV='loader-20261228-r96-door-hints';
-  const PAGES_VERSION='1.18.400';
+  const LOADER_REV='loader-20261228-r97-door-cards';
+  const PAGES_VERSION='1.18.401';
   const MIN_CORE_VERSION='1.18.242';
   let expectedVersion=MIN_CORE_VERSION,updateVerified=false;
   const EXPECTED_CORE_REV='core-20260921-r27-businesses-runner-canon';

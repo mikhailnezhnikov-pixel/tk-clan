@@ -4,6 +4,7 @@
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const engine=process.env.ENGINE||'chromium';
+const current=require('node:fs').readFileSync(path.join(__dirname,'../baseline/topking/HamsterKingMobile.current.user.js'),'utf8').match(/^\/\/ @version\s+([0-9.]+)/m)[1];
 const api='https://hk-game-api.hwgame.cloud',game='https://app.hamsterking.games';
 const headers={'Access-Control-Allow-Origin':game,'Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
 const fair='fair_event_nyear_26_surprises',prefix='mf_fairlot_event_nyear_26_surprises_';
@@ -27,7 +28,7 @@ function snapshot(id,first='tools_b_easy'){
       if(url.origin===game&&req.isNavigationRequest())return r.fulfill({contentType:'text/html',body:'<!DOCTYPE html><body></body>'});
       if(req.method()==='OPTIONS')return r.fulfill({status:204,headers});
       const ok=json=>r.fulfill({json,headers});
-      if(via&&url.hostname==='hk-api.tk-clan.ru'&&key==='/health')return ok({ok:true,latest_version:'1.18.400'});
+      if(via&&url.hostname==='hk-api.tk-clan.ru'&&key==='/health')return ok({ok:true,latest_version:current});
       if(via&&((url.hostname==='hk-api.tk-clan.ru'&&key==='/panel.js')||(url.hostname==='tk-clan.ru'&&key==='/baseline/topking/HamsterKingMobile.current.user.js'))){
         if(via==='pages'&&key==='/panel.js')return r.abort();
         served.push(key);
@@ -62,7 +63,7 @@ function snapshot(id,first='tools_b_easy'){
     await read();
     await p.waitForFunction(()=>typeof window.__HK_MOBILE_RUNTIME__?.open==='function');
     if(via){
-      await p.waitForFunction(()=>window.__HK_MOBILE_RUNTIME__?.version==='1.18.400');
+      await p.waitForFunction(version=>window.__HK_MOBILE_RUNTIME__?.version===version,current);
       assert.deepEqual(served,[via==='pages'?'/baseline/topking/HamsterKingMobile.current.user.js':'/panel.js']);
       console.log('PASS isolated HK loader',via);
     }
