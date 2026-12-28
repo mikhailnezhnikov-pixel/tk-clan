@@ -1,0 +1,144 @@
+/* One row in the cabinet. The section list floats over the current panel. */
+.cabinet-content .cab-tabs {
+  position: sticky;
+  top: calc(var(--header) + 8px);
+  z-index: 20;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  padding: 6px;
+  margin: 0 0 16px;
+  border: 1px solid #ffffff20;
+  border-radius: 17px;
+  background: #0c111bef;
+  box-shadow: 0 6px 20px #0003;
+  backdrop-filter: blur(16px);
+  overflow: visible;
+}
+.tk-miniapp .cab-tabs { top: max(env(safe-area-inset-top,0px), var(--tk-safe-top,0px)); }
+.cab-tabs [hidden] { display: none !important; }
+.cab-tab-group { display: flex; flex: 1; min-width: 0; gap: 4px; }
+.cab-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin: 0;
+  padding: 0 10px;
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: #d3dae5;
+  font: inherit;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.25;
+  cursor: pointer;
+}
+.cab-tab-group .cab-tab { flex: 1 1 auto; }
+.cab-tabs svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cab-tabs .cab-more {
+  flex: 0 0 14%;
+  flex-direction: row-reverse;
+  background: #ffffff0a;
+  color: #f7d38a;
+}
+.cab-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+@media (hover:hover) {
+  .cab-tabs button:hover { color: #fff; background: #ffffff12; }
+}
+.cab-tabs button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.cab-tabs .cab-more[aria-expanded="true"] { color: #ffe4a9; background: #e8b6541c; }
+.cab-tabs .cab-tab-group .active, .cab-tabs .cab-more.active {
+  color: #231807;
+  background: linear-gradient(120deg, #ffe2a0, #e1a541);
+  box-shadow: 0 4px 16px #cf84202b;
+}
+.cab-sections {
+  position: absolute;
+  top: calc(100% + 7px);
+  inset-inline-end: 0;
+  width: min(585px, 100%);
+  max-height: var(--cab-available, 65vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 6px 10px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  border: 1px solid #ffffff24;
+  border-radius: 16px;
+  background: #111823;
+  box-shadow: 0 16px 42px #0008;
+}
+.cab-sections.cab-above { top: auto; bottom: calc(100% + 7px); }
+.cab-section { padding-inline: 8px; min-width: 0; }
+.cab-section + .cab-section { border-inline-start: 1px solid #ffffff16; }
+.cab-section-title {
+  display: block;
+  padding: 2px 10px 6px;
+  color: #f5cb7c;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  font-size: 11px;
+  font-weight: 800;
+}
+.cab-section .cab-tab {
+  width: 100%;
+  justify-content: flex-start;
+  font-weight: 600;
+  font-size: 14px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.cab-section svg { color: #a7b3c7; width: 18px; height: 18px; }
+.cab-section .cab-tab.active { color: #ffda92; background: #e8b6541a; }
+.cab-section .active svg { color: inherit; }
+.tk-miniapp .cab-sections { width: min(410px, 100%); grid-template-columns: repeat(2, minmax(0,1fr)); row-gap: 12px; }
+.tk-miniapp .cab-section:nth-child(odd) { border-inline-start: 0; }
+@media (max-width: 900px) {
+  .cab-tabs button { font-size: 13px; gap: 6px; padding-inline: 6px; }
+  .cab-tabs svg { width: 18px; height: 18px; }
+}
+@media (max-width: 680px) {
+  .cabinet-content .cab-tabs { gap: 2px; margin-bottom: 12px; padding: 4px; border-radius: 15px; }
+  .cab-tab-group { gap: 2px; }
+  .cab-tab-group .cab-tab, .cab-tabs .cab-more {
+    flex-direction: column;
+    padding: 6px 1px;
+    gap: 4px;
+    font-size: clamp(11px,3vw,13px);
+    line-height: 1.2;
+    min-height: 50px;
+    border-radius: 10px;
+  }
+  .cab-tab-group .cab-tab { flex: 1 0 auto; }
+  .cab-tabs .cab-more { flex-basis: 17%; }
+  .tk-miniapp .cab-more { flex-basis: 21%; }
+  .cab-tabs .cab-sections { width: 100%; grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 9px; padding: 10px 5px 6px; }
+  .cab-section { padding-inline: 4px; }
+  .cab-section-title { padding: 4px 6px; }
+  .cab-section .cab-tab { padding-inline: 6px; font-size: 13px; }
+  body:not(.tk-miniapp) .cab-section[data-section="service"] {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    border-inline-start: 0;
+    border-top: 1px solid #ffffff16;
+    padding-top: 6px;
+  }
+  .cab-section[data-section="service"] .cab-section-title { grid-column: 1/-1; }
+}
+@media (max-width: 360px) {
+  .cab-section .cab-tab { font-size: 12px; gap: 5px; padding-inline: 4px; }
+}

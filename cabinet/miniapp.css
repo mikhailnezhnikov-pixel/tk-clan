@@ -20,27 +20,6 @@ body.tk-miniapp .page-head.cabinet-head .lead { font-size: 14px; margin-top: 8px
 .tk-miniapp .login-shell { grid-template-columns: minmax(0, 1fr); }
 .tk-miniapp .telegram-slot { flex-wrap: wrap; gap: 10px; }
 .tk-miniapp .login-card, .tk-miniapp .cab-card { padding: 18px !important; min-width: 0; }
-.tk-miniapp .cab-tabs { display: none; margin-bottom: 14px; }
-.tk-miniapp.tk-miniapp-more .cab-tabs { display: flex; flex-direction: column; }
-.tk-miniapp .cab-tabs .cab-tab-group { flex-wrap: wrap; }
-.tk-miniapp .cab-tabs button { min-height: 44px; font-size: 14px; }
-.tk-miniapp-nav {
-  position: sticky; top: var(--tk-safe-top, 0px); z-index: 15;
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 64px;
-  gap: 4px; padding: 5px; margin-bottom: 16px;
-  border: 1px solid #53432b; border-radius: 16px;
-  background: #101116; box-shadow: 0 8px 20px #0005;
-}
-.tk-miniapp-nav button {
-  min-width: 0; min-height: 48px; padding: 10px 4px;
-  border: 1px solid transparent; border-radius: 11px;
-  background: transparent; color: #c8c3b7; font: inherit; font-size: 14px;
-  font-weight: 600; line-height: 1.2; cursor: pointer;
-}
-.tk-miniapp-nav button.active, .tk-miniapp-nav button[aria-expanded="true"] {
-  background: #ead18e; color: #1a160d; border-color: #ead18e;
-}
-.tk-miniapp-nav button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .tk-miniapp .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
 .tk-miniapp input, .tk-miniapp select, .tk-miniapp textarea { font-size: 16px; max-width: 100%; }
 .tk-miniapp button, .tk-miniapp .button { min-height: 44px; }
@@ -49,6 +28,4 @@ body.tk-miniapp .page-head.cabinet-head .lead { font-size: 14px; margin-top: 8px
 @media (max-width: 360px) {
   .tk-miniapp .shell { padding-inline: 10px; }
   .tk-miniapp .login-card, .tk-miniapp .cab-card { padding: 14px !important; }
-  .tk-miniapp-nav { grid-template-columns: repeat(3, minmax(0, 1fr)) 48px; }
-  .tk-miniapp-nav button { font-size: 14px; }
 }

@@ -77,9 +77,16 @@ class NavigationTest(unittest.TestCase):
             with page.expect_download(timeout=5000) as pending:
                 page.locator("#download").click()
             self.assertTrue(pending.value.path().read_bytes() == current.read_bytes())
+            def open_tab(tab):
+                button = page.locator(f'.cab-tabs [data-cab-tab="{tab}"]')
+                if not button.is_visible():
+                    page.locator("[data-cab-more]").click()
+                button.click(timeout=4000)
+                expect(page.locator('[data-cab-group="sections"]')).to_be_hidden()
+
             for tab in ("overview", "players", "clan-shop", "activity", "rewards",
                         "maps", "districts", "install", "site-stats"):
-                page.locator(f'.cab-tabs [data-cab-tab="{tab}"]').click(timeout=4000)
+                open_tab(tab)
                 panel = page.locator(f'[data-cab-panel="{tab}"]')
                 expect(panel).to_be_visible()
                 page.wait_for_load_state("networkidle")
@@ -128,7 +135,7 @@ class NavigationTest(unittest.TestCase):
                     for r in tournaments[next_cycle]["rows"] if r.get("ksp") is not None
                 ]
             sync_activity()
-            page.locator('[data-cab-tab="weekly-gifts"]').click()
+            open_tab("weekly-gifts")
             expect(page.locator(".wg-figures b")).to_have_text(["84", "4", "4"])
             page.locator('[data-day="6"]').click()
             expect(page.locator(".wg-list li").first).to_contain_text("За неделю — 3")

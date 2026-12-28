@@ -5,30 +5,19 @@
   const active = Boolean(tg?.initData) || new URL(location.href).searchParams.get('miniapp') === '1';
   const $ = id => document.getElementById(id);
   let initialized = false;
-  function onTab(name) {
+  function onTab(name, menuOpen = false) {
     if (!active) return;
-    document.body.classList.remove('tk-miniapp-more');
-    const more = $('tk-miniapp-more');
-    if (more) { more.setAttribute('aria-expanded', 'false'); more.classList.toggle('active', !['overview','clan-shop','rewards'].includes(name)); }
-    try { if (name === 'overview') tg?.BackButton?.hide(); else tg?.BackButton?.show(); } catch (_) {}
+    try {
+      if (name === 'overview' && !menuOpen) tg?.BackButton?.hide();
+      else tg?.BackButton?.show();
+    } catch (_) {}
   }
   function setup() {
     if (!active || initialized) return;
     initialized = true;
     document.body.classList.add('tk-miniapp');
-    const nav = document.createElement('nav');
-    nav.className = 'tk-miniapp-nav'; nav.setAttribute('aria-label', 'Кабинет клана');
-    nav.innerHTML = '<button type="button" data-cab-tab="overview" class="active">Профиль</button>' +
-      '<button type="button" data-cab-tab="clan-shop">Магазин</button>' +
-      '<button type="button" data-cab-tab="rewards">Награды</button>' +
-      '<button type="button" id="tk-miniapp-more" aria-expanded="false" aria-controls="tk-cab-all-tabs">Ещё</button>';
-    const dashboard = $('dashboard');
-    dashboard?.prepend(nav);
-    const tabs = document.querySelector('.cab-tabs'); if (tabs) tabs.id = 'tk-cab-all-tabs';
-    $('tk-miniapp-more')?.addEventListener('click', () => {
-      const expanded = document.body.classList.toggle('tk-miniapp-more');
-      $('tk-miniapp-more').setAttribute('aria-expanded', String(expanded));
-    });
+    const nav = document.querySelector('.cab-tabs');
+    nav.classList.add('tk-miniapp-nav');
     const head = document.querySelector('.cabinet-head');
     if (head) {
       head.querySelector('h1').textContent = 'Кабинет Top King';
@@ -47,7 +36,11 @@
       tg?.ready(); tg?.expand();
       tg?.setHeaderColor?.('#07080b'); tg?.setBackgroundColor?.('#07080b');
       tg?.onEvent?.('safeAreaChanged', safeArea); tg?.onEvent?.('contentSafeAreaChanged', safeArea);
-      tg?.BackButton?.onClick(() => document.querySelector('.tk-miniapp-nav [data-cab-tab="overview"]')?.click());
+      tg?.BackButton?.onClick(() => {
+        const more = $('tk-miniapp-more');
+        if (more.getAttribute('aria-expanded') === 'true') more.click();
+        else nav.querySelector('[data-cab-tab="overview"]').click();
+      });
     } catch (_) { /* Older Telegram clients still retain ordinary tab navigation. */ }
   }
   function showError(message, showLogin) {
