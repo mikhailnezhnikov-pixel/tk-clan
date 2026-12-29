@@ -114,5 +114,41 @@ function pick(game){
  r.huntSample(endpoint,award(500),{...ctx});assert.equal(rate(),null);
  assert.ok([...cache.keys()].every(k=>k.startsWith('hk-district-hunt:')));
 }
+{
+ // Public game build 434, full 10-round totals in war_plan_reward_view.reward.lb_scores.
+ const totals=[160,210,260,310,360,410,460,510,560,610,660];
+ for(const [i,total] of totals.entries()){
+   const preset='clan_gen_pr'+String(i).padStart(2,'0');
+   const rate=r.huntEstimate(scope,week(),area,preset,[]);
+   assert.equal(rate.rate,total);assert(rate.estimated);
+ }
+ const preset='clan_gen_pr10',pit=doc.pit_generals;
+ const estimate=rows=>r.huntEstimate(scope,week(),area,preset,rows||[]);
+ const record={battle_type:'PIT_GENERALS',finished:true,best_score:12250,conditions:{multiplier:25,filter_id:['clan_gen_pr02',preset]}};
+ assert.equal(estimate([record]).rate,660);
+ record.conditions.filter_id=[preset];assert.equal(estimate([record]).rate,490);
+ Object.assign(pit,{is_finish:false,preset_id:preset,region_id:area,mass_multiplier:25,war_plan_node_index:2,war_plan_slot:slot});
+ const endpoint='/pit_generals/finish',ctx={player:'36',lapland:r.huntBefore(endpoint)};
+ const award=(quantity,id=slot)=>({type:'success',pit_generals_reward:{war_plan_points:[{id,quantity}]}});
+ r.huntSample(endpoint,award(12,'event_regional_war_plan_slot'),ctx);
+ assert.equal(estimate().rate,660);
+ r.huntSample(endpoint,award(11175),ctx);
+ assert.equal(estimate([record]).rate,447);
+ assert.equal(r.huntEstimate(scope,week(),area,'clan_gen_pr02',[]).rate,260);
+ const game=createGame();
+ Object.assign(pit,{is_finish:true});
+ game.config.nodes[1][0].best_score=10000;
+ r.huntOptions(r.rounds,scope,doc,week(),area,preset,game.config.nodes.flat());
+ const row=r.routes(game,game,doc,6,null,budget(doc))[0];
+ const p=r.personalForecast(row,6);
+ assert.equal(row.path[1].projected,11175);
+ assert.equal(p.gross-p.gain,10000);
+ assert.equal(p.earned+p.gain,p.total);
+ assert.equal(p.earned,10000);
+ scope='test:new';assert.equal(estimate().rate,660);
+ scope='test:a';assert.equal(estimate().rate,447);
+ clock+=604800000;assert.equal(estimate().rate,660);
+}
+console.log('PASS all 11 hunt forecasts, first actual reward, independent preset, personal gain, reset and event isolation');
 console.log('PASS dedicated hunt passes, independent refill, quotes, tickets, active node, presets, earned scores, expiry, account and Lapland isolation');
 
